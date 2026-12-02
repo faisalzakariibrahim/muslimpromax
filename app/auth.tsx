@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
-import { View, Text, TextInput, Pressable, StyleSheet, Alert } from "react-native";
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  StyleSheet,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+} from "react-native";
 import * as AppleAuthentication from "expo-apple-authentication";
 import {
   signInWithApple,
@@ -8,6 +17,9 @@ import {
   verifyOtp,
 } from "@/features/auth/useSession";
 import { theme } from "@/lib/theme";
+import { WELCOME_SKY } from "@/lib/skin";
+import { SkyGradient, TilePattern, fonts } from "@/lib/ui";
+import { NoorLantern } from "@/features/companion/NoorLantern";
 
 export default function Auth() {
   const [apple, setApple] = useState(false);
@@ -51,82 +63,158 @@ export default function Auth() {
   };
 
   return (
-    <View style={s.wrap}>
-      <Text style={s.lantern}>🏮</Text>
-      <Text style={s.title}>MuslimProMax</Text>
-      <Text style={s.sub}>Pray on time. Scroll less. Keep your light.</Text>
+    <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <SkyGradient stops={WELCOME_SKY} style={StyleSheet.absoluteFill} />
+      <TilePattern opacity={0.12} />
 
-      <View style={s.card}>
-        {!useEmail ? (
-          <>
-            {apple && (
-              <AppleAuthentication.AppleAuthenticationButton
-                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
-                cornerRadius={999}
-                style={s.apple}
-                onPress={doApple}
-              />
-            )}
-            <Pressable style={[s.btn, apple && s.btnGhost]} onPress={() => setUseEmail(true)}>
-              <Text style={[s.btnText, apple && s.btnTextGhost]}>Continue with email</Text>
-            </Pressable>
-          </>
-        ) : !sent ? (
-          <>
-            <TextInput
-              style={s.input}
-              placeholder="you@email.com"
-              placeholderTextColor={theme.colors.textFaint}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              value={email}
-              onChangeText={setEmail}
-            />
-            <Pressable style={s.btn} onPress={send} disabled={busy || !email}>
-              <Text style={s.btnText}>{busy ? "…" : "Send code"}</Text>
-            </Pressable>
-            <Pressable style={s.link} onPress={() => setUseEmail(false)}>
-              <Text style={s.linkText}>Back</Text>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <TextInput
-              style={s.input}
-              placeholder="6-digit code"
-              placeholderTextColor={theme.colors.textFaint}
-              keyboardType="number-pad"
-              value={code}
-              onChangeText={setCode}
-            />
-            <Pressable style={s.btn} onPress={verify} disabled={busy || !code}>
-              <Text style={s.btnText}>{busy ? "…" : "Verify"}</Text>
-            </Pressable>
-          </>
-        )}
+      <View style={s.top}>
+        <NoorLantern state={{ glow: 0.85 }} size={170} />
+        <Text style={s.brand}>MuslimProMax</Text>
       </View>
 
-      <Text style={s.legal}>
-        No passwords. Your session is stored in the device Keychain, and your prayer data is yours alone.
-      </Text>
-    </View>
+      <View style={s.bottom}>
+        {!useEmail && (
+          <>
+            <Text style={s.tagline}>Pray on time. Scroll less. Keep your light.</Text>
+            <Text style={s.sub}>Apps pause when it's time for salah. Your circle keeps you going.</Text>
+          </>
+        )}
+
+        <View style={s.actions}>
+          {!useEmail ? (
+            <>
+              {apple && (
+                <AppleAuthentication.AppleAuthenticationButton
+                  buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                  buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+                  cornerRadius={999}
+                  style={s.apple}
+                  onPress={doApple}
+                />
+              )}
+              <Pressable
+                style={({ pressed }) => [apple ? s.glassBtn : s.whiteBtn, pressed && s.pressed]}
+                onPress={() => setUseEmail(true)}
+                accessibilityRole="button"
+              >
+                <Text style={apple ? s.glassText : s.whiteText}>Continue with email</Text>
+              </Pressable>
+            </>
+          ) : !sent ? (
+            <>
+              <Text style={s.formTitle}>Sign in with email</Text>
+              <Text style={s.formSub}>We'll send a 6-digit code. No password, ever.</Text>
+              <TextInput
+                style={s.input}
+                placeholder="you@email.com"
+                placeholderTextColor="rgba(242,246,244,0.4)"
+                autoCapitalize="none"
+                autoComplete="email"
+                keyboardType="email-address"
+                textContentType="emailAddress"
+                value={email}
+                onChangeText={setEmail}
+                accessibilityLabel="Email address"
+              />
+              <Pressable
+                style={({ pressed }) => [s.greenBtn, (busy || !email) && s.disabled, pressed && s.pressed]}
+                onPress={send}
+                disabled={busy || !email}
+                accessibilityRole="button"
+              >
+                <Text style={s.greenText}>{busy ? "Sending…" : "Send code"}</Text>
+              </Pressable>
+              <Pressable style={s.link} onPress={() => setUseEmail(false)} accessibilityRole="button">
+                <Text style={s.linkText}>Back</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={s.formTitle}>Check your email</Text>
+              <Text style={s.formSub}>Enter the code we sent to {email.trim()}.</Text>
+              <TextInput
+                style={[s.input, s.codeInput]}
+                placeholder="000000"
+                placeholderTextColor="rgba(242,246,244,0.3)"
+                keyboardType="number-pad"
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChangeText={setCode}
+                accessibilityLabel="6-digit code"
+              />
+              <Pressable
+                style={({ pressed }) => [s.greenBtn, (busy || code.length < 6) && s.disabled, pressed && s.pressed]}
+                onPress={verify}
+                disabled={busy || code.length < 6}
+                accessibilityRole="button"
+              >
+                <Text style={s.greenText}>{busy ? "Checking…" : "Verify"}</Text>
+              </Pressable>
+              <Pressable
+                style={s.link}
+                onPress={() => {
+                  setSent(false);
+                  setCode("");
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={s.linkText}>Use a different email</Text>
+              </Pressable>
+            </>
+          )}
+        </View>
+
+        <Text style={s.legal}>Passwordless. Your blocked apps stay private, even from us.</Text>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: theme.colors.bg, alignItems: "center", justifyContent: "center", padding: 28 },
-  lantern: { fontSize: 64, marginBottom: 8 },
-  title: { color: theme.colors.text, fontSize: 30, fontWeight: "800" },
-  sub: { color: theme.colors.textDim, fontSize: 15, marginTop: 6, marginBottom: 28, textAlign: "center" },
-  card: { width: "100%", gap: 12 },
-  apple: { width: "100%", height: 52 },
-  input: { width: "100%", backgroundColor: theme.colors.surface, color: theme.colors.text, borderRadius: theme.radius.md, padding: 16, fontSize: 16 },
-  btn: { width: "100%", backgroundColor: theme.colors.primary, borderRadius: theme.radius.pill, padding: 16, alignItems: "center" },
-  btnGhost: { backgroundColor: "transparent", borderWidth: 1, borderColor: theme.colors.surface2 },
-  btnText: { color: theme.colors.primaryDark, fontSize: 16, fontWeight: "700" },
-  btnTextGhost: { color: theme.colors.textDim },
+  wrap: { flex: 1, backgroundColor: theme.colors.bg },
+  top: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 54, gap: 4 },
+  brand: {
+    fontSize: 12,
+    letterSpacing: 3,
+    textTransform: "uppercase",
+    color: "rgba(242,246,244,0.8)",
+    marginTop: 8,
+  },
+  bottom: { paddingHorizontal: 28, paddingBottom: 40, gap: 14 },
+  tagline: { fontFamily: fonts.display, fontSize: 40, lineHeight: 44, color: theme.colors.text },
+  sub: { fontSize: 16, lineHeight: 23, color: "rgba(242,246,244,0.8)" },
+  actions: { gap: 10, marginTop: 10 },
+  apple: { width: "100%", height: 54 },
+  whiteBtn: { backgroundColor: "#FFFFFF", borderRadius: 999, padding: 17, alignItems: "center" },
+  whiteText: { color: "#000", fontWeight: "600", fontSize: 17 },
+  glassBtn: {
+    backgroundColor: "rgba(242,246,244,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(242,246,244,0.2)",
+    borderRadius: 999,
+    padding: 16,
+    alignItems: "center",
+  },
+  glassText: { color: theme.colors.text, fontWeight: "600", fontSize: 16 },
+  greenBtn: { backgroundColor: theme.colors.primary, borderRadius: 999, padding: 17, alignItems: "center" },
+  greenText: { color: theme.colors.bg, fontWeight: "700", fontSize: 17 },
+  disabled: { opacity: 0.5 },
+  pressed: { transform: [{ scale: 0.98 }] },
+  formTitle: { fontFamily: fonts.display, fontSize: 30, color: theme.colors.text },
+  formSub: { fontSize: 15, color: "rgba(242,246,244,0.75)", marginBottom: 4 },
+  input: {
+    backgroundColor: "rgba(16,33,27,0.85)",
+    color: theme.colors.text,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.surface2,
+    padding: 16,
+    fontSize: 17,
+  },
+  codeInput: { fontSize: 26, letterSpacing: 10, textAlign: "center", fontVariant: ["tabular-nums"] },
   link: { padding: 8, alignItems: "center" },
-  linkText: { color: theme.colors.textDim, fontWeight: "600" },
-  legal: { color: theme.colors.textFaint, fontSize: 12, textAlign: "center", marginTop: 24, lineHeight: 18, paddingHorizontal: 12 },
+  linkText: { color: "rgba(242,246,244,0.8)", fontWeight: "600" },
+  legal: { fontSize: 12, textAlign: "center", color: "rgba(242,246,244,0.6)" },
 });

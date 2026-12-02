@@ -1,14 +1,31 @@
 import { View } from "react-native";
-import Svg, { Defs, RadialGradient, Stop, Circle, Rect, G } from "react-native-svg";
+import Svg, { Defs, RadialGradient, Stop, Circle, Rect, G, Line } from "react-native-svg";
 import type { NoorState } from "./noor";
 import { theme } from "../../lib/theme";
 
-/** The lantern. Brightness and halo scale with Noor's glow (0..1). */
-export function NoorLantern({ state, size = 180 }: { state: NoorState; size?: number }) {
+const RAYS = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6);
+
+/**
+ * The lantern. Brightness and halo scale with Noor's glow (0..1).
+ * `rays` adds the celebratory burst used on "You're set" and after a prayer.
+ */
+export function NoorLantern({
+  state,
+  size = 180,
+  rays = false,
+}: {
+  state: Pick<NoorState, "glow">;
+  size?: number;
+  rays?: boolean;
+}) {
   const glow = Math.max(0.12, state.glow);
   const flameOpacity = 0.35 + glow * 0.65;
   return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+    <View
+      style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}
+      accessibilityRole="image"
+      accessibilityLabel="Noor lantern"
+    >
       <Svg width={size} height={size} viewBox="0 0 100 100">
         <Defs>
           <RadialGradient id="halo" cx="50%" cy="42%" r="50%">
@@ -16,6 +33,22 @@ export function NoorLantern({ state, size = 180 }: { state: NoorState; size?: nu
             <Stop offset="100%" stopColor={theme.colors.gold} stopOpacity={0} />
           </RadialGradient>
         </Defs>
+        {rays && (
+          <G opacity={0.55}>
+            {RAYS.map((a, i) => (
+              <Line
+                key={i}
+                x1={50 + Math.cos(a) * 30}
+                y1={48 + Math.sin(a) * 30}
+                x2={50 + Math.cos(a) * (i % 2 ? 41 : 48)}
+                y2={48 + Math.sin(a) * (i % 2 ? 41 : 48)}
+                stroke={theme.colors.gold}
+                strokeWidth={i % 2 ? 0.8 : 1.4}
+                strokeLinecap="round"
+              />
+            ))}
+          </G>
+        )}
         {/* halo */}
         <Circle cx="50" cy="44" r="46" fill="url(#halo)" />
         {/* lantern body */}

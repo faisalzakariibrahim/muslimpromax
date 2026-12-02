@@ -36,7 +36,9 @@ function feedText(f: FeedItem): string {
   const prayer = typeof p.prayer === "string" ? PRAYER_LABEL[p.prayer as keyof typeof PRAYER_LABEL] ?? p.prayer : "";
   switch (f.kind) {
     case "prayed_on_time":
-      return `prayed ${prayer} on time`;
+      return `prayed ${prayer} on time${p.verified ? ", verified" : ""}`;
+    case "prayed_late":
+      return `prayed ${prayer} late`;
     case "streak_milestone":
       return `hit a ${p.days}-day streak`;
     case "join":
@@ -50,7 +52,7 @@ function feedText(f: FeedItem): string {
 
 /** Milestones earn MashaAllah; everything worth a du'a earns Ameen. */
 function reactionFor(kind: string): Reaction | null {
-  if (kind === "streak_milestone" || kind === "prayed_on_time") return "masha";
+  if (kind === "streak_milestone" || kind === "prayed_on_time" || kind === "prayed_late") return "masha";
   if (kind === "dua_request") return "ameen";
   return null;
 }

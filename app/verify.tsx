@@ -1,112 +1,244 @@
-import { useRef, useState } from "react";
-import { View, Text, Pressable, StyleSheet, ActivityIndicator } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { View, Text, Pressable, StyleSheet, ActivityIndicator, Animated, Easing } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { theme } from "@/lib/theme";
-import { verifyPrayerImage, VerifyResult } from "@/features/verify/verifyPrayer";
-import { prayerTimesFor, currentPrayer, DEFAULT_CONFIG } from "@/lib/prayerTimes";
-import { logPrayer, recomputeStreak } from "@/features/prayer/prayerLog";
+import { PRAYER_LABEL } from "@/lib/skin";
+import { fonts } from "@/lib/ui";
+import { verifyPrayerImage } from "@/features/verify/verifyPrayer";
+import { prayerTimesFor, currentPrayer, DEFAULT_CONFIG, PrayerName } from "@/lib/prayerTimes";
+import { logPrayer, recomputeStreak, todaysPrayers, PrayerStatus, VerifyMethod } from "@/features/prayer/prayerLog";
+import { computeNoor } from "@/features/companion/noor";
+import { readShieldCounters } from "@/features/blocking/salahFocus";
 
-type Phase = "camera" | "checking" | "result";
+type Phase = "camera" | "checking" | "fail";
+type Window = { name: PrayerName; at: Date };
+
+const ON_TIME_MS = 30 * 60_000;
+const GREEN = theme.colors.primary;
+const RED = theme.colors.danger;
+
+/** The prayer window being credited, if location is available. */
+async function activeWindow(): Promise<Window | null> {
+  const { status } = await Location.requestForegroundPermissionsAsync();
+  if (status !== "granted") return null;
+  const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({}));
+  const times = prayerTimesFor(pos.coords.latitude, pos.coords.longitude, new Date(), DEFAULT_CONFIG);
+  return currentPrayer(times);
+}
+
+type Row = { name: string; status: string; verified: boolean };
+
+function noorOf(rows: Row[], streak: number) {
+  const c = readShieldCounters();
+  return computeNoor({
+    prayersOnTime: rows.filter((r) => r.status === "on_time").length,
+    prayersLate: rows.filter((r) => r.status === "late").length,
+    bypasses: c.bypass,
+    resists: c.resist,
+    blockedAppMinutes: Math.round(c.blockedSeconds / 60),
+    streak,
+  }).score;
+}
+
+/**
+ * Log the active prayer and open the celebration. An existing honor log is
+ * upgraded to verified but keeps its on-time/late status; a fresh log uses the
+ * same 30-minute on-time rule as Today.
+ */
+async function creditAndCelebrate(win: Window, method: VerifyMethod, verified: boolean, reason?: string) {
+  const before: Row[] = ((await todaysPrayers().catch(() => [])) as any[]).map((r) => ({
+    name: r.name,
+    status: r.status,
+    verified: !!r.verified,
+  }));
+  const prev = before.find((r) => r.name === win.name);
+  const status: PrayerStatus =
+    prev && (prev.status === "on_time" || prev.status === "late")
+      ? (prev.status as PrayerStatus)
+      : Date.now() - win.at.getTime() < ON_TIME_MS
+        ? "on_time"
+        : "late";
+
+  await logPrayer({ name: win.name, scheduledAt: win.at, status, method, verified, share: false });
+  const streak = await recomputeStreak().catch(() => 0);
+
+  const after: Row[] = [...before.filter((r) => r.name !== win.name), { name: win.name, status, verified }];
+  router.replace({
+    pathname: "/celebrate",
+    params: {
+      prayer: win.name,
+      status,
+      verified: verified ? "1" : "0",
+      gain: String(noorOf(after, streak) - noorOf(before, streak)),
+      streak: String(streak),
+      done: after.map((r) => r.name).join(","),
+      ...(reason ? { reason } : {}),
+    },
+  });
+}
 
 export default function Verify() {
   const [perm, requestPerm] = useCameraPermissions();
   const cam = useRef<CameraView>(null);
   const [phase, setPhase] = useState<Phase>("camera");
-  const [result, setResult] = useState<VerifyResult | null>(null);
+  const [reason, setReason] = useState("");
+  const [win, setWin] = useState<Window | null | undefined>(undefined); // undefined = still locating
+  const scan = useRef(new Animated.Value(0)).current;
+  const [frameH, setFrameH] = useState(0);
 
-  if (!perm) return <Center><ActivityIndicator color={theme.colors.primary} /></Center>;
+  useEffect(() => {
+    activeWindow()
+      .then(setWin)
+      .catch(() => setWin(null));
+  }, []);
+
+  // Sweep the scan line while the photo is being checked.
+  useEffect(() => {
+    if (phase !== "checking") return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scan, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(scan, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [phase, scan]);
+
+  if (!perm) return <Center><ActivityIndicator color={GREEN} /></Center>;
   if (!perm.granted) {
     return (
       <Center>
         <Text style={s.title}>Camera access</Text>
-        <Text style={s.p}>Proof Mode confirms you prayed by looking at your prayer spot. The photo is analyzed and never stored.</Text>
-        <Pressable style={s.btn} onPress={requestPerm}><Text style={s.btnText}>Allow camera</Text></Pressable>
-        <Pressable style={s.link} onPress={() => router.back()}><Text style={s.linkText}>Not now</Text></Pressable>
+        <Text style={s.p}>
+          Proof Mode confirms you prayed by looking at your prayer spot. The photo is analyzed and never stored.
+        </Text>
+        <Pressable style={s.btn} onPress={requestPerm} accessibilityRole="button">
+          <Text style={s.btnText}>Allow camera</Text>
+        </Pressable>
+        <Pressable style={s.link} onPress={() => router.back()} accessibilityRole="button">
+          <Text style={s.linkText}>Not now</Text>
+        </Pressable>
       </Center>
     );
   }
 
   const capture = async () => {
+    if (!win) return;
     try {
       setPhase("checking");
       const shot = await cam.current?.takePictureAsync({ quality: 0.7, skipProcessing: true });
       if (!shot?.uri) throw new Error("no_image");
 
       // Downscale before upload: smaller = faster + cheaper vision call.
-      const small = await ImageManipulator.manipulateAsync(
-        shot.uri,
-        [{ resize: { width: 768 } }],
-        { compress: 0.6, format: ImageManipulator.SaveFormat.JPEG, base64: true }
-      );
+      const small = await ImageManipulator.manipulateAsync(shot.uri, [{ resize: { width: 768 } }], {
+        compress: 0.6,
+        format: ImageManipulator.SaveFormat.JPEG,
+        base64: true,
+      });
 
       const res = await verifyPrayerImage(small.base64!);
-      setResult(res);
-      setPhase("result");
-
-      if (res.passed) {
-        // Credit the active prayer window as verified, then refresh the streak.
-        try {
-          const { status } = await Location.requestForegroundPermissionsAsync();
-          if (status === "granted") {
-            const pos =
-              (await Location.getLastKnownPositionAsync()) ??
-              (await Location.getCurrentPositionAsync({}));
-            const times = prayerTimesFor(pos.coords.latitude, pos.coords.longitude, new Date(), DEFAULT_CONFIG);
-            const cur = currentPrayer(times);
-            await logPrayer({
-              name: cur.name,
-              scheduledAt: cur.at,
-              status: "on_time",
-              method: "proof_ai",
-              verified: true,
-            });
-            await recomputeStreak();
-          }
-        } catch { /* verification already passed; logging is best-effort */ }
+      if (!res.passed) {
+        setReason(res.reason || "Try a clearer angle of your prayer spot.");
+        return setPhase("fail");
       }
+      await creditAndCelebrate(win, "proof_ai", true, res.reason);
     } catch {
-      setResult({ passed: false, confidence: 0, reason: "Couldn't read the photo. Try again." });
-      setPhase("result");
+      setReason("Couldn't reach the verifier. Check your connection and try again.");
+      setPhase("fail");
     }
   };
 
-  if (phase === "result" && result) {
-    return (
-      <Center>
-        <Text style={{ fontSize: 64 }}>{result.passed ? "🟢" : "🔄"}</Text>
-        <Text style={s.title}>{result.passed ? "MashaAllah — verified" : "Let's try again"}</Text>
-        <Text style={s.p}>{result.reason}</Text>
-        {result.passed ? (
-          <Pressable style={s.btn} onPress={() => router.back()}><Text style={s.btnText}>Done — apps unlocked</Text></Pressable>
-        ) : (
-          <>
-            <Pressable style={s.btn} onPress={() => setPhase("camera")}><Text style={s.btnText}>Retake photo</Text></Pressable>
-            <Pressable style={s.link} onPress={() => router.back()}><Text style={s.linkText}>Cancel</Text></Pressable>
-          </>
-        )}
-      </Center>
-    );
-  }
+  const useHonor = async () => {
+    if (!win) return;
+    try {
+      await creditAndCelebrate(win, "honor", false);
+    } catch (e: any) {
+      setReason(e?.message ?? "Couldn't log the prayer. Try again.");
+    }
+  };
+
+  const frame = phase === "fail" ? RED : GREEN;
+  const caption =
+    win === undefined
+      ? "Finding the current prayer…"
+      : win === null
+        ? "Allow location so we know which prayer to credit"
+        : phase === "checking"
+          ? "Checking your prayer spot…"
+          : `Crediting ${PRAYER_LABEL[win.name]} · photo analyzed, never stored`;
+  const canShoot = !!win && phase === "camera";
 
   return (
-    <View style={s.wrap}>
+    <View style={[s.wrap, { backgroundColor: "#000" }]}>
       <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" />
+      {/* Darken top and bottom so text stays legible over any scene. */}
+      <View style={[s.shade, { top: 0, height: "22%", backgroundColor: "rgba(0,0,0,0.4)" }]} pointerEvents="none" />
+      <View style={[s.shade, { bottom: 0, height: "38%", backgroundColor: "rgba(0,0,0,0.55)" }]} pointerEvents="none" />
+
       <View style={s.overlay}>
-        <Text style={s.hint}>Point at your prayer mat or spot</Text>
-        {phase === "checking" ? (
-          <View style={s.checking}>
-            <ActivityIndicator color={theme.colors.primaryDark} />
-            <Text style={s.checkingText}>Verifying…</Text>
+        <Text style={s.hint}>{phase === "fail" ? "Not quite there yet" : "Point at your prayer mat or spot"}</Text>
+
+        <View style={s.frame} onLayout={(e) => setFrameH(e.nativeEvent.layout.height)}>
+          {(["tl", "tr", "bl", "br"] as const).map((c) => (
+            <View key={c} style={[s.corner, s[c], { borderColor: frame }]} />
+          ))}
+          {phase === "checking" && (
+            <Animated.View
+              style={[
+                s.scan,
+                {
+                  // translateY only: the native driver can't animate layout props like `top`.
+                  transform: [
+                    { translateY: scan.interpolate({ inputRange: [0, 1], outputRange: [frameH * 0.08, frameH * 0.88] }) },
+                  ],
+                },
+              ]}
+            />
+          )}
+        </View>
+
+        {phase === "fail" ? (
+          <View style={s.failCard}>
+            <Text style={s.failTitle}>Let's try again</Text>
+            <Text style={s.failReason}>{reason}</Text>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Pressable style={[s.half, { backgroundColor: theme.colors.surface2 }]} onPress={useHonor} accessibilityRole="button">
+                <Text style={[s.halfText, { color: theme.colors.text }]}>Use “I prayed”</Text>
+              </Pressable>
+              <Pressable style={[s.half, { backgroundColor: GREEN }]} onPress={() => setPhase("camera")} accessibilityRole="button">
+                <Text style={[s.halfText, { color: theme.colors.bg }]}>Retake</Text>
+              </Pressable>
+            </View>
           </View>
         ) : (
-          <Pressable style={s.shutter} onPress={capture}>
-            <View style={s.shutterInner} />
-          </Pressable>
+          <>
+            <Text style={s.caption}>{caption}</Text>
+            {phase === "checking" ? (
+              <View style={s.checking}>
+                <ActivityIndicator color={theme.colors.bg} />
+                <Text style={s.checkingText}>Verifying with AI…</Text>
+              </View>
+            ) : (
+              <Pressable
+                style={({ pressed }) => [s.shutter, !canShoot && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.94 }] }]}
+                onPress={capture}
+                disabled={!canShoot}
+                accessibilityRole="button"
+                accessibilityLabel="Capture"
+              >
+                <View style={s.shutterInner} />
+              </Pressable>
+            )}
+          </>
         )}
-        <Pressable style={s.link} onPress={() => router.back()}><Text style={s.linkText}>Cancel</Text></Pressable>
+
+        <Pressable style={s.link} onPress={() => router.back()} accessibilityRole="button">
+          <Text style={[s.linkText, { color: "rgba(242,246,244,0.9)" }]}>Cancel</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -118,16 +250,74 @@ function Center({ children }: { children: React.ReactNode }) {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  overlay: { flex: 1, justifyContent: "flex-end", alignItems: "center", paddingBottom: 48 },
-  hint: { color: "#fff", backgroundColor: "rgba(0,0,0,0.45)", paddingHorizontal: 14, paddingVertical: 8, borderRadius: theme.radius.pill, marginBottom: "auto", marginTop: 72, overflow: "hidden" },
-  shutter: { width: 76, height: 76, borderRadius: 38, backgroundColor: "rgba(255,255,255,0.3)", alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: "#fff" },
+  shade: { position: "absolute", left: 0, right: 0 },
+  overlay: { flex: 1, alignItems: "center", paddingTop: 72, paddingHorizontal: 24, paddingBottom: 40 },
+  hint: {
+    color: "#fff",
+    fontSize: 14,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  frame: { flex: 1, width: "100%", marginVertical: 24 },
+  corner: { position: "absolute", width: 36, height: 36 },
+  tl: { left: 0, top: 0, borderLeftWidth: 3, borderTopWidth: 3, borderTopLeftRadius: 16 },
+  tr: { right: 0, top: 0, borderRightWidth: 3, borderTopWidth: 3, borderTopRightRadius: 16 },
+  bl: { left: 0, bottom: 0, borderLeftWidth: 3, borderBottomWidth: 3, borderBottomLeftRadius: 16 },
+  br: { right: 0, bottom: 0, borderRightWidth: 3, borderBottomWidth: 3, borderBottomRightRadius: 16 },
+  scan: {
+    position: "absolute",
+    top: 0,
+    left: "6%",
+    right: "6%",
+    height: 2,
+    backgroundColor: GREEN,
+    shadowColor: GREEN,
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  caption: { fontSize: 13, color: "rgba(255,255,255,0.85)", marginBottom: 18, textAlign: "center" },
+  shutter: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: "rgba(255,255,255,0.3)",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 3,
+    borderColor: "#fff",
+  },
   shutterInner: { width: 58, height: 58, borderRadius: 29, backgroundColor: "#fff" },
-  checking: { backgroundColor: theme.colors.primary, paddingHorizontal: 20, paddingVertical: 14, borderRadius: theme.radius.pill, flexDirection: "row", alignItems: "center", gap: 10 },
-  checkingText: { color: theme.colors.primaryDark, fontWeight: "700" },
-  title: { color: theme.colors.text, fontSize: 24, fontWeight: "800", marginTop: 12, textAlign: "center" },
+  checking: {
+    backgroundColor: GREEN,
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    borderRadius: 999,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  checkingText: { color: theme.colors.bg, fontWeight: "700" },
+  failCard: {
+    width: "100%",
+    backgroundColor: "rgba(16,33,27,0.94)",
+    borderWidth: 1,
+    borderColor: "rgba(226,114,91,0.45)",
+    borderRadius: 22,
+    padding: 16,
+    gap: 12,
+  },
+  failTitle: { fontFamily: fonts.display, fontSize: 20, color: theme.colors.text },
+  failReason: { fontSize: 14, lineHeight: 20, color: "rgba(242,246,244,0.8)", marginTop: -8 },
+  half: { flex: 1, borderRadius: 999, padding: 12, alignItems: "center" },
+  halfText: { fontWeight: "700", fontSize: 14 },
+  title: { fontFamily: fonts.display, color: theme.colors.text, fontSize: 26, textAlign: "center" },
   p: { color: theme.colors.textDim, fontSize: 15, textAlign: "center", marginTop: 8, marginBottom: 24, lineHeight: 21 },
-  btn: { backgroundColor: theme.colors.primary, borderRadius: theme.radius.pill, paddingVertical: 15, paddingHorizontal: 28, alignItems: "center", minWidth: 220 },
-  btnText: { color: theme.colors.primaryDark, fontWeight: "700", fontSize: 16 },
+  btn: { backgroundColor: GREEN, borderRadius: 999, paddingVertical: 15, paddingHorizontal: 28, alignItems: "center", minWidth: 220 },
+  btnText: { color: theme.colors.bg, fontWeight: "700", fontSize: 16 },
   link: { marginTop: 14, padding: 8 },
   linkText: { color: theme.colors.textDim, fontWeight: "600" },
 });

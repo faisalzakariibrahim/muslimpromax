@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-native";
 import * as Location from "expo-location";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import Svg, { G, Path, Line, Circle as SvgCircle, Text as SvgText } from "react-native-svg";
 import { theme } from "@/lib/theme";
 import { prayerTimesFor, DEFAULT_CONFIG, PRAYERS, PrayerName, currentPrayer } from "@/lib/prayerTimes";
@@ -39,6 +39,7 @@ export default function Today() {
   const [streak, setStreak] = useState(0);
   const [name, setName] = useState("");
   const [paused, setPaused] = useState(false);
+  const [markColor, setMarkColor] = useState(MARKS[0]);
   const [circleName, setCircleName] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [toast, setToast] = useState<string | null>(null);
@@ -67,19 +68,23 @@ export default function Today() {
     if (u.user) {
       const { data: prof } = await supabase
         .from("profiles")
-        .select("display_name, period_pause")
+        .select("*") // tolerant of databases that predate newer columns
         .eq("id", u.user.id)
         .single();
       setName(prof?.display_name ?? "");
       setPaused(!!prof?.period_pause);
+      if (prof?.mark_color) setMarkColor(prof.mark_color);
     }
     const circles = await myCircles().catch(() => []);
     setCircleName(circles[0]?.name ?? null);
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Reload whenever Today regains focus (e.g. back from a celebration or Proof Mode).
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
 
   // The countdown and the sun both move in real time.
   useEffect(() => {
@@ -92,14 +97,18 @@ export default function Today() {
 
   const counters = readShieldCounters();
   const values = Object.values(logged);
-  const noor = computeNoor({
-    prayersOnTime: values.filter((x) => x.status === "on_time").length,
-    prayersLate: values.filter((x) => x.status === "late").length,
-    bypasses: counters.bypass,
-    resists: counters.resist,
-    blockedAppMinutes: Math.round(counters.blockedSeconds / 60),
-    streak,
-  });
+  const noorFor = (l: Logged, st: number) => {
+    const v = Object.values(l);
+    return computeNoor({
+      prayersOnTime: v.filter((x) => x.status === "on_time").length,
+      prayersLate: v.filter((x) => x.status === "late").length,
+      bypasses: counters.bypass,
+      resists: counters.resist,
+      blockedAppMinutes: Math.round(counters.blockedSeconds / 60),
+      streak: st,
+    });
+  };
+  const noor = noorFor(logged, streak);
 
   const mark = async (p: PrayerName) => {
     if (!times) return;
@@ -109,10 +118,24 @@ export default function Today() {
     const onTime = now.getTime() - times[p].getTime() < ON_TIME_MS;
     const status = onTime ? "on_time" : "late";
     try {
-      await logPrayer({ name: p, scheduledAt: times[p], status, method: "honor", verified: false });
-      setLogged((m) => ({ ...m, [p]: { status, verified: false } }));
-      setStreak(await recomputeStreak());
-      flash(onTime ? `${PRAYER_LABEL[p]} on time · may Allah accept it` : `${PRAYER_LABEL[p]} logged · late is still light`);
+      // The celebration screen asks before sharing with the circle.
+      await logPrayer({ name: p, scheduledAt: times[p], status, method: "honor", verified: false, share: false });
+      const nextLogged = { ...logged, [p]: { status, verified: false } };
+      setLogged(nextLogged);
+      const newStreak = await recomputeStreak().catch(() => streak);
+      setStreak(newStreak);
+      const after = noorFor(nextLogged, newStreak).score;
+      router.push({
+        pathname: "/celebrate",
+        params: {
+          prayer: p,
+          status,
+          verified: "0",
+          gain: String(after - noor.score),
+          streak: String(newStreak),
+          done: Object.keys(nextLogged).join(","),
+        },
+      });
     } catch (e: any) {
       Alert.alert("Could not log prayer", e.message);
     }
@@ -158,7 +181,7 @@ export default function Today() {
             onPress={() => router.navigate("/more")}
             accessibilityRole="button"
             accessibilityLabel="Profile and settings"
-            style={[s.avatar, { backgroundColor: MARKS[0] }]}
+            style={[s.avatar, { backgroundColor: markColor }]}
           >
             <Text style={s.avatarText}>{initial}</Text>
           </Pressable>

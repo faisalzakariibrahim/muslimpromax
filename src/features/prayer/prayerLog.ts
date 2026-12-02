@@ -18,6 +18,12 @@ export async function logPrayer(opts: {
   method: VerifyMethod;
   verified: boolean;
   prayedAt?: Date;
+  /**
+   * Broadcast on-time prayers to the user's circles right away (default).
+   * Pass false when the UI asks first (the celebration's "Share" toggle) and
+   * call `sharePrayer` once the user decides.
+   */
+  share?: boolean;
 }): Promise<string> {
   const { data: u } = await supabase.auth.getUser();
   const uid = u.user!.id;
@@ -41,13 +47,24 @@ export async function logPrayer(opts: {
   if (error) throw error;
 
   // Broadcast on-time prayers to every circle (shared accountability).
-  if (opts.status === "on_time") {
-    const circles = await myCircles().catch(() => []);
-    for (const c of circles) {
-      await postToFeed(c.id, "prayed_on_time", { prayer: opts.name }).catch(() => {});
-    }
+  if (opts.status === "on_time" && opts.share !== false) {
+    await sharePrayer(opts.name, "on_time", opts.verified);
   }
   return data.id as string;
+}
+
+/**
+ * Post a logged prayer to every circle the user belongs to. On-time prayers use
+ * the `prayed_on_time` kind (it powers the weekly challenge); late ones are
+ * shared as `prayed_late` so the circle still sees the effort.
+ */
+export async function sharePrayer(name: PrayerName, status: PrayerStatus, verified = false) {
+  if (status !== "on_time" && status !== "late") return;
+  const kind = status === "on_time" ? "prayed_on_time" : "prayed_late";
+  const circles = await myCircles().catch(() => []);
+  for (const c of circles) {
+    await postToFeed(c.id, kind, { prayer: name, verified }).catch(() => {});
+  }
 }
 
 export async function todaysPrayers() {
