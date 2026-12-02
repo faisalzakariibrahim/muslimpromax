@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
-import { View, Text, Pressable, StyleSheet, ScrollView, Switch, Alert } from "react-native";
+import { useEffect, useState, useRef } from "react";
+import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-native";
+import * as Location from "expo-location";
 import { router } from "expo-router";
 import { theme } from "@/lib/theme";
 import ScreenTime from "@modules/screen-time";
+import { prayerTimesFor, DEFAULT_CONFIG, PRAYERS, PrayerName, currentPrayer } from "@/lib/prayerTimes";
+import { PRAYER_LABEL } from "@/lib/skin";
+import { Icon, Toggle, fonts } from "@/lib/ui";
 import {
   ensureAuthorized,
   chooseBlockedApps,
@@ -11,8 +15,11 @@ import {
   disableFocus,
   blockNow,
   unblockNow,
+  readShieldCounters,
   FocusMode,
 } from "@/features/blocking/salahFocus";
+
+const WINDOW_MIN = DEFAULT_CONFIG.focusMinutes;
 
 export default function Focus() {
   const supported = ScreenTime.isSupported();
@@ -21,135 +28,340 @@ export default function Focus() {
   const [mode, setModeState] = useState<FocusMode>("honor");
   const [armed, setArmed] = useState(0);
   const [brick, setBrick] = useState(false);
+  const [times, setTimes] = useState<Record<PrayerName, Date> | null>(null);
+  const [now, setNow] = useState(() => new Date());
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>();
+
+  const flash = (msg: string) => {
+    clearTimeout(toastTimer.current);
+    setToast(msg);
+    toastTimer.current = setTimeout(() => setToast(null), 2400);
+  };
 
   useEffect(() => {
     setAuthorized(ScreenTime.authorizationStatus() === "approved");
     setSummary(ScreenTime.getSelectionSummary());
+    // Prayer times only if location was already granted — no prompt from this tab.
+    (async () => {
+      const { status } = await Location.getForegroundPermissionsAsync();
+      if (status !== "granted") return;
+      const pos = await Location.getLastKnownPositionAsync();
+      if (pos) setTimes(prayerTimesFor(pos.coords.latitude, pos.coords.longitude, new Date(), DEFAULT_CONFIG));
+    })();
+    const iv = setInterval(() => setNow(new Date()), 30_000);
+    return () => {
+      clearInterval(iv);
+      clearTimeout(toastTimer.current);
+    };
   }, []);
+
+  const blocked = summary.applications + summary.categories;
+  const counters = readShieldCounters();
+
+  // Is a prayer window locking apps right now?
+  const cur = times ? currentPrayer(times, now) : null;
+  const inWindow =
+    !!cur && now.getTime() >= cur.at.getTime() && now.getTime() < cur.at.getTime() + WINDOW_MIN * 60_000;
+  const locked = brick || (armed > 0 && inWindow);
 
   const authorize = async () => {
     const ok = await ensureAuthorized();
     setAuthorized(ok);
     if (!ok) Alert.alert("Screen Time needed", "Allow Screen Time access to block apps during salah.");
   };
-  const pick = async () => setSummary(await chooseBlockedApps());
+  const pick = async () => {
+    if (!authorized) return flash("Allow Screen Time first");
+    setSummary(await chooseBlockedApps());
+  };
   const toggleMode = (m: FocusMode) => {
     setModeState(m);
     setMode(m);
   };
-  const arm = async () => {
-    const n = await armForToday();
-    setArmed(n);
-    Alert.alert("Salah Focus armed", `Blocking is scheduled for ${n} prayer windows today.`);
+  const toggleArm = async () => {
+    if (!authorized) return flash("Allow Screen Time first");
+    if (armed > 0) {
+      disableFocus();
+      setArmed(0);
+      return flash("Scheduled focus off");
+    }
+    if (!blocked) return flash("Choose what to lock first");
+    try {
+      const n = await armForToday();
+      setArmed(n);
+      flash(`Armed · ${n} prayer windows today`);
+    } catch (e: any) {
+      Alert.alert(
+        "Couldn't arm Salah Focus",
+        e?.message === "location_denied" ? "Allow location so we can find today's prayer times." : e?.message
+      );
+    }
   };
-  const toggleBrick = (on: boolean) => {
+  const toggleBrick = () => {
+    if (!authorized) return flash("Allow Screen Time first");
+    const on = !brick;
     setBrick(on);
     on ? blockNow() : unblockNow();
+    flash(on ? "Brick Mode on · everything locked" : "Brick Mode off");
   };
 
   if (!supported) {
     return (
-      <View style={[s.wrap, { justifyContent: "center", alignItems: "center", padding: 24 }]}>
+      <View style={[s.wrap, s.center]}>
+        <View style={s.iconTile}>
+          <Icon name="focus" color={theme.colors.primary} size={26} />
+        </View>
         <Text style={s.title}>Focus needs a real iPhone</Text>
-        <Text style={s.p}>App blocking uses Apple's Screen Time API, which isn't available on the Simulator or Android. Run a device build to use it.</Text>
+        <Text style={[s.p, { textAlign: "center" }]}>
+          App blocking uses Apple's Screen Time API, which isn't available on the Simulator or Android. Run a
+          device build to use it.
+        </Text>
       </View>
     );
   }
 
+  const heroTitle = brick
+    ? "Brick Mode is on"
+    : locked && cur
+      ? `Locked for ${PRAYER_LABEL[cur.name]}`
+      : armed > 0
+        ? "Armed for today"
+        : "Not armed yet";
+  const heroDot = locked ? theme.colors.gold : armed > 0 ? theme.colors.primary : "rgba(242,246,244,0.3)";
+  const heroRing = locked ? "rgba(230,193,120,0.25)" : armed > 0 ? "rgba(107,199,158,0.2)" : "transparent";
+
+  const selText = blocked
+    ? [
+        summary.applications && `${summary.applications} ${summary.applications === 1 ? "app" : "apps"}`,
+        summary.categories && `${summary.categories} ${summary.categories === 1 ? "category" : "categories"}`,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "Nothing selected";
+
   return (
-    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingTop: 64 }}>
-      <Text style={s.h1}>Salah Focus</Text>
-      <Text style={s.p}>Lock distracting apps while it's time to pray. Choices stay private — even from us.</Text>
-
-      <Step n={1} title="Allow Screen Time" done={authorized}>
-        <Pressable style={[s.btn, authorized && s.btnGhost]} onPress={authorize}>
-          <Text style={[s.btnText, authorized && s.btnTextGhost]}>{authorized ? "Allowed ✓" : "Allow access"}</Text>
-        </Pressable>
-      </Step>
-
-      <Step n={2} title="Pick apps to block" done={summary.applications + summary.categories > 0}>
-        <Pressable style={s.btn} onPress={pick} disabled={!authorized}>
-          <Text style={s.btnText}>
-            {summary.applications + summary.categories > 0
-              ? `${summary.applications} apps · ${summary.categories} categories`
-              : "Choose apps"}
-          </Text>
-        </Pressable>
-      </Step>
-
-      <Step n={3} title="Unlock mode" done>
-        <View style={s.modeRow}>
-          <ModeChip label="Honor" sub="Tap “I prayed”" active={mode === "honor"} onPress={() => toggleMode("honor")} />
-          <ModeChip label="Proof" sub="Scan with camera" active={mode === "proof"} onPress={() => toggleMode("proof")} />
+    <View style={s.wrap}>
+      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+        <View style={{ gap: 6 }}>
+          <Text style={s.h1}>Salah Focus</Text>
+          <Text style={s.p}>Distracting apps lock while it's time to pray. Your choices stay private, even from us.</Text>
         </View>
-        {mode === "proof" && (
-          <Pressable style={[s.btn, { marginTop: 10 }]} onPress={() => router.push("/verify")}>
-            <Text style={s.btnText}>📷 Verify prayer with Proof Mode</Text>
+
+        {/* Status hero */}
+        <View style={[s.card, s.hero, locked && { borderColor: "rgba(230,193,120,0.4)" }]}>
+          <View style={s.between}>
+            <View style={s.heroTitleRow}>
+              <View style={[s.heroDot, { backgroundColor: heroDot, borderColor: heroRing }]} />
+              <Text style={s.heroTitle}>{heroTitle}</Text>
+            </View>
+            <Text style={s.faint}>{WINDOW_MIN} min windows</Text>
+          </View>
+
+          <View style={s.windows}>
+            {PRAYERS.map((p) => {
+              const active = locked && !brick && cur?.name === p;
+              return (
+                <View key={p} style={s.window}>
+                  <View
+                    style={[
+                      s.windowBar,
+                      {
+                        backgroundColor: active
+                          ? theme.colors.primary
+                          : armed > 0
+                            ? theme.colors.surface2
+                            : "rgba(242,246,244,0.06)",
+                      },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      s.windowLabel,
+                      active && { color: theme.colors.text, fontWeight: "800" },
+                    ]}
+                  >
+                    {PRAYER_LABEL[p]}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+
+          <View style={s.stats}>
+            <Stat n={counters.resist} label="resisted" />
+            <Stat n={counters.bypass} label="bypassed" />
+            <Stat n={`${Math.round(counters.blockedSeconds / 60)}m`} label="in blocked apps" />
+          </View>
+
+          <Pressable
+            onPress={toggleArm}
+            accessibilityRole="button"
+            style={[s.arm, armed > 0 ? s.armOff : s.armOn]}
+          >
+            <Text style={[s.armText, { color: armed > 0 ? "rgba(242,246,244,0.7)" : theme.colors.bg }]}>
+              {armed > 0 ? "Turn off scheduled focus" : "Arm for today · 5 windows"}
+            </Text>
           </Pressable>
-        )}
-      </Step>
-
-      <Step n={4} title="Arm for today" done={armed > 0}>
-        <Pressable style={s.btn} onPress={arm} disabled={!authorized}>
-          <Text style={s.btnText}>{armed > 0 ? `Armed · ${armed} windows ✓` : "Schedule all 5 prayers"}</Text>
-        </Pressable>
-        <Pressable style={[s.btn, s.btnGhost, { marginTop: 8 }]} onPress={disableFocus}>
-          <Text style={[s.btnText, s.btnTextGhost]}>Turn off scheduled focus</Text>
-        </Pressable>
-      </Step>
-
-      <View style={s.brickCard}>
-        <View style={{ flex: 1 }}>
-          <Text style={s.brickTitle}>🧱 Brick Mode</Text>
-          <Text style={s.p}>Block everything right now for deep focus.</Text>
         </View>
-        <Switch value={brick} onValueChange={toggleBrick} disabled={!authorized} trackColor={{ true: theme.colors.primary }} />
-      </View>
-    </ScrollView>
-  );
-}
 
-function Step({ n, title, done, children }: any) {
-  return (
-    <View style={s.step}>
-      <View style={s.stepHead}>
-        <View style={[s.badge, done && { backgroundColor: theme.colors.primary }]}>
-          <Text style={[s.badgeText, done && { color: theme.colors.primaryDark }]}>{done ? "✓" : n}</Text>
+        {/* Screen Time permission */}
+        <View style={[s.card, s.rowCard]}>
+          <View style={s.iconTile}>
+            <Icon name="focus" color={theme.colors.primary} size={20} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={s.cardTitle}>Screen Time</Text>
+            <Text style={s.sub}>{authorized ? "Allowed" : "Needed to lock apps"}</Text>
+          </View>
+          {!authorized && (
+            <Pressable onPress={authorize} accessibilityRole="button" style={s.smallBtn}>
+              <Text style={s.smallBtnText}>Allow</Text>
+            </Pressable>
+          )}
         </View>
-        <Text style={s.stepTitle}>{title}</Text>
-      </View>
-      <View style={{ paddingLeft: 36 }}>{children}</View>
+
+        {/* Blocked selection — Apple's private picker; we only ever see counts. */}
+        <Pressable onPress={pick} accessibilityRole="button" style={[s.card, s.rowCard]}>
+          <View style={s.iconTile}>
+            <Text style={s.count}>{blocked}</Text>
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={s.cardTitle}>Blocked apps</Text>
+            <Text style={s.sub}>{selText}</Text>
+          </View>
+          <Text style={s.edit}>Edit</Text>
+        </Pressable>
+
+        {/* Unlock method */}
+        <View style={[s.card, { gap: 12 }]}>
+          <Text style={s.cardTitle}>Unlock with</Text>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <ModeChip label="Honor" sub="Tap “I prayed”" active={mode === "honor"} onPress={() => toggleMode("honor")} />
+            <ModeChip label="Proof" sub="Scan with camera" active={mode === "proof"} onPress={() => toggleMode("proof")} />
+          </View>
+          {mode === "proof" && (
+            <Pressable onPress={() => router.push("/verify")} accessibilityRole="button" style={s.ghostBtn}>
+              <Text style={s.ghostText}>Try Proof Mode now</Text>
+            </Pressable>
+          )}
+        </View>
+
+        {/* Brick Mode */}
+        <View style={[s.card, s.rowCard]}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={[s.cardTitle, { fontWeight: "700", fontSize: 16 }]}>Brick Mode</Text>
+            <Text style={s.sub}>Block everything now for deep focus.</Text>
+          </View>
+          <Toggle value={brick} onPress={toggleBrick} accessibilityLabel="Brick Mode" />
+        </View>
+      </ScrollView>
+
+      {toast && (
+        <View style={s.toastWrap} pointerEvents="none">
+          <Text style={s.toast}>{toast}</Text>
+        </View>
+      )}
     </View>
   );
 }
-function ModeChip({ label, sub, active, onPress }: any) {
+
+function Stat({ n, label }: { n: number | string; label: string }) {
   return (
-    <Pressable style={[s.chip, active && s.chipActive]} onPress={onPress}>
-      <Text style={[s.chipLabel, active && { color: theme.colors.primaryDark }]}>{label}</Text>
-      <Text style={[s.chipSub, active && { color: theme.colors.primaryDark }]}>{sub}</Text>
+    <View style={s.stat}>
+      <Text style={s.statN}>{n}</Text>
+      <Text style={s.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function ModeChip({
+  label,
+  sub,
+  active,
+  onPress,
+}: {
+  label: string;
+  sub: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const fg = active ? theme.colors.bg : theme.colors.text;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: active }}
+      style={[s.chip, { backgroundColor: active ? theme.colors.primary : theme.colors.surface2 }]}
+    >
+      <Text style={[s.chipLabel, { color: fg }]}>{label}</Text>
+      <Text style={[s.chipSub, { color: fg }]}>{sub}</Text>
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  h1: { color: theme.colors.text, fontSize: 28, fontWeight: "800" },
-  title: { color: theme.colors.text, fontSize: 20, fontWeight: "700", marginBottom: 8, textAlign: "center" },
-  p: { color: theme.colors.textDim, fontSize: 14, marginTop: 6, marginBottom: 16, lineHeight: 20 },
-  step: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, padding: 16, marginBottom: 12 },
-  stepHead: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
-  badge: { width: 24, height: 24, borderRadius: 12, backgroundColor: theme.colors.surface2, alignItems: "center", justifyContent: "center", marginRight: 12 },
-  badgeText: { color: theme.colors.text, fontWeight: "700", fontSize: 12 },
-  stepTitle: { color: theme.colors.text, fontSize: 16, fontWeight: "600" },
-  btn: { backgroundColor: theme.colors.primary, borderRadius: theme.radius.pill, padding: 14, alignItems: "center" },
-  btnGhost: { backgroundColor: "transparent", borderWidth: 1, borderColor: theme.colors.surface2 },
-  btnText: { color: theme.colors.primaryDark, fontWeight: "700" },
-  btnTextGhost: { color: theme.colors.textDim },
-  modeRow: { flexDirection: "row", gap: 10 },
-  chip: { flex: 1, backgroundColor: theme.colors.surface2, borderRadius: theme.radius.md, padding: 14, alignItems: "center" },
-  chipActive: { backgroundColor: theme.colors.primary },
-  chipLabel: { color: theme.colors.text, fontWeight: "700", fontSize: 15 },
-  chipSub: { color: theme.colors.textFaint, fontSize: 12, marginTop: 2 },
-  brickCard: { flexDirection: "row", alignItems: "center", backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, padding: 16, marginTop: 8 },
-  brickTitle: { color: theme.colors.text, fontSize: 16, fontWeight: "700" },
+  center: { justifyContent: "center", alignItems: "center", padding: 24, gap: 10 },
+  content: { paddingHorizontal: 20, paddingTop: 62, paddingBottom: 120, gap: 12 },
+  h1: { fontFamily: fonts.display, fontSize: 32, color: theme.colors.text },
+  title: { color: theme.colors.text, fontSize: 20, fontWeight: "700", textAlign: "center" },
+  p: { color: "rgba(242,246,244,0.7)", fontSize: 14, lineHeight: 20 },
+  faint: { fontSize: 13, color: "rgba(242,246,244,0.5)" },
+  between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+
+  card: { backgroundColor: theme.colors.surface, borderRadius: 24, padding: 16 },
+  hero: { padding: 18, gap: 16, borderWidth: 1, borderColor: "transparent" },
+  heroTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  heroDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 4 },
+  heroTitle: { fontWeight: "700", fontSize: 16, color: theme.colors.text },
+
+  windows: { flexDirection: "row", gap: 6 },
+  window: { flex: 1, alignItems: "center", gap: 6 },
+  windowBar: { height: 6, width: "100%", borderRadius: 3 },
+  windowLabel: { fontSize: 12, color: "rgba(242,246,244,0.7)", fontWeight: "500" },
+
+  stats: { flexDirection: "row", gap: 10 },
+  stat: { flex: 1, backgroundColor: theme.colors.surface2, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
+  statN: { fontSize: 20, fontWeight: "800", color: theme.colors.text },
+  statLabel: { fontSize: 13, color: "rgba(242,246,244,0.7)" },
+
+  arm: { borderRadius: 999, padding: 14, alignItems: "center", borderWidth: 1 },
+  armOn: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+  armOff: { backgroundColor: "transparent", borderColor: theme.colors.surface2 },
+  armText: { fontWeight: "700" },
+
+  rowCard: { flexDirection: "row", alignItems: "center", gap: 14 },
+  iconTile: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: theme.colors.surface2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  count: { color: theme.colors.gold, fontWeight: "800" },
+  cardTitle: { fontWeight: "600", color: theme.colors.text, fontSize: 15 },
+  sub: { fontSize: 13, color: "rgba(242,246,244,0.7)" },
+  edit: { color: theme.colors.primary, fontWeight: "700", fontSize: 14 },
+  smallBtn: { backgroundColor: theme.colors.primary, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
+  smallBtnText: { color: theme.colors.bg, fontWeight: "700", fontSize: 14 },
+
+  chip: { flex: 1, borderRadius: 16, padding: 14, alignItems: "center", gap: 2 },
+  chipLabel: { fontWeight: "700", fontSize: 15 },
+  chipSub: { fontSize: 12, opacity: 0.75 },
+  ghostBtn: { borderWidth: 1, borderColor: theme.colors.surface2, borderRadius: 999, padding: 12, alignItems: "center" },
+  ghostText: { fontWeight: "600", color: "rgba(242,246,244,0.8)" },
+
+  toastWrap: { position: "absolute", left: 24, right: 24, bottom: 104, alignItems: "center" },
+  toast: {
+    backgroundColor: theme.colors.text,
+    color: theme.colors.bg,
+    fontWeight: "600",
+    fontSize: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    overflow: "hidden",
+    textAlign: "center",
+  },
 });
