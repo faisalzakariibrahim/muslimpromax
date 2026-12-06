@@ -68,6 +68,7 @@ export default function RootLayout() {
         <Stack.Screen name="verify" options={{ presentation: "modal" }} />
         {/* Moments: no swipe-dismiss, so the Share choice is always made deliberately. */}
         <Stack.Screen name="celebrate" options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }} />
+        <Stack.Screen name="paywall" options={{ presentation: "modal" }} />
         <Stack.Screen name="milestone" options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }} />
       </Stack>
     </GestureHandlerRootView>

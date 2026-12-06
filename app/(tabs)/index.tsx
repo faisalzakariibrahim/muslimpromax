@@ -27,6 +27,7 @@ import { logPrayer, todaysPrayers, recomputeStreak } from "@/features/prayer/pra
 import { myCircles } from "@/features/circle/circle";
 import { supabase } from "@/lib/supabase";
 import ScreenTime from "@modules/screen-time";
+import { getAppPrefs } from "@/features/settings/appPrefs";
 
 type Logged = Record<string, { status: string; verified: boolean }>;
 
@@ -40,6 +41,7 @@ export default function Today() {
   const [name, setName] = useState("");
   const [paused, setPaused] = useState(false);
   const [markColor, setMarkColor] = useState(MARKS[0]);
+  const [ramadan, setRamadan] = useState(false);
   const [circleName, setCircleName] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [toast, setToast] = useState<string | null>(null);
@@ -77,6 +79,7 @@ export default function Today() {
     }
     const circles = await myCircles().catch(() => []);
     setCircleName(circles[0]?.name ?? null);
+    setRamadan((await getAppPrefs()).ramadan);
   }, []);
 
   // Reload whenever Today regains focus (e.g. back from a celebration or Proof Mode).
@@ -207,6 +210,20 @@ export default function Today() {
             <Pill>{values.length} of 5 today</Pill>
           </View>
         </View>
+
+        {ramadan && times && (
+          <View style={s.ramadan}>
+            <View style={{ gap: 2 }}>
+              <Text style={s.ramadanAr}>رمضان كريم</Text>
+              <Text style={s.ramadanLabel}>
+                {now < times.maghrib ? "Iftar in" : `Suhoor ends ${clockTime(new Date(times.fajr.getTime() + 24 * 3600_000))}`}
+              </Text>
+            </View>
+            <Text style={s.ramadanCd}>
+              {now < times.maghrib ? countdown((times.maghrib.getTime() - now.getTime()) / 1000) : "Iftar ✓"}
+            </Text>
+          </View>
+        )}
 
         {/* Countdown + day arc */}
         <View style={s.glass}>
@@ -379,6 +396,19 @@ const s = StyleSheet.create({
   },
   pills: { flexDirection: "row", gap: 8, marginTop: 10 },
 
+  ramadan: {
+    backgroundColor: "#16203F",
+    borderWidth: 1,
+    borderColor: "rgba(230,193,120,0.3)",
+    borderRadius: 24,
+    padding: 16,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  ramadanAr: { fontSize: 20, color: theme.colors.gold, lineHeight: 28 },
+  ramadanLabel: { fontSize: 12, textTransform: "uppercase", letterSpacing: 1, color: "rgba(242,246,244,0.65)" },
+  ramadanCd: { fontFamily: fonts.display, fontSize: 30, color: theme.colors.gold, fontVariant: ["tabular-nums"] },
   glass: {
     backgroundColor: "rgba(16,33,27,0.78)",
     borderWidth: 1,

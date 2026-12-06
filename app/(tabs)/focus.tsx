@@ -18,11 +18,15 @@ import {
   readShieldCounters,
   FocusMode,
 } from "@/features/blocking/salahFocus";
+import { usePlus, canUse } from "@/features/plus/plus";
 
 const WINDOW_MIN = DEFAULT_CONFIG.focusMinutes;
 
 export default function Focus() {
   const supported = ScreenTime.isSupported();
+  const plus = usePlus();
+  const plusTag = plus.enforced && !plus.isPlus ? " · Plus" : "";
+  const gate = (reason: string) => router.push({ pathname: "/paywall", params: { reason } });
   const [authorized, setAuthorized] = useState(false);
   const [summary, setSummary] = useState({ applications: 0, categories: 0, webDomains: 0 });
   const [mode, setModeState] = useState<FocusMode>("honor");
@@ -75,6 +79,7 @@ export default function Focus() {
     setSummary(await chooseBlockedApps());
   };
   const toggleMode = (m: FocusMode) => {
+    if (m === "proof" && !canUse("proof", plus)) return gate("Unlock with a photo of your prayer spot.");
     setModeState(m);
     setMode(m);
   };
@@ -98,6 +103,7 @@ export default function Focus() {
     }
   };
   const toggleBrick = () => {
+    if (!brick && !canUse("brick", plus)) return gate("Block everything for deep focus.");
     if (!authorized) return flash("Allow Screen Time first");
     const on = !brick;
     setBrick(on);
@@ -237,7 +243,7 @@ export default function Focus() {
           <Text style={s.cardTitle}>Unlock with</Text>
           <View style={{ flexDirection: "row", gap: 10 }}>
             <ModeChip label="Honor" sub="Tap “I prayed”" active={mode === "honor"} onPress={() => toggleMode("honor")} />
-            <ModeChip label="Proof" sub="Scan with camera" active={mode === "proof"} onPress={() => toggleMode("proof")} />
+            <ModeChip label={`Proof${plusTag}`} sub="Scan with camera" active={mode === "proof"} onPress={() => toggleMode("proof")} />
           </View>
           {mode === "proof" && (
             <Pressable onPress={() => router.push("/verify")} accessibilityRole="button" style={s.ghostBtn}>
@@ -249,7 +255,7 @@ export default function Focus() {
         {/* Brick Mode */}
         <View style={[s.card, s.rowCard]}>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[s.cardTitle, { fontWeight: "700", fontSize: 16 }]}>Brick Mode</Text>
+            <Text style={[s.cardTitle, { fontWeight: "700", fontSize: 16 }]}>Brick Mode{plusTag}</Text>
             <Text style={s.sub}>Block everything now for deep focus.</Text>
           </View>
           <Toggle value={brick} onPress={toggleBrick} accessibilityLabel="Brick Mode" />
