@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView, TextInput, Alert, Share } from "react-native";
 import { theme } from "@/lib/theme";
 import { MARKS, PRAYER_LABEL } from "@/lib/skin";
@@ -15,13 +15,22 @@ import {
   getFeed,
   subscribeFeed,
   nudge,
+  ReactionKind,
+  ReactionRow,
+  tallyReactions,
+  getReactions,
+  addReaction,
+  removeReaction,
+  subscribeReactions,
 } from "@/features/circle/circle";
 
 /** Days the whole circle needs to pray on time for this week's challenge. */
 const CHALLENGE_NEED = 5;
+/** Feed posts rendered (and fetched reactions for). */
+const FEED_SHOWN = 30;
 const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
 
-type Reaction = "ameen" | "masha";
+type Reaction = ReactionKind;
 const REACTION_AR: Record<Reaction, string> = { ameen: "آمين", masha: "ما شاء الله" };
 
 /** Stable mark color per member so avatars don't shuffle between renders. */
@@ -43,6 +52,8 @@ function feedText(f: FeedItem): string {
       return `hit a ${p.days}-day streak`;
     case "join":
       return "joined the circle";
+    case "dua_request":
+      return typeof p.text === "string" && p.text ? `asked for du'a: “${p.text}”` : "asked for du'a";
     case "nudge":
       return `sent ${p.to} a gentle nudge`;
     default:
@@ -72,7 +83,7 @@ export default function CircleTab() {
   const [me, setMe] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
-  const [reacted, setReacted] = useState<Record<string, boolean>>({});
+  const [reactions, setReactions] = useState<ReactionRow[]>([]);
   const [nudged, setNudged] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -97,13 +108,45 @@ export default function CircleTab() {
 
   useEffect(() => {
     if (!active) return;
+    let alive = true;
+    setReactions([]);
     leaderboard(active.id).then(setBoard).catch(() => {});
-    getFeed(active.id, 200).then(setFeed).catch(() => {});
+    getFeed(active.id, 200)
+      .then(async (items) => {
+        if (!alive) return;
+        setFeed(items);
+        // Only the posts we render need counts.
+        const rows = await getReactions(active.id, items.slice(0, FEED_SHOWN).map((f) => f.id));
+        if (alive) setReactions(rows);
+      })
+      .catch(() => {});
     const sub = subscribeFeed(active.id, (item) => setFeed((f) => [item, ...f]));
+    const rsub = subscribeReactions(active.id, (row) =>
+      setReactions((rs) => (rs.some((r) => r.feed_id === row.feed_id && r.user_id === row.user_id) ? rs : [...rs, row]))
+    );
     return () => {
+      alive = false;
       sub.unsubscribe();
+      rsub.unsubscribe();
     };
   }, [active]);
+
+  const tally = useMemo(() => tallyReactions(reactions, me), [reactions, me]);
+
+  const toggleReaction = async (f: FeedItem, kind: Reaction) => {
+    if (!active || !me) return;
+    const mine = !!tally[f.id]?.mine;
+    const without = (rs: ReactionRow[]) => rs.filter((r) => !(r.feed_id === f.id && r.user_id === me));
+    // Optimistic, then reconcile on failure.
+    setReactions((rs) => (mine ? without(rs) : [...without(rs), { feed_id: f.id, user_id: me, kind }]));
+    try {
+      mine ? await removeReaction(f.id) : await addReaction(active.id, f.id, kind);
+    } catch (e: any) {
+      setReactions((rs) => (mine ? [...without(rs), { feed_id: f.id, user_id: me, kind }] : without(rs)));
+      const missing = e?.code === "42P01" || e?.code === "PGRST205";
+      flash(missing ? "Reactions need the latest database update" : "Couldn't save your reaction");
+    }
+  };
 
   const create = async () => {
     if (!name.trim()) return;
@@ -330,10 +373,12 @@ export default function CircleTab() {
         <Eyebrow>Activity</Eyebrow>
         <View style={{ gap: 10 }}>
           {feed.length === 0 && <Text style={s.faint}>Quiet so far. Log a prayer and your circle will see it.</Text>}
-          {feed.slice(0, 30).map((f) => {
+          {feed.slice(0, FEED_SHOWN).map((f) => {
             const who = f.user_id === me ? "You" : f.profiles?.display_name ?? f.profiles?.username ?? "Someone";
             const r = reactionFor(f.kind);
-            const on = !!reacted[f.id];
+            const t = tally[f.id];
+            const on = !!t?.mine;
+            const mineOwn = f.user_id === me;
             return (
               <View key={f.id} style={s.feedRow}>
                 <View style={[s.feedAvatar, { backgroundColor: colorFor(f.user_id) }]}>
@@ -342,16 +387,28 @@ export default function CircleTab() {
                 <Text style={s.feedText}>
                   <Text style={{ fontWeight: "700", color: theme.colors.text }}>{who}</Text> {feedText(f)}
                 </Text>
-                {r && f.user_id !== me && (
+                {r && mineOwn && !!t?.count && (
+                  <View
+                    style={[s.react, { backgroundColor: "rgba(230,193,120,0.12)" }]}
+                    accessible
+                    accessibilityLabel={`${t.count} ${r === "ameen" ? "Ameen" : "MashaAllah"} from your circle`}
+                  >
+                    <Text style={[s.reactText, { color: theme.colors.gold }]}>
+                      {REACTION_AR[r]} · {t.count}
+                    </Text>
+                  </View>
+                )}
+                {r && !mineOwn && (
                   <Pressable
-                    onPress={() => setReacted((m) => ({ ...m, [f.id]: !m[f.id] }))}
+                    onPress={() => toggleReaction(f, r)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
-                    accessibilityLabel={r === "ameen" ? "Ameen" : "MashaAllah"}
+                    accessibilityLabel={`${r === "ameen" ? "Ameen" : "MashaAllah"}${t?.count ? `, ${t.count}` : ""}`}
                     style={[s.react, { backgroundColor: on ? theme.colors.primary : "rgba(230,193,120,0.12)" }]}
                   >
                     <Text style={[s.reactText, { color: on ? theme.colors.bg : theme.colors.gold }]}>
                       {REACTION_AR[r]}
+                      {t?.count ? ` · ${t.count}` : ""}
                     </Text>
                   </Pressable>
                 )}

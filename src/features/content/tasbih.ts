@@ -1,27 +1,273 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 /**
- * Tasbih — a digital dhikr counter. The phrases below are the universally-known
- * core adhkar; Arabic is short and canonical. Lifetime totals persist per phrase.
+ * Tasbih — a bead-string dhikr counter. Pure logic lives here (dhikr list,
+ * bead layout, phases) so the screen stays thin and this file stays testable.
  */
+
+export type Phase = { to: number; n: number; ar: string; tr: string; m: string };
+export type DhikrMode = "set" | "daily" | "open";
 export type Dhikr = {
   id: string;
+  label: string;
   ar: string;
-  translit: string;
+  arShort?: string;
+  tr: string;
   meaning: string;
-  target: number; // suggested count per round
+  ref: string;
+  rule: string;
+  target: number;
+  mode: DhikrMode;
+  phases?: Phase[];
 };
 
 export const DHIKR: Dhikr[] = [
-  { id: "subhanallah", ar: "سُبْحَانَ اللَّه", translit: "SubhanAllah", meaning: "Glory be to Allah", target: 33 },
-  { id: "alhamdulillah", ar: "الْحَمْدُ لِلَّه", translit: "Alhamdulillah", meaning: "All praise is due to Allah", target: 33 },
-  { id: "allahuakbar", ar: "اللَّهُ أَكْبَر", translit: "Allahu Akbar", meaning: "Allah is the Greatest", target: 34 },
-  { id: "tahlil", ar: "لَا إِلَٰهَ إِلَّا اللَّه", translit: "La ilaha illallah", meaning: "There is no god but Allah", target: 100 },
-  { id: "astaghfirullah", ar: "أَسْتَغْفِرُ اللَّه", translit: "Astaghfirullah", meaning: "I seek forgiveness from Allah", target: 100 },
-  { id: "hamdala-tasbih", ar: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ", translit: "SubhanAllahi wa bihamdihi", meaning: "Glory and praise be to Allah", target: 100 },
+  {
+    id: "fatimah",
+    label: "Tasbih after salah",
+    ar: "سُبْحَانَ ٱللَّٰهِ",
+    arShort: "سبحان الله · الحمد لله · الله أكبر",
+    tr: "SubhanAllah",
+    meaning: "Glory be to Allah",
+    ref: "Sahih Muslim 596",
+    rule: "33 · 33 · 34, once after each prayer",
+    target: 100,
+    mode: "set",
+    phases: [
+      { to: 33, n: 33, ar: "سُبْحَانَ ٱللَّٰهِ", tr: "SubhanAllah", m: "Glory be to Allah" },
+      { to: 66, n: 33, ar: "ٱلْحَمْدُ لِلَّٰهِ", tr: "Alhamdulillah", m: "All praise is for Allah" },
+      { to: 100, n: 34, ar: "ٱللَّٰهُ أَكْبَرُ", tr: "Allahu Akbar", m: "Allah is the Greatest" },
+    ],
+  },
+  {
+    id: "istighfar",
+    label: "Astaghfirullah",
+    ar: "أَسْتَغْفِرُ ٱللَّٰهَ",
+    tr: "Astaghfirullah",
+    meaning: "I seek forgiveness from Allah",
+    ref: "Sahih Muslim 2702",
+    rule: "100 a day, more if you wish",
+    target: 100,
+    mode: "daily",
+  },
+  {
+    id: "salawat",
+    label: "Salawat",
+    ar: "ٱللَّٰهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ",
+    tr: "Allahumma salli ʿala Muhammad",
+    meaning: "O Allah, send blessings upon Muhammad",
+    ref: "Sahih Muslim 408",
+    rule: "Open count, rounds of 100",
+    target: 100,
+    mode: "open",
+  },
+  {
+    id: "bihamdihi",
+    label: "SubhanAllahi wa bihamdihi",
+    ar: "سُبْحَانَ ٱللَّٰهِ وَبِحَمْدِهِ",
+    tr: "SubhanAllahi wa bihamdihi",
+    meaning: "Glory be to Allah, and praise be to Him",
+    ref: "Sahih al-Bukhari 6405",
+    rule: "100 a day, more if you wish",
+    target: 100,
+    mode: "daily",
+  },
+  {
+    id: "tahlil",
+    label: "La ilaha illallah",
+    ar: "لَا إِلَٰهَ إِلَّا ٱللَّٰهُ",
+    tr: "La ilaha illallah",
+    meaning: "There is no god but Allah",
+    ref: "Jamiʿ at-Tirmidhi 3383",
+    rule: "Open count, rounds of 100",
+    target: 100,
+    mode: "open",
+  },
+  {
+    id: "hawqala",
+    label: "La hawla wa la quwwata",
+    ar: "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِٱللَّٰهِ",
+    tr: "La hawla wa la quwwata illa billah",
+    meaning: "There is no might nor power except with Allah",
+    ref: "Sahih al-Bukhari 6384",
+    rule: "Open count, rounds of 100",
+    target: 100,
+    mode: "open",
+  },
 ];
 
+export const CUSTOM_TARGETS = [33, 99, 100];
+export const CUSTOM_MAX_LEN = 40;
+
+/** A user-typed dhikr. Counted like a daily target; totals key on "custom". */
+export function customDhikr(text: string, target: number): Dhikr {
+  const t = text.trim().slice(0, CUSTOM_MAX_LEN);
+  return {
+    id: "custom",
+    label: t || "Your dhikr",
+    ar: t || "ذِكْر",
+    tr: t ? "" : "Your own dhikr",
+    meaning: "Your own dhikr",
+    ref: "",
+    rule: `Target ${target}`,
+    target,
+    mode: "daily",
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Bead string geometry
+// ---------------------------------------------------------------------------
+
+export type BeadKind = "bead" | "marker" | "imam";
+export type BeadItem = { k: BeadKind; n?: number };
+
+/** Width × height of each bead kind, in points. */
+export const BEAD_SIZE: Record<BeadKind, [number, number]> = { bead: [34, 34], marker: [42, 12], imam: [30, 54] };
+/** The gap the next bead is pulled through: uncounted above GAP_TOP, counted below GAP_BOTTOM. */
+export const GAP_TOP = 196;
+export const GAP_BOTTOM = 262;
+const SPACING = 2;
+
+/** t beads, the last one the imam, with a flat marker after every 33rd. */
+export function beadItems(t: number): BeadItem[] {
+  const a: BeadItem[] = [];
+  for (let i = 1; i <= t; i++) {
+    a.push({ k: i === t ? "imam" : "bead", n: i });
+    if (i % 33 === 0 && t - i > 1) a.push({ k: "marker" });
+  }
+  return a;
+}
+
+/** Index of the first uncounted item (markers travel with the bead before them). */
+export function splitIndex(items: BeadItem[], count: number): number {
+  if (!count) return 0;
+  let k = items.findIndex((it) => it.n === count) + 1;
+  while (items[k] && items[k].k === "marker") k++;
+  return k;
+}
+
+export type BeadGeometry = {
+  tops: number[];
+  split: number;
+  /** First index that moves when dragging up to undo. */
+  undoStart: number;
+  /** Drag distance that pulls the next bead fully through the gap. */
+  down: number;
+  /** Drag distance that pushes the last counted bead fully back. */
+  up: number;
+};
+
+export function layoutBeads(items: BeadItem[], count: number): BeadGeometry {
+  const split = splitIndex(items, count);
+  const tops = new Array<number>(items.length);
+  let yb = GAP_TOP;
+  for (let k = split; k < items.length; k++) {
+    tops[k] = yb - BEAD_SIZE[items[k].k][1];
+    yb = tops[k] - SPACING;
+  }
+  let yt = GAP_BOTTOM;
+  for (let k = split - 1; k >= 0; k--) {
+    tops[k] = yt;
+    yt += BEAD_SIZE[items[k].k][1] + SPACING;
+  }
+  const undoStart = count > 0 ? items.findIndex((it) => it.n === count) : split;
+  const gap = GAP_BOTTOM - GAP_TOP;
+  return {
+    tops,
+    split,
+    undoStart,
+    down: gap + (items[split] ? BEAD_SIZE[items[split].k][1] : 0),
+    up: gap + (count > 0 ? BEAD_SIZE[items[undoStart].k][1] : 0),
+  };
+}
+
+/** Release outcome of a drag: pull past half counts, a slow push past half undoes. */
+export function releaseAction(dy: number, ms: number, g: Pick<BeadGeometry, "down" | "up">): "count" | "undo" | null {
+  if (dy >= g.down * 0.5) return "count";
+  if (dy <= -g.up * 0.5 && ms > 260) return "undo";
+  return null;
+}
+
+/** Current phase of a 33·33·34 set, or null for single-phrase dhikr. */
+export function phaseFor(d: Dhikr, count: number): { phase: Phase; index: number; inPhase: number } | null {
+  if (!d.phases) return null;
+  const found = d.phases.findIndex((p) => count < p.to);
+  const i = found === -1 ? d.phases.length - 1 : found;
+  const phase = d.phases[i];
+  return { phase, index: i, inPhase: Math.min(phase.n, count - (phase.to - phase.n)) };
+}
+
+// ---------------------------------------------------------------------------
+// Bead materials (rendered as SVG gradients)
+// ---------------------------------------------------------------------------
+
+type Stops = [number, string][];
+export type Material = {
+  label: string;
+  bead: Stops;
+  imam: Stops;
+  marker: [string, string];
+  cord: string;
+  accent: string;
+  glow?: string;
+};
+
+export const MATERIALS = {
+  olive: {
+    label: "Olive wood",
+    bead: [[0, "#E2B985"], [0.32, "#A9743F"], [0.7, "#6B4220"], [1, "#3A220E"]],
+    imam: [[0, "#D9AE77"], [0.45, "#8A5A2E"], [1, "#3A220E"]],
+    marker: ["#4A2E16", "#1E1208"],
+    cord: "#CDB894",
+    accent: "#E1BE8A",
+  },
+  amber: {
+    label: "Amber",
+    bead: [[0, "#FFF0C2"], [0.28, "#F7B34A"], [0.64, "#C9661A"], [1, "#6E2A08"]],
+    imam: [[0, "#FFE6A8"], [0.45, "#E08A2A"], [1, "#6E2A08"]],
+    marker: ["#6A2418", "#2E0E08"],
+    cord: "#8A2E22",
+    accent: "#F4B860",
+    glow: "rgba(247,179,74,0.28)",
+  },
+  green: {
+    label: "Green jade",
+    bead: [[0, "#D8F5E6"], [0.28, "#7FD3AA"], [0.64, "#2F8A62"], [1, "#0F3D2A"]],
+    imam: [[0, "#C8F0DC"], [0.45, "#4FAE84"], [1, "#0F3D2A"]],
+    marker: ["#F0D49A", "#B98D45"],
+    cord: "#E6C178",
+    accent: "#8FDDB8",
+    glow: "rgba(107,199,158,0.25)",
+  },
+  white: {
+    label: "White pearl",
+    bead: [[0, "#FFFFFF"], [0.3, "#F4F1EA"], [0.66, "#D6D0C4"], [1, "#8F897E"]],
+    imam: [[0, "#FFFFFF"], [0.45, "#E8E2D6"], [1, "#9A9387"]],
+    marker: ["#6BC79E", "#2F7A57"],
+    cord: "#F2F6F4",
+    accent: "#F4F1EA",
+    glow: "rgba(255,255,255,0.18)",
+  },
+  onyx: {
+    label: "Onyx",
+    bead: [[0, "#8A9098"], [0.3, "#3A3F46"], [0.68, "#15171B"], [1, "#050607"]],
+    imam: [[0, "#F4F5F7"], [0.45, "#B3B8C0"], [1, "#6B7079"]],
+    marker: ["#F2F3F5", "#9A9FA8"],
+    cord: "#6B717B",
+    accent: "#D5DAE2",
+  },
+} satisfies Record<string, Material>;
+
+export type MaterialId = keyof typeof MATERIALS;
+export const MATERIAL_IDS = Object.keys(MATERIALS) as MaterialId[];
+
+// ---------------------------------------------------------------------------
+// Persistence (device-local)
+// ---------------------------------------------------------------------------
+
 const KEY = "mpm.tasbihTotals";
+const MAT_KEY = "mpm.tasbihMaterial";
 
 export async function loadTotals(): Promise<Record<string, number>> {
   try {
@@ -32,13 +278,27 @@ export async function loadTotals(): Promise<Record<string, number>> {
   }
 }
 
+/** Adds delta (may be negative for undo) and returns the new total, never below 0. */
 export async function addToTotal(id: string, delta = 1): Promise<number> {
   const totals = await loadTotals();
-  totals[id] = (totals[id] ?? 0) + delta;
+  totals[id] = Math.max(0, (totals[id] ?? 0) + delta);
   try {
     await AsyncStorage.setItem(KEY, JSON.stringify(totals));
   } catch {
     /* non-fatal */
   }
   return totals[id];
+}
+
+export async function loadMaterial(): Promise<MaterialId> {
+  try {
+    const v = await AsyncStorage.getItem(MAT_KEY);
+    return v && v in MATERIALS ? (v as MaterialId) : "olive";
+  } catch {
+    return "olive";
+  }
+}
+
+export async function saveMaterial(id: MaterialId): Promise<void> {
+  await AsyncStorage.setItem(MAT_KEY, id).catch(() => {});
 }
