@@ -33,19 +33,17 @@ export async function createCircle(name: string): Promise<Circle> {
   return data as Circle;
 }
 
+/**
+ * Join by invite code. Runs server-side (join_circle RPC) because non-members
+ * can't read circles, so the client can't look the code up itself.
+ */
 export async function joinByCode(code: string): Promise<Circle> {
-  const { data: circle, error } = await supabase
-    .from("circles")
-    .select("*")
-    .eq("invite_code", code.toUpperCase())
-    .single();
-  if (error || !circle) throw new Error("Circle not found");
-  const { data: u } = await supabase.auth.getUser();
-  await supabase
-    .from("circle_members")
-    .insert({ circle_id: circle.id, user_id: u.user!.id });
+  const { data, error } = await supabase.rpc("join_circle", { code: code.trim() });
+  if (error) throw new Error(error.code === "P0002" ? "Circle not found" : error.message);
+  if (!data) throw new Error("Circle not found");
+  const circle = data as Circle;
   await postToFeed(circle.id, "join", {});
-  return circle as Circle;
+  return circle;
 }
 
 export async function myCircles(): Promise<Circle[]> {
