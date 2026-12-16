@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
-  Alert,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
@@ -21,6 +20,18 @@ import { WELCOME_SKY } from "@/lib/skin";
 import { SkyGradient, TilePattern, fonts } from "@/lib/ui";
 import { NoorLantern } from "@/features/companion/NoorLantern";
 
+/** Plain-language versions of Supabase auth errors. */
+function authMessage(e: any): string {
+  const code = e?.code ?? "";
+  const msg: string = e?.message ?? "";
+  if (code === "over_email_send_rate_limit" || e?.status === 429 || /rate limit|after \d+ seconds/i.test(msg))
+    return "Too many emails just now. Wait a minute, then try again.";
+  if (code === "otp_expired" || /expired|invalid/i.test(msg))
+    return "That code didn't work. It may have expired, or a newer one was sent. Request a fresh code and use the latest email.";
+  if (/network|fetch/i.test(msg)) return "Can't reach the server. Check your connection and try again.";
+  return msg || "Something went wrong. Try again.";
+}
+
 export default function Auth() {
   const [apple, setApple] = useState(false);
   const [useEmail, setUseEmail] = useState(false);
@@ -28,35 +39,50 @@ export default function Auth() {
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
     appleSignInAvailable().then(setApple);
   }, []);
 
+  // Supabase allows one email per address per minute; count down to resend.
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
   const doApple = async () => {
     try {
       await signInWithApple();
     } catch (e: any) {
-      if (e.code !== "ERR_REQUEST_CANCELED") Alert.alert("Sign in failed", e.message);
+      if (e.code !== "ERR_REQUEST_CANCELED") setError(e.message || "Apple sign-in failed. Try again.");
     }
   };
   const send = async () => {
     setBusy(true);
+    setError(null);
     try {
       await signInWithEmail(email.trim());
       setSent(true);
+      setCode("");
+      setCooldown(60);
     } catch (e: any) {
-      Alert.alert("Could not send code", e.message);
+      setError(authMessage(e));
+      const wait = /after (\d+) seconds/.exec(e?.message ?? "");
+      if (wait) setCooldown(Number(wait[1]));
     } finally {
       setBusy(false);
     }
   };
   const verify = async () => {
     setBusy(true);
+    setError(null);
     try {
-      await verifyOtp(email.trim(), code.trim());
+      await verifyOtp(email.trim(), code);
     } catch (e: any) {
-      Alert.alert("Invalid code", e.message);
+      setError(authMessage(e));
     } finally {
       setBusy(false);
     }
@@ -94,16 +120,20 @@ export default function Auth() {
               )}
               <Pressable
                 style={({ pressed }) => [apple ? s.glassBtn : s.whiteBtn, pressed && s.pressed]}
-                onPress={() => setUseEmail(true)}
+                onPress={() => {
+                  setError(null);
+                  setUseEmail(true);
+                }}
                 accessibilityRole="button"
               >
                 <Text style={apple ? s.glassText : s.whiteText}>Continue with email</Text>
               </Pressable>
+              {error && <Text style={s.error} accessibilityLiveRegion="polite">{error}</Text>}
             </>
           ) : !sent ? (
             <>
               <Text style={s.formTitle}>Sign in with email</Text>
-              <Text style={s.formSub}>We'll send a 6-digit code. No password, ever.</Text>
+              <Text style={s.formSub}>We'll email you a sign-in code. No password, ever.</Text>
               <TextInput
                 style={s.input}
                 placeholder="you@email.com"
@@ -117,13 +147,14 @@ export default function Auth() {
                 accessibilityLabel="Email address"
               />
               <Pressable
-                style={({ pressed }) => [s.greenBtn, (busy || !email) && s.disabled, pressed && s.pressed]}
+                style={({ pressed }) => [s.greenBtn, (busy || !email || cooldown > 0) && s.disabled, pressed && s.pressed]}
                 onPress={send}
-                disabled={busy || !email}
+                disabled={busy || !email || cooldown > 0}
                 accessibilityRole="button"
               >
-                <Text style={s.greenText}>{busy ? "Sending…" : "Send code"}</Text>
+                <Text style={s.greenText}>{busy ? "Sending…" : cooldown > 0 ? `Send code (${cooldown}s)` : "Send code"}</Text>
               </Pressable>
+              {error && <Text style={s.error} accessibilityLiveRegion="polite">{error}</Text>}
               <Pressable style={s.link} onPress={() => setUseEmail(false)} accessibilityRole="button">
                 <Text style={s.linkText}>Back</Text>
               </Pressable>
@@ -134,15 +165,16 @@ export default function Auth() {
               <Text style={s.formSub}>Enter the code we sent to {email.trim()}.</Text>
               <TextInput
                 style={[s.input, s.codeInput]}
-                placeholder="000000"
+                placeholder="Code"
                 placeholderTextColor="rgba(242,246,244,0.3)"
                 keyboardType="number-pad"
                 textContentType="oneTimeCode"
                 autoComplete="one-time-code"
-                maxLength={6}
+                maxLength={10}
                 value={code}
-                onChangeText={setCode}
-                accessibilityLabel="6-digit code"
+                onChangeText={(t) => setCode(t.replace(/\D/g, ""))}
+                onSubmitEditing={() => code.length >= 6 && verify()}
+                accessibilityLabel="Sign-in code"
               />
               <Pressable
                 style={({ pressed }) => [s.greenBtn, (busy || code.length < 6) && s.disabled, pressed && s.pressed]}
@@ -152,11 +184,23 @@ export default function Auth() {
               >
                 <Text style={s.greenText}>{busy ? "Checking…" : "Verify"}</Text>
               </Pressable>
+              {error && <Text style={s.error} accessibilityLiveRegion="polite">{error}</Text>}
+              <Pressable
+                style={s.link}
+                onPress={send}
+                disabled={busy || cooldown > 0}
+                accessibilityRole="button"
+              >
+                <Text style={[s.linkText, cooldown > 0 && { opacity: 0.5 }]}>
+                  {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
+                </Text>
+              </Pressable>
               <Pressable
                 style={s.link}
                 onPress={() => {
                   setSent(false);
                   setCode("");
+                  setError(null);
                 }}
                 accessibilityRole="button"
               >
@@ -216,5 +260,6 @@ const s = StyleSheet.create({
   codeInput: { fontSize: 26, letterSpacing: 10, textAlign: "center", fontVariant: ["tabular-nums"] },
   link: { padding: 8, alignItems: "center" },
   linkText: { color: "rgba(242,246,244,0.8)", fontWeight: "600" },
+  error: { color: "#F4A08C", fontSize: 14, lineHeight: 19, textAlign: "center" },
   legal: { fontSize: 12, textAlign: "center", color: "rgba(242,246,244,0.6)" },
 });
