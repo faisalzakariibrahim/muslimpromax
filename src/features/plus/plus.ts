@@ -29,15 +29,28 @@ export const PLANS: Plan[] = [
   { id: "month", name: "Monthly", sub: "Cancel anytime", price: "$5.99/mo" },
 ];
 
+/** What Plus adds. Keep in sync with PLAN_FEATURES. */
 export const PERKS = [
-  "Salah Focus + Brick Mode",
-  "AI Proof Mode verification",
-  "Unlimited circles + weekly challenges",
-  "Widgets, Live Activities, Ramadan mode",
+  "AI Proof Mode: verify a prayer with one photo",
+  "Salah Focus: lock distracting apps at prayer time",
 ];
 
-/** Devotional content is never gated. */
-export const ALWAYS_FREE = "Qur'an, Dua, Tasbih and prayer times stay free, always.";
+/** The Free vs Plus comparison shown on the paywall and in the You tab. */
+export const PLAN_FEATURES: { label: string; free: boolean }[] = [
+  { label: "Prayer times, reminders & Qibla", free: true },
+  { label: "Prayer log, streaks & Noor", free: true },
+  { label: "Prayer Circles, reactions & challenges", free: true },
+  { label: "Qur'an, Du'a & Adhkar, Tasbih", free: true },
+  { label: "Ramadan mode & Period Pause", free: true },
+  { label: "AI Proof Mode", free: false },
+  { label: "Salah Focus app locking", free: false },
+];
+
+/** Devotional content and community are never gated. */
+export const ALWAYS_FREE = "Prayer times, circles, Qur'an, Du'a, Tasbih and Qibla stay free, always.";
+
+/** Shown while Plus is labeled but not yet enforced. */
+export const EARLY_ACCESS = "Plus features are free during early access.";
 
 export type PlusFeature = "proof" | "brick";
 

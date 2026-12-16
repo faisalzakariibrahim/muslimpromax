@@ -7,7 +7,8 @@ import { supabase } from "@/lib/supabase";
 import { MARKS } from "@/lib/skin";
 import { Toggle, Eyebrow, Icon, fonts } from "@/lib/ui";
 import { NightSky } from "@/lib/NightSky";
-import { GlassCard } from "@/lib/glass";
+import { GlassCard, GlassButton } from "@/lib/glass";
+import { PlanCompare, EarlyAccessNote } from "@/features/plus/PlusBadge";
 import { Appear, PressableScale, haptic } from "@/lib/motion";
 import { signOut } from "@/features/auth/useSession";
 import { startPeriodPause, endPeriodPause } from "@/features/prayer/prayerLog";
@@ -130,6 +131,22 @@ export default function More() {
         )}
 
         <Appear i={2}>
+          <Eyebrow style={{ marginTop: 6, marginBottom: 8 }}>Your plan</Eyebrow>
+          <GlassCard style={{ gap: 12 }}>
+            <Text style={s.planTitle}>{plus.isPlus ? "MuslimProMax Plus" : "Free plan"}</Text>
+            <EarlyAccessNote style={{ alignSelf: "flex-start" }} />
+            <PlanCompare />
+            {!plus.isPlus && (
+              <GlassButton
+                label="See MuslimProMax Plus"
+                onPress={() => router.push({ pathname: "/paywall", params: { reason: "Guard every salah, together." } })}
+                textStyle={{ color: theme.colors.gold }}
+              />
+            )}
+          </GlassCard>
+        </Appear>
+
+        <Appear i={3}>
           <Eyebrow style={{ marginTop: 6, marginBottom: 8 }}>Reminders</Eyebrow>
           <GlassCard padded={false}>
             <Row title="Prayer reminders" sub="Alerts with “I prayed” and “Verify now”">
@@ -205,6 +222,7 @@ const s = StyleSheet.create({
   avatarText: { color: theme.colors.bg, fontWeight: "800", fontSize: 22 },
   name: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: theme.colors.text },
   plan: { fontSize: 13, color: "rgba(245,247,255,0.6)" },
+  planTitle: { fontFamily: fonts.display, fontSize: 20, color: theme.colors.text },
   streak: {
     alignItems: "center",
     gap: 2,

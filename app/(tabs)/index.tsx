@@ -32,6 +32,7 @@ import {
 } from "@/lib/skin";
 import { Eyebrow, Icon, IconName, fonts, useSvgId } from "@/lib/ui";
 import { NightSky } from "@/lib/NightSky";
+import { PlusBadge } from "@/features/plus/PlusBadge";
 import { GlassCard } from "@/lib/glass";
 import { Appear, Breathe, PressableScale, Pulse, haptic } from "@/lib/motion";
 import { computeNoor } from "@/features/companion/noor";
@@ -209,8 +210,8 @@ export default function Today() {
   }));
 
   const done = values.length;
-  const tools: { icon: IconName; label: string; href: string; tint: string }[] = [
-    { icon: "proof", label: "Proof", href: "/verify", tint: "#F4CD7E" },
+  const tools: { icon: IconName; label: string; href: string; tint: string; plus?: boolean }[] = [
+    { icon: "proof", label: "Proof", href: "/verify", tint: "#F4CD7E", plus: true },
     { icon: "beads", label: "Tasbih", href: "/tasbih", tint: "#7FE0C2" },
     { icon: "compass", label: "Qibla", href: "/qibla", tint: "#A99BFF" },
     { icon: "book", label: "Qur'an", href: "/quran", tint: "#8EC5FF" },
@@ -355,6 +356,7 @@ export default function Today() {
                     <Icon name={t.icon} size={21} color={t.tint} strokeWidth={1.9} />
                   </View>
                   <Text style={s.toolLabel}>{t.label}</Text>
+                  {t.plus && <PlusBadge small style={{ position: "absolute", top: 8, right: 8 }} />}
                 </GlassCard>
               </PressableScale>
             ))}

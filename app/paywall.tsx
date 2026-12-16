@@ -5,11 +5,11 @@ import { theme } from "@/lib/theme";
 import { fonts } from "@/lib/ui";
 import { NightSky } from "@/lib/NightSky";
 import { GradientButton } from "@/lib/glass";
+import { PlanCompare, EarlyAccessNote } from "@/features/plus/PlusBadge";
 import { Breathe } from "@/lib/motion";
 import { NoorLantern } from "@/features/companion/NoorLantern";
 import {
   PLANS,
-  PERKS,
   ALWAYS_FREE,
   PlanId,
   purchase,
@@ -66,16 +66,8 @@ export default function Paywall() {
           <Text style={s.reason}>{reason || "Guard every salah, together."}</Text>
         </View>
 
-        <View style={s.perks}>
-          {PERKS.map((p) => (
-            <View key={p} style={s.perk}>
-              <View style={s.tick}>
-                <Text style={s.tickText}>✓</Text>
-              </View>
-              <Text style={s.perkText}>{p}</Text>
-            </View>
-          ))}
-        </View>
+        <EarlyAccessNote />
+        <PlanCompare />
 
         {PLANS.map((p) => {
           const on = plan === p.id;
@@ -106,7 +98,7 @@ export default function Paywall() {
       <View style={s.foot}>
         <Text style={s.free}>{ALWAYS_FREE}</Text>
         <GradientButton tone="gold" label={busy ? "One moment…" : cta} onPress={() => run(() => purchase(plan))} disabled={busy} feedback="medium" />
-        {!purchasesEnabled && <Text style={s.note}>Purchases aren't set up in this build. Everything is unlocked for now.</Text>}
+        {!purchasesEnabled && <Text style={s.note}>Subscriptions open soon. Until then, Plus features are unlocked for everyone.</Text>}
         <View style={s.links}>
           <Pressable onPress={() => run(restorePurchases)} accessibilityRole="button">
             <Text style={s.link}>Restore</Text>

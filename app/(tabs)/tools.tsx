@@ -11,8 +11,9 @@ import { Appear, PressableScale } from "@/lib/motion";
 import { qiblaDirection } from "@/lib/prayerTimes";
 import { cardinal, norm } from "@/features/qibla/qibla";
 import ScreenTime from "@modules/screen-time";
+import { PlusBadge } from "@/features/plus/PlusBadge";
 
-type Tool = { ar: string; label: string; sub: string; href: string; icon: IconName; tint: string; soon?: boolean };
+type Tool = { ar: string; label: string; sub: string; href: string; icon: IconName; tint: string; soon?: boolean; plus?: boolean };
 
 export default function Tools() {
   const [qibla, setQibla] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export default function Tools() {
     { ar: "القرآن", label: "Qur'an", sub: "114 surahs · offline", href: "/quran", icon: "book", tint: "#8EC5FF" },
     { ar: "دعاء", label: "Dua & Adhkar", sub: "Hisnul Muslim", href: "/dua", icon: "hands", tint: "#F4CD7E" },
     { ar: "حديث", label: "Hadith", sub: "Coming soon", href: "/hadith", icon: "scroll", tint: "#C9A0DC", soon: true },
-    { ar: "إثبات", label: "Proof Mode", sub: "Verify a prayer", href: "/verify", icon: "proof", tint: "#F4CD7E" },
+    { ar: "إثبات", label: "Proof Mode", sub: "Verify with a photo", href: "/verify", icon: "proof", tint: "#F4CD7E", plus: true },
   ];
 
   return (
@@ -54,8 +55,11 @@ export default function Tools() {
       <NightSky mode="night" />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
-          <Text style={s.kicker}>FREE FOREVER</Text>
+          <Text style={s.kicker}>YOUR TOOLKIT</Text>
           <Text style={s.title}>Tools</Text>
+          <Text style={s.legend}>
+            Everything here is free, except items marked <Text style={{ color: theme.colors.gold, fontWeight: "800" }}>PLUS</Text>.
+          </Text>
         </Appear>
 
         {/* Salah Focus hero */}
@@ -74,7 +78,10 @@ export default function Tools() {
                 <Icon name="focus" size={26} color={theme.colors.primary} strokeWidth={2} />
               </View>
               <View style={{ gap: 4 }}>
-                <Text style={s.heroTitle}>Salah Focus</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text style={s.heroTitle}>Salah Focus</Text>
+                  <PlusBadge />
+                </View>
                 <Text style={s.heroSub}>{focusSub}</Text>
               </View>
               <View style={s.heroCta}>
@@ -99,7 +106,10 @@ export default function Tools() {
                     <Icon name={t.icon} size={22} color={t.tint} strokeWidth={1.9} />
                   </View>
                   <View style={{ gap: 2 }}>
-                    <Text style={s.tileLabel}>{t.label}</Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <Text style={s.tileLabel}>{t.label}</Text>
+                      {t.plus && <PlusBadge small />}
+                    </View>
                     <Text style={s.tileSub} numberOfLines={1}>
                       {t.sub}
                     </Text>
@@ -124,6 +134,7 @@ const s = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingTop: 64, paddingBottom: 130, gap: 14 },
   kicker: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.6, color: "rgba(245,247,255,0.55)" },
   title: { fontFamily: fonts.display, fontSize: 38, lineHeight: 44, color: theme.colors.text },
+  legend: { fontSize: 13, color: "rgba(245,247,255,0.65)", marginTop: 2 },
 
   hero: {
     borderRadius: 28,

@@ -12,6 +12,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import { theme } from "@/lib/theme";
 import { Icon, IconName } from "@/lib/ui";
 import { haptic, PressableScale, Pulse } from "@/lib/motion";
+import { PlusBadge } from "@/features/plus/PlusBadge";
 
 type Slot = { route: string; label: string; icon: IconName } | "proof";
 const SLOTS: Slot[] = [
@@ -104,12 +105,15 @@ export function GlassTabBar({ state, emitter, navigateToTab }: BarProps) {
           feedback="medium"
           scaleTo={0.9}
           accessibilityRole="button"
-          accessibilityLabel="Proof Mode: verify a prayer"
+          accessibilityLabel="Proof Mode (Plus): verify a prayer"
         >
           <LinearGradient colors={["#FBE3A6", "#F4CD7E", "#D99A4E"]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={s.fab}>
             <Icon name="proof" size={28} color={theme.colors.bg} strokeWidth={2.1} />
           </LinearGradient>
         </PressableScale>
+        <View pointerEvents="none" style={s.fabBadge}>
+          <PlusBadge small style={{ borderWidth: 1.5, borderColor: "#0B1030" }} />
+        </View>
       </View>
     </View>
   );
@@ -137,6 +141,7 @@ const s = StyleSheet.create({
   label: { fontSize: 10.5, fontWeight: "600", letterSpacing: 0.2 },
   fabWrap: { position: "absolute", top: -22, alignSelf: "center", alignItems: "center", justifyContent: "center" },
   fabGlow: { position: "absolute", width: 86, height: 86, borderRadius: 43 },
+  fabBadge: { position: "absolute", top: -6, right: -8 },
   fabGlowInner: { flex: 1, borderRadius: 43, backgroundColor: "rgba(244,205,126,0.28)" },
   fab: {
     width: 64,

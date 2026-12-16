@@ -7,7 +7,9 @@ import { router } from "expo-router";
 import { theme } from "@/lib/theme";
 import { PRAYER_LABEL } from "@/lib/skin";
 import { fonts } from "@/lib/ui";
-import { verifyPrayerImage } from "@/features/verify/verifyPrayer";
+import { verifyPrayerImage, VerifyError } from "@/features/verify/verifyPrayer";
+import { GlassCard, GlassButton, GradientButton } from "@/lib/glass";
+import { PlusBadge } from "@/features/plus/PlusBadge";
 import { prayerTimesFor, currentPrayer, DEFAULT_CONFIG, PrayerName } from "@/lib/prayerTimes";
 import { logPrayer, recomputeStreak, todaysPrayers, PrayerStatus, VerifyMethod } from "@/features/prayer/prayerLog";
 import { computeNoor } from "@/features/companion/noor";
@@ -85,6 +87,8 @@ export default function Verify() {
   const cam = useRef<CameraView>(null);
   const [phase, setPhase] = useState<Phase>("camera");
   const [reason, setReason] = useState("");
+  // When the server can't verify at all, retaking won't help.
+  const [offline, setOffline] = useState(false);
   const [win, setWin] = useState<Window | null | undefined>(undefined); // undefined = still locating
   const scan = useRef(new Animated.Value(0)).current;
   const [frameH, setFrameH] = useState(0);
@@ -144,13 +148,15 @@ export default function Verify() {
       });
 
       const res = await verifyPrayerImage(small.base64!);
+      setOffline(false);
       if (!res.passed) {
         setReason(res.reason || "Try a clearer angle of your prayer spot.");
         return setPhase("fail");
       }
       await creditAndCelebrate(win, "proof_ai", true, res.reason);
-    } catch {
-      setReason("Couldn't reach the verifier. Check your connection and try again.");
+    } catch (e: any) {
+      setOffline(e instanceof VerifyError && e.code === "not_configured");
+      setReason(e?.message || "Couldn't verify right now. Try again in a moment.");
       setPhase("fail");
     }
   };
@@ -183,7 +189,10 @@ export default function Verify() {
       <View style={[s.shade, { bottom: 0, height: "38%", backgroundColor: "rgba(0,0,0,0.55)" }]} pointerEvents="none" />
 
       <View style={s.overlay}>
-        <Text style={s.hint}>{phase === "fail" ? "Not quite there yet" : "Point at your prayer mat or spot"}</Text>
+        <View style={s.hintRow}>
+          <Text style={s.hint}>{phase === "fail" ? (offline ? "Proof Mode is offline" : "Not quite there yet") : "Point at your prayer mat or spot"}</Text>
+          <PlusBadge />
+        </View>
 
         <View style={s.frame} onLayout={(e) => setFrameH(e.nativeEvent.layout.height)}>
           {(["tl", "tr", "bl", "br"] as const).map((c) => (
@@ -205,18 +214,18 @@ export default function Verify() {
         </View>
 
         {phase === "fail" ? (
-          <View style={s.failCard}>
-            <Text style={s.failTitle}>Let's try again</Text>
+          <GlassCard style={[s.failCard, offline && { borderColor: "rgba(244,205,126,0.45)" }]} intensity={50}>
+            <Text style={s.failTitle}>{offline ? "Log it with “I prayed”" : "Let's try again"}</Text>
             <Text style={s.failReason}>{reason}</Text>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Pressable style={[s.half, { backgroundColor: theme.colors.surface2 }]} onPress={useHonor} accessibilityRole="button">
-                <Text style={[s.halfText, { color: theme.colors.text }]}>Use “I prayed”</Text>
-              </Pressable>
-              <Pressable style={[s.half, { backgroundColor: GREEN }]} onPress={() => setPhase("camera")} accessibilityRole="button">
-                <Text style={[s.halfText, { color: theme.colors.bg }]}>Retake</Text>
-              </Pressable>
-            </View>
-          </View>
+            {offline ? (
+              <GradientButton label="Use “I prayed”" onPress={useHonor} feedback="success" />
+            ) : (
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <GlassButton label="Use “I prayed”" onPress={useHonor} style={{ flex: 1 }} textStyle={{ fontSize: 14 }} />
+                <GradientButton label="Retake" onPress={() => setPhase("camera")} style={{ flex: 1 }} textStyle={{ fontSize: 15 }} />
+              </View>
+            )}
+          </GlassCard>
         ) : (
           <>
             <Text style={s.caption}>{caption}</Text>
@@ -304,15 +313,8 @@ const s = StyleSheet.create({
     gap: 10,
   },
   checkingText: { color: theme.colors.bg, fontWeight: "700" },
-  failCard: {
-    width: "100%",
-    backgroundColor: "rgba(16,23,58,0.94)",
-    borderWidth: 1,
-    borderColor: "rgba(226,114,91,0.45)",
-    borderRadius: 22,
-    padding: 16,
-    gap: 12,
-  },
+  hintRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  failCard: { width: "100%", gap: 12, borderColor: "rgba(255,122,107,0.45)" },
   failTitle: { fontFamily: fonts.display, fontSize: 20, color: theme.colors.text },
   failReason: { fontSize: 14, lineHeight: 20, color: "rgba(245,247,255,0.8)", marginTop: -8 },
   half: { flex: 1, borderRadius: 999, padding: 12, alignItems: "center" },

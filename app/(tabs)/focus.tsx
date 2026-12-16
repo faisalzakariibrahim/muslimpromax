@@ -20,6 +20,7 @@ import {
 } from "@/features/blocking/salahFocus";
 import { usePlus, canUse } from "@/features/plus/plus";
 import { NightSky } from "@/lib/NightSky";
+import { PlusBadge } from "@/features/plus/PlusBadge";
 
 const WINDOW_MIN = DEFAULT_CONFIG.focusMinutes;
 
@@ -165,7 +166,10 @@ export default function Focus() {
       <NightSky mode="night" />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <View style={{ gap: 6 }}>
-          <Text style={s.h1}>Salah Focus</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <Text style={s.h1}>Salah Focus</Text>
+            <PlusBadge />
+          </View>
           <Text style={s.p}>Distracting apps lock while it's time to pray. Your choices stay private, even from us.</Text>
         </View>
 
