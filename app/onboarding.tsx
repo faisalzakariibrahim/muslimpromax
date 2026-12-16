@@ -23,7 +23,7 @@ import { NoorLantern } from "@/features/companion/NoorLantern";
 import ScreenTime from "@modules/screen-time";
 
 type PermKey = "st" | "notif" | "loc";
-type PermState = "idle" | "granted" | "declined";
+type PermState = "idle" | "granted" | "declined" | "unavailable";
 
 const PERMS: { key: PermKey; title: string; why: string; icon: IconName; tint: string }[] = [
   {
@@ -71,7 +71,12 @@ export default function Onboarding() {
         Location.getForegroundPermissionsAsync().catch(() => null),
       ]);
       setPerms((p) => ({
-        st: ScreenTime.authorizationStatus() === "approved" ? "granted" : p.st,
+        // Expo Go, simulators and Android have no Screen Time; say so instead of failing.
+        st: !ScreenTime.isSupported()
+          ? "unavailable"
+          : ScreenTime.authorizationStatus() === "approved"
+            ? "granted"
+            : p.st,
         notif: n?.granted ? "granted" : p.notif,
         loc: l?.granted ? "granted" : p.loc,
       }));
@@ -196,6 +201,7 @@ export default function Onboarding() {
             {PERMS.map((p) => {
               const st = perms[p.key];
               const granted = st === "granted";
+              const unavailable = st === "unavailable";
               return (
                 <View key={p.key} style={s.perm}>
                   <View style={s.permIcon}>
@@ -203,17 +209,25 @@ export default function Onboarding() {
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={s.permTitle}>{p.title}</Text>
-                    <Text style={s.permWhy}>{p.why}</Text>
+                    <Text style={s.permWhy}>
+                      {unavailable ? "Turns on in the installed iPhone app. Everything else works now." : p.why}
+                    </Text>
                   </View>
                   <Pressable
                     onPress={() => request(p.key)}
-                    disabled={granted}
+                    disabled={granted || unavailable}
                     accessibilityRole="button"
-                    accessibilityLabel={granted ? `${p.title} allowed` : `Allow ${p.title}`}
-                    style={[s.allow, { backgroundColor: granted ? theme.colors.primary : theme.colors.surface2 }]}
+                    accessibilityLabel={
+                      granted ? `${p.title} allowed` : unavailable ? `${p.title} available later` : `Allow ${p.title}`
+                    }
+                    style={[
+                      s.allow,
+                      { backgroundColor: granted ? theme.colors.primary : theme.colors.surface2 },
+                      unavailable && { opacity: 0.55 },
+                    ]}
                   >
                     <Text style={[s.allowText, { color: granted ? theme.colors.bg : theme.colors.text }]}>
-                      {granted ? "✓" : st === "declined" ? "Retry" : "Allow"}
+                      {granted ? "✓" : unavailable ? "Later" : st === "declined" ? "Retry" : "Allow"}
                     </Text>
                   </Pressable>
                 </View>
