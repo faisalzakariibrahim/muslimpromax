@@ -80,6 +80,7 @@ const ERRORS: Record<string, string> = {
   not_configured: "The voice service isn't connected on the server yet.",
   rate_limited: "You've changed your voice a lot today. Try again tomorrow.",
   tts_error: "The voice service had a hiccup. Try again in a moment.",
+  busy: "The voice service is busy right now. Try again in a minute.",
   voice_unavailable: "This voice isn't available on the server's voice plan yet.",
   unauthorized: "Please sign in again.",
 };

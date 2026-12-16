@@ -89,6 +89,28 @@ async function speak(key: string, voiceId: string, text: string): Promise<Uint8A
   return new Uint8Array(await r.arrayBuffer());
 }
 
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
+/**
+ * One clip at a time (ElevenLabs plans cap parallel requests; the free plan
+ * allows 2), retrying with backoff when the account is busy (429).
+ */
+async function speakAll(key: string, voiceId: string, texts: string[]): Promise<Uint8Array[]> {
+  const out: Uint8Array[] = [];
+  for (const text of texts) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        out.push(await speak(key, voiceId, text));
+        break;
+      } catch (e: any) {
+        if (e?.status !== 429 || attempt >= 4) throw e;
+        await sleep(800 * 2 ** attempt + Math.random() * 400);
+      }
+    }
+  }
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -127,11 +149,12 @@ Deno.serve(async (req) => {
     const names = Object.keys(PRAYERS) as Prayer[];
     let audio: Uint8Array[];
     try {
-      audio = await Promise.all(names.map((p) => speak(key, VOICES[gender], line(name, p))));
+      audio = await speakAll(key, VOICES[gender], names.map((p) => line(name, p)));
     } catch (e: any) {
       console.error("prayer-voice: tts error", e?.status, e?.detail);
       // 402: the ElevenLabs plan doesn't allow this voice over the API.
-      return json({ error: e?.status === 402 ? "voice_unavailable" : "tts_error" }, 502);
+      const code = e?.status === 402 ? "voice_unavailable" : e?.status === 429 ? "busy" : "tts_error";
+      return json({ error: code }, 502);
     }
 
     await admin.from("voice_generations").insert({ user_id: user.id });
