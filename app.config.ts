@@ -15,11 +15,14 @@ import { ExpoConfig, ConfigContext } from "expo/config";
  */
 const BUNDLE_ID = "com.flicktek.muslimpromax";
 const APP_GROUP = "group.com.flicktek.muslimpromax";
+/** EAS project (expo.dev/accounts/faisalzakariibrahim/projects/muslimpromax). Not a secret. */
+const EAS_PROJECT_ID = "bffb7177-6fae-4930-8a0a-1e7ad37debf8";
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "MuslimProMax",
   slug: "muslimpromax",
+  owner: "faisalzakariibrahim",
   version: "0.1.0",
   orientation: "portrait",
   scheme: "muslimpromax",
@@ -75,6 +78,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
     router: { origin: false },
-    eas: { projectId: process.env.EAS_PROJECT_ID },
+    eas: { projectId: process.env.EAS_PROJECT_ID || EAS_PROJECT_ID },
   },
 });
