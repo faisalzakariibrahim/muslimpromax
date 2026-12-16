@@ -3,11 +3,14 @@
  * drifting light (aurora orbs), twinkling stars, a crescent at night and the
  * occasional shooting star after Isha. Pure Reanimated + SVG, runs in Expo Go.
  */
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
+import { useFocusEffect } from "expo-router";
 import Animated, {
+  cancelAnimation,
+  SharedValue,
   Easing,
   useAnimatedStyle,
   useSharedValue,
@@ -38,33 +41,83 @@ function rng(seed: number) {
   };
 }
 
-type Star = { x: number; y: number; r: number };
+type Star = {
+  x: number;
+  y: number;
+  r: number;
+  /** Peak brightness, 0.5..1. */
+  peak: number;
+  /** Whole twinkles per sky clock loop (keeps the loop seamless). */
+  cycles: number;
+  phase: number;
+  bright: boolean;
+};
 
-function makeStars(w: number, h: number): Star[][] {
+const STAR_COUNT = 120;
+/** One sky clock loop; each star twinkles a whole number of times per loop. */
+const LOOP_MS = 60_000;
+
+function makeStars(w: number, h: number): Star[] {
   const r = rng(1447);
-  const layers: Star[][] = [[], [], []];
-  for (let i = 0; i < 90; i++) {
-    // Denser toward the top of the sky.
-    const y = Math.pow(r(), 1.6) * h * 0.75;
-    layers[i % 3].push({ x: r() * w, y, r: 0.5 + r() * (i % 7 === 0 ? 1.4 : 0.9) });
+  const out: Star[] = [];
+  for (let i = 0; i < STAR_COUNT; i++) {
+    const bright = i % 12 === 0;
+    out.push({
+      x: r() * w,
+      // Denser toward the top of the sky.
+      y: Math.pow(r(), 1.6) * h * 0.75,
+      r: bright ? 1.5 + r() * 0.7 : 0.5 + r() * 0.9,
+      peak: bright ? 1 : 0.5 + r() * 0.5,
+      // 15..40 cycles per minute = one twinkle every 1.5–4 s.
+      cycles: 15 + Math.floor(r() * 26),
+      phase: r() * Math.PI * 2,
+      bright,
+    });
   }
-  return layers;
+  return out;
 }
 
-function Twinkle({ stars, w, h, period, delay, max }: { stars: Star[]; w: number; h: number; period: number; delay: number; max: number }) {
-  const v = useSharedValue(0.35);
-  useEffect(() => {
-    v.value = withDelay(delay, withRepeat(withTiming(1, { duration: period, easing: Easing.inOut(Easing.sin) }), -1, true));
-  }, [delay, period, v]);
-  const a = useAnimatedStyle(() => ({ opacity: v.value * max }));
+/** One star with its own rhythm: dims to about a third, then back. */
+function TwinkleStar({ star, clock, max }: { star: Star; clock: SharedValue<number>; max: number }) {
+  const a = useAnimatedStyle(() => {
+    const wave = 0.5 + 0.5 * Math.sin(clock.value * Math.PI * 2 * star.cycles + star.phase);
+    return { opacity: star.peak * max * (0.33 + 0.67 * wave) };
+  });
+  const d = star.r * 2;
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, a]} pointerEvents="none">
-      <Svg width={w} height={h}>
-        {stars.map((s, i) => (
-          <Circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#FFFFFF" />
-        ))}
-      </Svg>
-    </Animated.View>
+    <Animated.View
+      style={[
+        {
+          position: "absolute",
+          left: star.x - star.r,
+          top: star.y - star.r,
+          width: d,
+          height: d,
+          borderRadius: star.r,
+          backgroundColor: "#FFFFFF",
+        },
+        star.bright && { shadowColor: "#DDE6FF", shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
+        a,
+      ]}
+    />
+  );
+}
+
+function Stars({ stars, max }: { stars: Star[]; max: number }) {
+  const clock = useSharedValue(0);
+  // Run only while this screen is in front, so hidden tabs don't spend battery.
+  useFocusEffect(
+    useCallback(() => {
+      clock.value = withRepeat(withTiming(clock.value + 1, { duration: LOOP_MS, easing: Easing.linear }), -1, false);
+      return () => cancelAnimation(clock);
+    }, [clock])
+  );
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {stars.map((s, i) => (
+        <TwinkleStar key={i} star={s} clock={clock} max={max} />
+      ))}
+    </View>
   );
 }
 
@@ -137,7 +190,7 @@ export function NightSky({ mode = "night", height }: { mode?: Mode; height?: num
   const h = height ?? win.height;
   const stops = mode === "welcome" ? WELCOME_SKY : mode === "night" ? NIGHT : SKY[mode];
   const density = mode === "welcome" ? 0.7 : mode === "night" ? 1 : STARS[mode];
-  const layers = useMemo(() => makeStars(w, h), [w, h]);
+  const stars = useMemo(() => makeStars(w, h), [w, h]);
   const moon = mode === "isha" || mode === "fajr" || mode === "maghrib" || mode === "night" || mode === "welcome";
   const warm = mode === "maghrib" || mode === "asr" || mode === "fajr" || mode === "welcome";
 
@@ -150,10 +203,7 @@ export function NightSky({ mode = "night", height }: { mode?: Mode; height?: num
       />
       <Orb color={warm ? "#F4A77E" : "#7C6CFF"} size={w * 1.1} x={w * 0.15} y={h * 0.18} dx={40} dy={24} period={14000} />
       <Orb color="#3FD1B5" size={w * 0.9} x={w * 0.95} y={h * 0.42} dx={-36} dy={-30} period={18000} />
-      {density > 0.05 &&
-        layers.map((l, i) => (
-          <Twinkle key={i} stars={l.slice(0, Math.ceil(l.length * density))} w={w} h={h} period={2200 + i * 1100} delay={i * 500} max={0.55 + density * 0.45} />
-        ))}
+      {density > 0.05 && <Stars stars={stars.slice(0, Math.ceil(stars.length * density))} max={0.6 + density * 0.4} />}
       {moon && <Crescent x={w - 64} y={96} r={14} />}
       {(mode === "isha" || mode === "night") && <ShootingStar w={w} />}
       {/* Fade into the base so content below reads cleanly. */}
