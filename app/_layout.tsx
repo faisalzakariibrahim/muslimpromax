@@ -13,6 +13,8 @@ import {
   schedulePrayerNotifications,
 } from "@/features/notifications/prayerNotifications";
 import { useNotificationRouting } from "@/features/notifications/useNotificationRouting";
+import { ensureVoiceClips } from "@/features/notifications/voice";
+import { getNotificationPrefs } from "@/features/notifications/prefs";
 import { theme } from "@/lib/theme";
 
 // Install the foreground-notification handler once, before any component mounts.
@@ -41,6 +43,11 @@ export default function RootLayout() {
     if (consumePrayedFromShield()) recomputeStreak().catch(() => {});
     armForToday().catch(() => {});
     schedulePrayerNotifications().catch(() => {});
+    // Fetch spoken alerts if missing (new phone, reinstall), then reschedule.
+    getNotificationPrefs()
+      .then((p) => (p.alertSound === "voice" ? ensureVoiceClips() : Promise.resolve(false)))
+      .then((made) => (made ? schedulePrayerNotifications() : 0))
+      .catch(() => {});
   }, [session, loadOnboarded]);
 
   const booting = loading || (!!session && onboarded === null);

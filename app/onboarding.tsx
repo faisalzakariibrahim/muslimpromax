@@ -25,6 +25,9 @@ import Animated, { FadeInRight, FadeOutLeft, ZoomIn, LinearTransition } from "re
 import { ensureAuthorized } from "@/features/blocking/salahFocus";
 import { NoorLantern } from "@/features/companion/NoorLantern";
 import ScreenTime from "@modules/screen-time";
+import { VoicePicker } from "@/features/notifications/VoiceSettings";
+import { ensureVoiceClips } from "@/features/notifications/voice";
+import { schedulePrayerNotifications } from "@/features/notifications/prayerNotifications";
 
 type PermKey = "st" | "notif" | "loc";
 type PermState = "idle" | "granted" | "declined" | "unavailable";
@@ -120,6 +123,10 @@ export default function Onboarding() {
       }
       setOnboarded(true);
       router.replace("/(tabs)");
+      // Prepare the spoken alerts in the background, then reschedule with them.
+      ensureVoiceClips()
+        .then((ok) => (ok ? schedulePrayerNotifications() : 0))
+        .catch(() => {});
     } catch (e: any) {
       Alert.alert("Could not save", e.message);
     } finally {
@@ -201,6 +208,9 @@ export default function Onboarding() {
                 </PressableScale>
               ))}
             </View>
+            <Text style={s.label}>Who should call you to prayer?</Text>
+            <VoicePicker />
+            <Text style={s.fine}>Your alerts will say: “As-salamu alaykum, {name.trim() || "…"}. It's time for Dhuhr.”</Text>
           </Animated.View>
         )}
 

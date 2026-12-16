@@ -7,13 +7,22 @@ import {
   DEFAULT_CONFIG,
 } from "../../lib/prayerTimes";
 import { planDay, PlannedNote } from "./plan";
-import { getNotificationPrefs } from "./prefs";
+import { getNotificationPrefs, NotificationPrefs } from "./prefs";
+import { voiceSounds } from "./voice";
+import type { PrayerName } from "../../lib/prayerTimes";
 
 export const PRAYER_CATEGORY = "prayer";
 export { planDay } from "./plan";
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-function content(n: PlannedNote, reminderMinutes: number): Notifications.NotificationContentInput {
+/** Sound for a prayer's start alert, per the user's Alert sound setting. */
+function startSound(prefs: NotificationPrefs, voice: Record<PrayerName, string> | null, prayer: PrayerName): string {
+  if (prefs.alertSound === "voice") return voice?.[prayer] ?? "default";
+  // "adhan" plays the chime until an adhan recording ships with the app.
+  return "default";
+}
+
+function content(n: PlannedNote, reminderMinutes: number, sound = "default"): Notifications.NotificationContentInput {
   const name = cap(n.name);
   if (n.kind === "reminder") {
     return {
@@ -31,7 +40,7 @@ function content(n: PlannedNote, reminderMinutes: number): Notifications.Notific
     categoryIdentifier: PRAYER_CATEGORY,
     data: { prayer: n.name, kind: n.kind },
     interruptionLevel: "timeSensitive", // breaks through Focus / silent
-    sound: "default",
+    sound,
   };
 }
 
@@ -95,6 +104,7 @@ export async function schedulePrayerNotifications(
   const { latitude: lat, longitude: lng } = pos.coords;
 
   await Notifications.cancelAllScheduledNotificationsAsync();
+  const voice = prefs.alertSound === "voice" ? await voiceSounds().catch(() => null) : null;
 
   const now = new Date();
   let scheduled = 0;
@@ -105,8 +115,9 @@ export async function schedulePrayerNotifications(
     // For future days nothing is in the past, so use epoch 0 as the floor.
     const plan = planDay(times, d === 0 ? now : new Date(0), prefs.reminderMinutes);
     for (const note of plan) {
+      const sound = note.kind === "reminder" ? "default" : startSound(prefs, voice, note.name);
       await Notifications.scheduleNotificationAsync({
-        content: content(note, prefs.reminderMinutes),
+        content: content(note, prefs.reminderMinutes, sound),
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: note.at },
       });
       scheduled++;

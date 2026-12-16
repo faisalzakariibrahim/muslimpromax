@@ -9,6 +9,7 @@ import { Toggle, Eyebrow, Icon, fonts } from "@/lib/ui";
 import { NightSky } from "@/lib/NightSky";
 import { GlassCard, GlassButton } from "@/lib/glass";
 import { PlanCompare, EarlyAccessNote } from "@/features/plus/PlusBadge";
+import { VoiceSettings } from "@/features/notifications/VoiceSettings";
 import { Appear, PressableScale, haptic } from "@/lib/motion";
 import { signOut } from "@/features/auth/useSession";
 import { startPeriodPause, endPeriodPause } from "@/features/prayer/prayerLog";
@@ -158,6 +159,14 @@ export default function More() {
               </View>
             </Row>
           </GlassCard>
+          {notify && (
+            <>
+              <Eyebrow style={{ marginTop: 14, marginBottom: 8 }}>Prayer alert sound</Eyebrow>
+              <GlassCard>
+                <VoiceSettings />
+              </GlassCard>
+            </>
+          )}
         </Appear>
 
         <Appear i={3}>

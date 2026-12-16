@@ -1,12 +1,19 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+export type AlertSound = "voice" | "adhan" | "chime";
+export type VoiceGender = "male" | "female";
+
 export type NotificationPrefs = {
   enabled: boolean;
   reminderMinutes: number; // 0 = no pre-prayer reminder
+  /** What plays when a prayer starts. */
+  alertSound: AlertSound;
+  /** Whose voice speaks the "time to pray" alert. */
+  voice: VoiceGender;
 };
 
 const KEY = "mpm.notificationPrefs";
-export const DEFAULT_PREFS: NotificationPrefs = { enabled: true, reminderMinutes: 10 };
+export const DEFAULT_PREFS: NotificationPrefs = { enabled: true, reminderMinutes: 10, alertSound: "voice", voice: "male" };
 
 export async function getNotificationPrefs(): Promise<NotificationPrefs> {
   try {
