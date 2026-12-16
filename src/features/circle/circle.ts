@@ -47,9 +47,14 @@ export async function joinByCode(code: string): Promise<Circle> {
 }
 
 export async function myCircles(): Promise<Circle[]> {
+  // Filter to my own memberships: RLS also lets me read my circle-mates'
+  // rows, which would list each circle once per member.
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return [];
   const { data, error } = await supabase
     .from("circle_members")
     .select("circles(*)")
+    .eq("user_id", u.user.id)
     .order("joined_at", { ascending: false });
   if (error) throw error;
   return (data ?? []).map((r: any) => r.circles) as Circle[];

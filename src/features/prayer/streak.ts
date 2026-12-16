@@ -6,8 +6,15 @@
 export type DayCounts = Map<string, number>; // "YYYY-MM-DD" -> prayers logged that day
 export type Pause = { start: string; end: string | null }; // inclusive date range
 
+/**
+ * The user's local calendar day as "YYYY-MM-DD". Not toISOString(): that is
+ * UTC, which in New York rolls over at 7 pm and files Maghrib/Isha under
+ * tomorrow.
+ */
 export function isoDay(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${day}`;
 }
 
 /**

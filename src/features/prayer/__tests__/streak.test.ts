@@ -1,10 +1,10 @@
-import { streakFromDays, DayCounts, Pause } from "../streak";
+import { streakFromDays, isoDay, DayCounts, Pause } from "../streak";
 
 const days = (from: string, n: number, perDay: number): DayCounts => {
   const m: DayCounts = new Map();
   const c = new Date(from);
   for (let i = 0; i < n; i++) {
-    m.set(c.toISOString().slice(0, 10), perDay);
+    m.set(isoDay(c), perDay);
     c.setDate(c.getDate() - 1);
   }
   return m;
@@ -59,5 +59,13 @@ describe("streakFromDays", () => {
   it("returns 0 when today is incomplete and yesterday was missed", () => {
     const m: DayCounts = new Map([["2026-11-22", 0], ["2026-11-21", 2]]);
     expect(streakFromDays(m, [], today)).toBe(0);
+  });
+});
+
+describe("isoDay", () => {
+  it("uses the local calendar day, not UTC", () => {
+    // 11:30 pm local on Dec 16 is still Dec 16, whatever the UTC date is.
+    expect(isoDay(new Date(2026, 11, 16, 23, 30))).toBe("2026-12-16");
+    expect(isoDay(new Date(2026, 0, 5, 0, 10))).toBe("2026-01-05");
   });
 });
