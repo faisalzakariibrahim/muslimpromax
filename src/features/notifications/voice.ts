@@ -82,6 +82,7 @@ const ERRORS: Record<string, string> = {
   not_configured: "The voice service isn't connected on the server yet.",
   rate_limited: "You've changed your voice a lot today. Try again tomorrow.",
   tts_error: "The voice service had a hiccup. Try again in a moment.",
+  voice_unavailable: "This voice isn't available on the server's voice plan yet.",
   unauthorized: "Please sign in again.",
 };
 
@@ -89,7 +90,16 @@ const ERRORS: Record<string, string> = {
  * Make sure clips exist for the current name + voice; fetch them if not.
  * Returns true when clips are ready. Throws with friendly copy on failure.
  */
-export async function ensureVoiceClips(force = false): Promise<boolean> {
+let inFlight: Promise<boolean> | null = null;
+
+export function ensureVoiceClips(force = false): Promise<boolean> {
+  // One request at a time: launch, onboarding and the settings screen can all
+  // ask at once, and each request costs five voice generations.
+  if (!inFlight) inFlight = makeClips(force).finally(() => (inFlight = null));
+  return inFlight;
+}
+
+async function makeClips(force: boolean): Promise<boolean> {
   const dir = soundsDir();
   if (!dir) return false;
   const [state, prefs, name] = await Promise.all([readState(), getNotificationPrefs(), profileName()]);

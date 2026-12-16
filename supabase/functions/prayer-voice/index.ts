@@ -128,7 +128,8 @@ Deno.serve(async (req) => {
       audio = await Promise.all(names.map((p) => speak(key, VOICES[gender], line(name, p))));
     } catch (e: any) {
       console.error("prayer-voice: tts error", e?.status, e?.detail);
-      return json({ error: "tts_error" }, 502);
+      // 402: the ElevenLabs plan doesn't allow this voice over the API.
+      return json({ error: e?.status === 402 ? "voice_unavailable" : "tts_error" }, 502);
     }
 
     await admin.from("voice_generations").insert({ user_id: user.id });
