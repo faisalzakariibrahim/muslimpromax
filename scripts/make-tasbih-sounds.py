@@ -1,14 +1,19 @@
-"""Generate the Tasbih sounds (assets/sounds/*.wav).
+"""Generate the Tasbih sounds (assets/sounds/*.wav) from the design prototype.
 
-Modal synthesis of two beads knocking together, so the sounds are
-reproducible and license-free. A real bead "clack" is not a tone: it is a
-sub-millisecond contact transient that excites a handful of inharmonic
-resonances which die away in a few milliseconds, usually followed by a
-smaller second contact as the bead settles against the next one. Each
-material gets its own resonances and damping (wood is dull and dies fast,
-stone and jade ring a little longer), and every material gets several takes
-with small random differences so fast counting never sounds like one sample
-on repeat.
+This is a faithful offline render of the prototype's Web Audio click
+(MuslimProMax Prototype.dc.html, `tbClick`):
+
+    buffer : 50 ms of white noise shaped by (1 - i/n)^7
+    filter : BiquadFilter type "bandpass", frequency = material pitch, Q = 5
+    gain   : bead 1.4 · marker 1.4 + two 0.7 echoes at x1.6 pitch (+0.10 s,
+             +0.18 s) · undo 0.8 at x0.7 pitch · done three 1.0 clicks at
+             x1.0 / x1.3 / x1.6 pitch (+0, +0.13, +0.26 s)
+
+The bandpass uses the Web Audio spec's biquad coefficients (RBJ cookbook,
+constant 0 dB peak gain), so the tone matches what the prototype played in
+the browser. The prototype draws fresh noise for every click; here each
+material gets four takes with different noise so counting never sounds like
+one sample on repeat.
 
 Run: python3 scripts/make-tasbih-sounds.py
 """
@@ -21,55 +26,48 @@ import wave
 RATE = 44100
 OUT = pathlib.Path(__file__).resolve().parent.parent / "assets" / "sounds"
 TAKES = 4
-
-# (mode frequencies in Hz, decay time-constant in ms per mode, noise brightness 0..1)
-MATERIALS = {
-    "olive": ([1650, 2780, 4150, 5900], [9, 6, 4, 3], 0.35),   # wood: dull, short
-    "amber": ([2150, 3500, 5050, 7200], [12, 8, 5, 3.5], 0.5),  # resin
-    "green": ([2850, 4650, 6750, 9100], [22, 15, 10, 7], 0.7),  # jade: bright, rings
-    "white": ([3300, 5450, 7900, 10400], [16, 11, 8, 5], 0.8),  # pearl: crisp
-    "onyx": ([2500, 4150, 6200, 8700], [20, 14, 9, 6], 0.65),   # stone
-}
+# MATS[...].freq in the prototype.
+MATERIAL_HZ = {"olive": 1100, "amber": 720, "green": 1500, "white": 2000, "onyx": 1700}
+BURST_SEC = 0.05
+TAIL_SEC = 0.06  # let the filter ring out after the burst
+Q = 5.0
 
 
-def contact(rnd, freqs, decays_ms, bright, amp=1.0, jitter=0.03):
-    """One bead-on-bead contact: noise transient + decaying inharmonic modes."""
-    dur = 0.09
-    n = int(RATE * dur)
-    out = [0.0] * n
-    # Modes: each with slightly randomised pitch, phase and level.
-    for i, (f, d) in enumerate(zip(freqs, decays_ms)):
-        f *= 1 + rnd.uniform(-jitter, jitter)
-        tau = (d / 1000) * rnd.uniform(0.85, 1.15)
-        level = amp * (0.9 ** i) * rnd.uniform(0.75, 1.0)
-        ph = rnd.uniform(0, 2 * math.pi)
-        w = 2 * math.pi * f / RATE
-        for k in range(n):
-            out[k] += level * math.sin(w * k + ph) * math.exp(-k / (RATE * tau))
-    # Contact transient: ~0.6 ms of noise, high-passed by `bright`.
-    burst = int(RATE * 0.0006 * rnd.uniform(0.8, 1.3))
-    prev = 0.0
-    for k in range(burst):
-        x = rnd.uniform(-1, 1)
-        hp = x - prev * (1 - bright)  # crude high-pass: brighter = more top end
-        prev = x
-        out[k] += amp * 0.9 * hp * (1 - k / burst)
+def bandpass(samples, freq):
+    """Web Audio BiquadFilterNode 'bandpass' (constant 0 dB peak gain)."""
+    w0 = 2 * math.pi * freq / RATE
+    alpha = math.sin(w0) / (2 * Q)
+    b0, b1, b2 = alpha, 0.0, -alpha
+    a0, a1, a2 = 1 + alpha, -2 * math.cos(w0), 1 - alpha
+    b0, b1, b2, a1, a2 = b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0
+    x1 = x2 = y1 = y2 = 0.0
+    out = []
+    for x in samples:
+        y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        out.append(y)
+        x2, x1, y2, y1 = x1, x, y1, y
     return out
 
 
-def place(base, add, at_sec, gain=1.0):
+def click(rnd, freq, vol):
+    """One prototype `play(delay, freq, vol)` with delay handled by the caller."""
+    n = int(RATE * BURST_SEC)
+    burst = [(rnd.random() * 2 - 1) * (1 - i / n) ** 7 for i in range(n)]
+    burst += [0.0] * int(RATE * TAIL_SEC)
+    return [s * vol for s in bandpass(burst, freq)]
+
+
+def place(base, add, at_sec):
     start = int(RATE * at_sec)
     need = start + len(add)
     if len(base) < need:
         base += [0.0] * (need - len(base))
     for i, v in enumerate(add):
-        base[start + i] += v * gain
+        base[start + i] += v
     return base
 
 
-def write(name, samples, peak=0.7):
-    top = max(1e-9, max(abs(s) for s in samples))
-    scale = peak / top
+def write(name, samples, scale):
     fade = int(RATE * 0.004)
     frames = bytearray()
     for i, s in enumerate(samples):
@@ -82,42 +80,30 @@ def write(name, samples, peak=0.7):
         w.writeframes(bytes(frames))
 
 
-def bead(rnd, freqs, decays, bright):
-    s = contact(rnd, freqs, decays, bright)
-    # The bead settles against its neighbour a few ms later, quieter.
-    s = place(s, contact(rnd, freqs, decays, bright, amp=1.0, jitter=0.05), rnd.uniform(0.007, 0.014), rnd.uniform(0.25, 0.45))
-    # Faint third tick on some takes.
-    if rnd.random() < 0.5:
-        s = place(s, contact(rnd, freqs, decays, bright, jitter=0.06), rnd.uniform(0.02, 0.03), rnd.uniform(0.08, 0.15))
-    return s
+def peak(s):
+    return max(1e-9, max(abs(v) for v in s))
 
 
 OUT.mkdir(parents=True, exist_ok=True)
 for old in OUT.glob("*.wav"):
     old.unlink()
 
-for mat, (freqs, decays, bright) in MATERIALS.items():
-    for t in range(1, TAKES + 1):
-        rnd = random.Random(f"{mat}-{t}")
-        write(f"bead-{mat}-{t}.wav", bead(rnd, freqs, decays, bright))
+for mat, f in MATERIAL_HZ.items():
+    rnd = random.Random(f"proto-{mat}")
+    beads = [click(rnd, f, 1.4) for _ in range(TAKES)]
+    marker = place(place(click(rnd, f, 1.4), click(rnd, f * 1.6, 0.7), 0.10), click(rnd, f * 1.6, 0.7), 0.18)
+    undo = click(rnd, f * 0.7, 0.8)
+    done = [0.0]
+    for i, at in enumerate((0.0, 0.13, 0.26)):
+        done = place(done, click(rnd, f * (1 + i * 0.3), 1.0), at)
 
-# Marker: the flat spacer clacks against two beads — two firm contacts.
-rnd = random.Random("marker")
-wood = MATERIALS["olive"]
-lower = [f * 0.8 for f in wood[0]]
-m = bead(rnd, lower, [d * 1.3 for d in wood[1]], wood[2])
-m = place(m, bead(rnd, lower, [d * 1.3 for d in wood[1]], wood[2]), 0.11, 0.85)
-write("marker.wav", m)
+    # One scale per material keeps the prototype's relative levels between
+    # bead / marker / undo / done; loudest event lands at about -2 dBFS.
+    scale = 0.8 / max(peak(s) for s in beads + [marker, undo, done])
+    for t, s in enumerate(beads, 1):
+        write(f"bead-{mat}-{t}.wav", s, scale)
+    write(f"marker-{mat}.wav", marker, scale)
+    write(f"undo-{mat}.wav", undo, scale)
+    write(f"done-{mat}.wav", done, scale)
 
-# Undo: a light, muted tick (bead pushed back, barely touching).
-rnd = random.Random("undo")
-write("undo.wav", contact(rnd, [f * 0.9 for f in wood[0]], [d * 0.7 for d in wood[1]], 0.2), peak=0.45)
-
-# Done: three soft knocks rising, like beads gathered in the hand.
-rnd = random.Random("done")
-d = [0.0]
-for i, at in enumerate((0.0, 0.16, 0.32)):
-    d = place(d, bead(rnd, [f * (1 + 0.12 * i) for f in MATERIALS["amber"][0]], [x * 1.4 for x in MATERIALS["amber"][1]], 0.5), at)
-write("done.wav", d)
-
-print("wrote", len(list(OUT.glob("*.wav"))), "files:", sorted(p.name for p in OUT.glob("*.wav")))
+print("wrote", len(list(OUT.glob("*.wav"))), "files")

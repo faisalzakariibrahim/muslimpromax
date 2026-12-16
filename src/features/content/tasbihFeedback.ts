@@ -4,13 +4,13 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-aud
 import type { MaterialId } from "./tasbih";
 
 /**
- * Tasbih feel: a wooden "tock" per bead (pitched to the bead material), a
- * double click at the 33 markers, a soft tick on undo and a chime when done,
- * each paired with a haptic. Sounds are modelled by
- * scripts/make-tasbih-sounds.py.
+ * Tasbih feel, matching the design prototype's click: a filtered noise "tick"
+ * pitched to the bead material, a click plus two higher echoes at the 33
+ * markers, a lower tick on undo and three rising clicks when done, each
+ * paired with a haptic. Sounds are rendered by scripts/make-tasbih-sounds.py.
  */
 
-/** Several recorded-style takes per material, rotated so counting sounds natural. */
+/** Four takes per material (fresh noise each), rotated so counting sounds natural. */
 const BEAD: Record<MaterialId, number[]> = {
   olive: [
     require("../../../assets/sounds/bead-olive-1.wav"),
@@ -43,9 +43,28 @@ const BEAD: Record<MaterialId, number[]> = {
     require("../../../assets/sounds/bead-onyx-4.wav"),
   ],
 };
-const MARKER = require("../../../assets/sounds/marker.wav");
-const UNDO = require("../../../assets/sounds/undo.wav");
-const DONE = require("../../../assets/sounds/done.wav");
+/** Marker, undo and finish follow the bead material's pitch, as in the prototype. */
+const MARKER: Record<MaterialId, number> = {
+  olive: require("../../../assets/sounds/marker-olive.wav"),
+  amber: require("../../../assets/sounds/marker-amber.wav"),
+  green: require("../../../assets/sounds/marker-green.wav"),
+  white: require("../../../assets/sounds/marker-white.wav"),
+  onyx: require("../../../assets/sounds/marker-onyx.wav"),
+};
+const UNDO: Record<MaterialId, number> = {
+  olive: require("../../../assets/sounds/undo-olive.wav"),
+  amber: require("../../../assets/sounds/undo-amber.wav"),
+  green: require("../../../assets/sounds/undo-green.wav"),
+  white: require("../../../assets/sounds/undo-white.wav"),
+  onyx: require("../../../assets/sounds/undo-onyx.wav"),
+};
+const DONE: Record<MaterialId, number> = {
+  olive: require("../../../assets/sounds/done-olive.wav"),
+  amber: require("../../../assets/sounds/done-amber.wav"),
+  green: require("../../../assets/sounds/done-green.wav"),
+  white: require("../../../assets/sounds/done-white.wav"),
+  onyx: require("../../../assets/sounds/done-onyx.wav"),
+};
 
 export type FeedbackKind = "bead" | "marker" | "undo" | "done";
 export type FeedbackPrefs = { sound: boolean; haptics: boolean };
@@ -142,7 +161,7 @@ function beadTake(material: MaterialId): number {
 
 /** Load the sounds ahead of the first bead so the first tap isn't silent. */
 export function preloadSounds(material: MaterialId) {
-  [...BEAD[material], MARKER, UNDO, DONE].forEach((s) => poolFor(s));
+  [...BEAD[material], MARKER[material], UNDO[material], DONE[material]].forEach((s) => poolFor(s));
 }
 
 /** Free the players when leaving the Tasbih screen. */
@@ -171,5 +190,14 @@ function haptic(kind: FeedbackKind) {
 
 export function feedback(kind: FeedbackKind, material: MaterialId, prefs: FeedbackPrefs) {
   if (prefs.haptics) haptic(kind);
-  if (prefs.sound) play(kind === "bead" ? beadTake(material) : kind === "marker" ? MARKER : kind === "undo" ? UNDO : DONE);
+  if (!prefs.sound) return;
+  play(
+    kind === "bead"
+      ? beadTake(material)
+      : kind === "marker"
+        ? MARKER[material]
+        : kind === "undo"
+          ? UNDO[material]
+          : DONE[material]
+  );
 }
