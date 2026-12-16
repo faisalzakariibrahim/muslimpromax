@@ -11,7 +11,6 @@ import {
   TextInput,
   AccessibilityActionEvent,
 } from "react-native";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import Svg, { Defs, RadialGradient, LinearGradient, Stop, Rect, Line, Circle } from "react-native-svg";
 import { theme } from "@/lib/theme";
@@ -39,6 +38,14 @@ import {
   loadMaterial,
   saveMaterial,
 } from "@/features/content/tasbih";
+import {
+  feedback,
+  preloadSounds,
+  releaseSounds,
+  loadFeedbackPrefs,
+  saveFeedbackPrefs,
+  type FeedbackPrefs,
+} from "@/features/content/tasbihFeedback";
 
 const AREA_H = 440;
 const FADE = 62;
@@ -81,6 +88,8 @@ export default function Tasbih() {
   const [counted, setCounted] = useState(false);
   const [totals, setTotals] = useState<Record<string, number>>({});
   const [matId, setMatId] = useState<MaterialId>("olive");
+  const [fb, setFb] = useState<FeedbackPrefs>({ sound: true, haptics: true });
+  const [areaH, setAreaH] = useState(AREA_H);
   const [picker, setPicker] = useState(false);
   const [customText, setCustomText] = useState("");
   const [customTarget, setCustomTarget] = useState(33);
@@ -108,8 +117,24 @@ export default function Tasbih() {
   useEffect(() => {
     loadTotals().then(setTotals);
     loadMaterial().then(setMatId);
-    return () => clearTimeout(roundTimer.current);
+    loadFeedbackPrefs().then(setFb);
+    return () => {
+      clearTimeout(roundTimer.current);
+      releaseSounds();
+    };
   }, []);
+
+  // Load the bead click for the chosen material so the first tap is heard.
+  useEffect(() => {
+    if (fb.sound) preloadSounds(matId);
+  }, [matId, fb.sound]);
+
+  const toggleFb = (key: keyof FeedbackPrefs) => {
+    const next = { ...fb, [key]: !fb[key] };
+    setFb(next);
+    saveFeedbackPrefs(next);
+    if (next[key]) feedback("bead", matId, { sound: key === "sound", haptics: key === "haptics" }); // instant sample
+  };
 
   useLayoutEffect(() => {
     const from = settleFrom.current;
@@ -148,7 +173,7 @@ export default function Tasbih() {
     bump(1);
     setCounted(true);
     if (c >= dhikr.target) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      feedback("done", matId, fb);
       snapshot();
       setCount(c);
       if (dhikr.mode === "open" || beyond) {
@@ -163,14 +188,14 @@ export default function Tasbih() {
       return;
     }
     const marker = c % 33 === 0 && dhikr.target - c > 1;
-    Haptics.impactAsync(marker ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    feedback(marker ? "marker" : "bead", matId, fb);
     snapshot();
     setCount(c);
   };
 
   const doUndo = () => {
     if (!count) return;
-    Haptics.selectionAsync().catch(() => {});
+    feedback("undo", matId, fb);
     bump(-1);
     snapshot();
     setDone(false);
@@ -313,7 +338,11 @@ export default function Tasbih() {
         accessibilityValue={{ text: `${big} of ${of}` }}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
         onAccessibilityAction={onA11y}
+        onLayout={(e) => setAreaH(e.nativeEvent.layout.height)}
       >
+        {/* The bead string is laid out in a fixed 440pt frame, centred in
+            whatever height the screen leaves, so small phones keep the footer. */}
+        <View style={[s.frame, { top: (areaH - AREA_H) / 2 }]} pointerEvents="box-none">
         <View style={[s.cord, { backgroundColor: m.cord }]} />
         {items.map((it, k) => {
           const top = geo.tops[k];
@@ -403,15 +432,33 @@ export default function Tasbih() {
             </View>
           </View>
         )}
+        </View>
       </View>
 
-      <View style={{ flex: 1 }} />
       <View style={s.footer}>
         <Pressable style={[s.chip, !count && { opacity: 0.45 }]} onPress={doUndo} disabled={!count} accessibilityRole="button">
           <Text style={s.chipText}>↺ Undo</Text>
         </Pressable>
         <Pressable style={s.chip} onPress={() => restart()} accessibilityRole="button">
           <Text style={s.chipText}>Reset</Text>
+        </Pressable>
+        <Pressable
+          style={[s.chip, s.iconChip, !fb.sound && { opacity: 0.5 }]}
+          onPress={() => toggleFb("sound")}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: fb.sound }}
+          accessibilityLabel={fb.sound ? "Bead sound on" : "Bead sound off"}
+        >
+          <Text style={[s.chipText, !fb.sound && s.chipOff]}>♪</Text>
+        </Pressable>
+        <Pressable
+          style={[s.chip, s.iconChip, !fb.haptics && { opacity: 0.5 }]}
+          onPress={() => toggleFb("haptics")}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: fb.haptics }}
+          accessibilityLabel={fb.haptics ? "Vibration on" : "Vibration off"}
+        >
+          <Text style={[s.chipText, !fb.haptics && s.chipOff]}>〰</Text>
         </Pressable>
         <Text style={s.lifetime}>
           Lifetime{"\n"}
@@ -523,7 +570,8 @@ const s = StyleSheet.create({
   rule: { fontSize: 12, color: "rgba(242,246,244,0.6)" },
   change: { fontSize: 12, color: theme.colors.primary, fontWeight: "700" },
 
-  area: { height: AREA_H, overflow: "hidden" },
+  area: { flex: 1, minHeight: 260, overflow: "hidden" },
+  frame: { position: "absolute", left: 0, right: 0, height: AREA_H },
   cord: { position: "absolute", left: "50%", marginLeft: -1, width: 2, top: 0, bottom: 0 },
   bead: {
     position: "absolute",
@@ -561,7 +609,9 @@ const s = StyleSheet.create({
   doneBtnText: { fontWeight: "700", fontSize: 14, color: theme.colors.text },
 
   footer: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingBottom: 34 },
-  chip: { backgroundColor: theme.colors.surface2, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 14 },
+  chip: { backgroundColor: theme.colors.surface2, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 12 },
+  iconChip: { width: 42, alignItems: "center", paddingHorizontal: 0 },
+  chipOff: { textDecorationLine: "line-through" },
   chipText: { fontWeight: "600", fontSize: 14, color: "rgba(242,246,244,0.85)" },
   lifetime: { flex: 1, textAlign: "right", fontSize: 12, lineHeight: 16, color: "rgba(242,246,244,0.6)" },
   lifetimeNum: { color: theme.colors.text, fontSize: 14, fontWeight: "700" },

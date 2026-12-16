@@ -117,11 +117,24 @@ export default function Focus() {
         <View style={s.iconTile}>
           <Icon name="focus" color={theme.colors.primary} size={26} />
         </View>
-        <Text style={s.title}>Focus needs a real iPhone</Text>
+        <Text style={s.title}>App blocking needs the installed app</Text>
         <Text style={[s.p, { textAlign: "center" }]}>
-          App blocking uses Apple's Screen Time API, which isn't available on the Simulator or Android. Run a
-          device build to use it.
+          Locking apps at salah uses Apple's Screen Time, which only works in the installed iPhone app, not in Expo Go,
+          the Simulator or Android.
         </Text>
+        <View style={s.proofCard}>
+          <Text style={s.proofTitle}>Proof Mode works here</Text>
+          <Text style={[s.p, { textAlign: "center" }]}>
+            Prayed? Take a photo of your prayer spot and the current salah is logged as verified.
+          </Text>
+          <Pressable
+            onPress={() => router.push("/verify")}
+            accessibilityRole="button"
+            style={({ pressed }) => [s.proofBtn, pressed && { opacity: 0.85 }]}
+          >
+            <Text style={s.proofBtnText}>Verify a prayer with a photo</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
@@ -306,6 +319,20 @@ function ModeChip({
 }
 
 const s = StyleSheet.create({
+  proofCard: {
+    marginTop: 18,
+    alignSelf: "stretch",
+    backgroundColor: theme.colors.surface,
+    borderRadius: 22,
+    padding: 18,
+    gap: 10,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(107,199,158,0.3)",
+  },
+  proofTitle: { fontWeight: "700", fontSize: 16, color: theme.colors.text },
+  proofBtn: { backgroundColor: theme.colors.primary, borderRadius: 999, paddingVertical: 14, paddingHorizontal: 22, marginTop: 4 },
+  proofBtnText: { color: theme.colors.bg, fontWeight: "700", fontSize: 15 },
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   center: { justifyContent: "center", alignItems: "center", padding: 24, gap: 10 },
   content: { paddingHorizontal: 20, paddingTop: 62, paddingBottom: 120, gap: 12 },
