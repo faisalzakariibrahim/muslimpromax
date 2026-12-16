@@ -47,7 +47,7 @@ export default function RootLayout() {
   const section = segments[0]; // "auth" | "onboarding" | "(tabs)" | undefined
   const target: "/auth" | "/onboarding" | "/(tabs)" | null = booting
     ? null
-    : !session && section !== "auth"
+    : !session && section !== "auth" && section !== "auth-callback"
       ? "/auth"
       : session && onboarded === false && section !== "onboarding"
         ? "/onboarding"
@@ -69,6 +69,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.bg } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="auth" />
+        <Stack.Screen name="auth-callback" options={{ animation: "fade" }} />
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="verify" options={{ presentation: "modal" }} />
         {/* Moments: no swipe-dismiss, so the Share choice is always made deliberately. */}

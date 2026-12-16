@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import { Session } from "@supabase/supabase-js";
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
+import * as Linking from "expo-linking";
 import { supabase } from "../../lib/supabase";
 import { useAppStore } from "../../lib/store";
 
@@ -75,9 +76,28 @@ export async function signInWithApple(): Promise<void> {
   }
 }
 
-/** Passwordless email fallback (one-time code). */
+/**
+ * Where the emailed sign-in link sends the user back: the app's own
+ * auth-callback screen. Expo Go: exp://<mac-ip>:8081/--/auth-callback,
+ * installed app: muslimpromax://auth-callback, web: <origin>/auth-callback.
+ */
+export const AUTH_REDIRECT = Linking.createURL("auth-callback");
+
+/**
+ * Passwordless email sign-in. The email carries a link (and, once a custom
+ * SMTP sender allows editing templates, a code too). Either one works.
+ */
 export async function signInWithEmail(email: string) {
-  const { error } = await supabase.auth.signInWithOtp({ email });
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: AUTH_REDIRECT },
+  });
+  if (error) throw error;
+}
+
+/** Finish a link sign-in: trade the one-time code for a session (PKCE). */
+export async function completeLinkSignIn(code: string) {
+  const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) throw error;
 }
 export async function verifyOtp(email: string, token: string) {

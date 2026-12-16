@@ -133,7 +133,7 @@ export default function Auth() {
           ) : !sent ? (
             <>
               <Text style={s.formTitle}>Sign in with email</Text>
-              <Text style={s.formSub}>We'll email you a sign-in code. No password, ever.</Text>
+              <Text style={s.formSub}>We'll email you a sign-in link. No password, ever.</Text>
               <TextInput
                 style={s.input}
                 placeholder="you@email.com"
@@ -162,7 +162,10 @@ export default function Auth() {
           ) : (
             <>
               <Text style={s.formTitle}>Check your email</Text>
-              <Text style={s.formSub}>Enter the code we sent to {email.trim()}.</Text>
+              <Text style={s.formSub}>
+                Open the email we sent to {email.trim()} on this phone and tap the sign-in link. If the email shows a code instead,
+                enter it here.
+              </Text>
               <TextInput
                 style={[s.input, s.codeInput]}
                 placeholder="Code"
