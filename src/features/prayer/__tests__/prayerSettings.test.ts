@@ -27,7 +27,7 @@ describe("prayer settings", () => {
   it("defaults to automatic method, Standard Asr, adhan on for all prayers", async () => {
     const s = await getPrayerSettings();
     expect(s.method).toBe("auto");
-    expect(s.madhab).toBe("shafi");
+    expect(s.madhab).toBe("auto");
     expect(Object.values(s.adhan).every(Boolean)).toBe(true);
     expect(s.fajrReciter).toBe("alafasy-fajr");
   });
@@ -49,5 +49,12 @@ describe("prayer settings", () => {
     const cfg = toConfig({ ...DEFAULT_PRAYER_SETTINGS, madhab: "hanafi", country: "GB" });
     expect(cfg.method).toBe(recommendedMethod("GB"));
     expect(cfg.madhab).toBe("hanafi");
+    expect(cfg.highLatitude).toBe("auto");
+  });
+  it("follows the location automatically", () => {
+    expect(toConfig({ ...DEFAULT_PRAYER_SETTINGS, country: "PK" })).toMatchObject({ method: "Karachi", madhab: "hanafi" });
+    expect(toConfig({ ...DEFAULT_PRAYER_SETTINGS, country: "TR" })).toMatchObject({ method: "Turkey", madhab: "hanafi" });
+    expect(toConfig({ ...DEFAULT_PRAYER_SETTINGS, country: "US" })).toMatchObject({ method: "NorthAmerica", madhab: "shafi" });
+    expect(toConfig({ ...DEFAULT_PRAYER_SETTINGS, country: "SA" })).toMatchObject({ method: "UmmAlQura", madhab: "shafi" });
   });
 });

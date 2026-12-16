@@ -13,13 +13,15 @@ import { NightSky } from "@/lib/NightSky";
 import { GlassCard, GlassButton } from "@/lib/glass";
 import { haptic, PressableScale } from "@/lib/motion";
 import { clockTime, PRAYER_LABEL } from "@/lib/skin";
-import { METHOD_LABEL, MethodKey, PRAYERS, PrayerName, prayerTimesFor, recommendedMethod } from "@/lib/prayerTimes";
+import { METHOD_LABEL, MethodKey, PRAYERS, PrayerName, prayerTimesFor, recommendedMethod, recommendedMadhab } from "@/lib/prayerTimes";
 import { fetchAladhanTimes, compareTimes } from "@/lib/aladhan";
 import {
   usePrayerSettings,
   setPrayerSettings,
   toConfig,
   effectiveMethod,
+  effectiveMadhab,
+  getPrayerSettings,
   PrayerSettings,
   ReciterId,
 } from "@/features/prayer/prayerSettings";
@@ -33,6 +35,7 @@ const METHODS = Object.keys(METHOD_LABEL) as MethodKey[];
 export default function PrayerSettingsScreen() {
   const s = usePrayerSettings();
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [place, setPlace] = useState<string | null>(null);
   const [showMethods, setShowMethods] = useState(false);
   const [previewing, setPreviewing] = useState<ReciterId | null>(null);
   const [check, setCheck] = useState<{ state: "idle" | "loading" | "done" | "error"; diff?: Record<PrayerName, number> }>({
@@ -41,13 +44,24 @@ export default function PrayerSettingsScreen() {
   const resched = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
-    Location.getForegroundPermissionsAsync()
-      .then(async ({ granted }) => {
-        if (!granted) return;
-        const p = await Location.getLastKnownPositionAsync();
-        if (p) setCoords({ lat: p.coords.latitude, lng: p.coords.longitude });
-      })
-      .catch(() => {});
+    // Find where the user is (asks once if needed); the country drives the automatic settings.
+    (async () => {
+      const { granted } = await Location.requestForegroundPermissionsAsync();
+      if (!granted) return;
+      const p =
+        (await Location.getLastKnownPositionAsync()) ??
+        (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      if (!p) return;
+      const { latitude, longitude } = p.coords;
+      setCoords({ lat: latitude, lng: longitude });
+      const [g] = await Location.reverseGeocodeAsync({ latitude, longitude }).catch(() => []);
+      if (g) {
+        setPlace([g.city ?? g.subregion ?? g.region, g.country].filter(Boolean).join(", "));
+        if (g.isoCountryCode && (await getPrayerSettings()).country !== g.isoCountryCode) {
+          setPrayerSettings({ country: g.isoCountryCode });
+        }
+      }
+    })().catch(() => {});
     return () => {
       stopAdhan();
       clearTimeout(resched.current);
@@ -107,6 +121,22 @@ export default function PrayerSettingsScreen() {
           </Pressable>
         </View>
 
+        <GlassCard style={st.auto} tint="rgba(61,220,151,0.08)">
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Icon name="location" size={16} color={theme.colors.primary} strokeWidth={2} />
+            <Text style={st.autoTitle}>Automatic for {place ?? (s.country ? s.country : "your location")}</Text>
+          </View>
+          <Text style={st.autoLine}>Method · {METHOD_LABEL[effectiveMethod(s)]}{s.method === "auto" ? "" : " (you chose)"}</Text>
+          <Text style={st.autoLine}>
+            Asr · {effectiveMadhab(s) === "hanafi" ? "Hanafi" : "Standard"}
+            {s.madhab === "auto" ? "" : " (you chose)"}
+          </Text>
+          {coords && Math.abs(coords.lat) > 48 && (
+            <Text style={st.autoLine}>High latitude · Fajr and Isha adjusted for long summer twilight</Text>
+          )}
+          <Text style={st.autoNote}>Updates when you travel. Change anything below to override it.</Text>
+        </GlassCard>
+
         <Eyebrow style={st.eyebrow}>Calculation</Eyebrow>
         <GlassCard padded={false}>
           <Pressable onPress={() => setShowMethods((v) => !v)} style={st.row} accessibilityRole="button">
@@ -144,7 +174,9 @@ export default function PrayerSettingsScreen() {
           <View style={[st.row, st.border]}>
             <View style={{ flex: 1 }}>
               <Text style={st.rowTitle}>Asr time</Text>
-              <Text style={st.rowSub}>Hanafi starts Asr later</Text>
+              <Text style={st.rowSub}>
+                Automatic follows your country ({recommendedMadhab(s.country) === "hanafi" ? "Hanafi" : "Standard"}). Hanafi starts Asr later.
+              </Text>
             </View>
           </View>
           <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
@@ -152,6 +184,7 @@ export default function PrayerSettingsScreen() {
               value={s.madhab}
               onChange={(v) => update({ madhab: v })}
               options={[
+                { value: "auto", label: "Automatic" },
                 { value: "shafi", label: "Standard" },
                 { value: "hanafi", label: "Hanafi" },
               ]}
@@ -159,7 +192,10 @@ export default function PrayerSettingsScreen() {
           </View>
         </GlassCard>
 
-        <Eyebrow style={st.eyebrow}>Adjust times (minutes)</Eyebrow>
+        <Eyebrow style={st.eyebrow}>Fine-tune (optional)</Eyebrow>
+        <Text style={st.fineNote}>
+          Times are already set for your location. Use these only to match your local mosque, in minutes.
+        </Text>
         <GlassCard padded={false}>
           {PRAYERS.map((p, i) => {
             const v = s.adjustments[p];
@@ -314,6 +350,11 @@ const st = StyleSheet.create({
   title: { fontFamily: fonts.display, fontSize: 28, color: theme.colors.text, flex: 1 },
   close: { color: theme.colors.primary, fontWeight: "700", fontSize: 16 },
   eyebrow: { marginTop: 14, marginBottom: 4 },
+  auto: { gap: 6, borderColor: "rgba(61,220,151,0.35)" },
+  autoTitle: { color: theme.colors.text, fontWeight: "700", fontSize: 15, flex: 1 },
+  autoLine: { color: "rgba(245,247,255,0.8)", fontSize: 13.5 },
+  autoNote: { color: "rgba(245,247,255,0.5)", fontSize: 12, marginTop: 2 },
+  fineNote: { color: "rgba(245,247,255,0.55)", fontSize: 12.5, lineHeight: 17, marginBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 13, paddingHorizontal: 16 },
   border: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.1)" },
   rowTitle: { color: theme.colors.text, fontWeight: "600", fontSize: 15 },

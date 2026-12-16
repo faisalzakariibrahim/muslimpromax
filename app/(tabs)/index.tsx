@@ -17,6 +17,7 @@ import Svg, { G, Path, Line, Circle as SvgCircle, Text as SvgText, Defs, LinearG
 import { theme } from "@/lib/theme";
 import { PRAYERS, PrayerName, currentPrayer } from "@/lib/prayerTimes";
 import { prayerTimesWithFallback } from "@/lib/aladhan";
+import { schedulePrayerNotifications } from "@/features/notifications/prayerNotifications";
 import { getPrayerSettings, setPrayerSettings, toConfig, usePrayerSettings } from "@/features/prayer/prayerSettings";
 import {
   PRAYER_LABEL,
@@ -87,7 +88,11 @@ export default function Today() {
           if (!g) return;
           setPlace([g.city ?? g.subregion ?? g.region, g.isoCountryCode].filter(Boolean).join(", "));
           const cur = await getPrayerSettings();
-          if (g.isoCountryCode && cur.country !== g.isoCountryCode) await setPrayerSettings({ country: g.isoCountryCode });
+          if (g.isoCountryCode && cur.country !== g.isoCountryCode) {
+            // New country (first run or travel): automatic rules change, so re-plan alerts.
+            await setPrayerSettings({ country: g.isoCountryCode });
+            schedulePrayerNotifications().catch(() => {});
+          }
         })
         .catch(() => {});
       const r = await prayerTimesWithFallback(lat, lng, new Date(), toConfig(await getPrayerSettings()));

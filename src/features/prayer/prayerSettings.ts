@@ -5,14 +5,16 @@
  */
 import { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { DEFAULT_CONFIG, MethodKey, PrayerConfig, PrayerName, recommendedMethod } from "../../lib/prayerTimes";
+import { DEFAULT_CONFIG, MethodKey, PrayerConfig, PrayerName, recommendedMadhab, recommendedMethod } from "../../lib/prayerTimes";
 
 export type ReciterId = "qatami" | "imadi" | "alafasy-fajr";
 
 export type PrayerSettings = {
   /** "auto" picks a method from the user's country. */
   method: MethodKey | "auto";
-  madhab: "shafi" | "hanafi";
+  /** "auto" follows the country's usual Asr school. */
+  madhab: "auto" | "shafi" | "hanafi";
+  /** Optional fine-tune on top of the automatic times, e.g. to match a local mosque. */
   adjustments: Record<PrayerName, number>;
   /** Play the adhan for this prayer (when Alert sound = Adhan). */
   adhan: Record<PrayerName, boolean>;
@@ -27,7 +29,7 @@ const ALL = <T,>(v: T): Record<PrayerName, T> => ({ fajr: v, dhuhr: v, asr: v, m
 
 export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
   method: "auto",
-  madhab: "shafi",
+  madhab: "auto",
   adjustments: ALL(0),
   adhan: ALL(true),
   reciter: "qatami",
@@ -76,8 +78,18 @@ export function effectiveMethod(s: PrayerSettings): MethodKey {
   return s.method === "auto" ? recommendedMethod(s.country) : s.method;
 }
 
+export function effectiveMadhab(s: PrayerSettings): "shafi" | "hanafi" {
+  return s.madhab === "auto" ? recommendedMadhab(s.country) : s.madhab;
+}
+
 export function toConfig(s: PrayerSettings): PrayerConfig {
-  return { ...DEFAULT_CONFIG, method: effectiveMethod(s), madhab: s.madhab, adjustments: s.adjustments };
+  return {
+    ...DEFAULT_CONFIG,
+    method: effectiveMethod(s),
+    madhab: effectiveMadhab(s),
+    highLatitude: "auto",
+    adjustments: s.adjustments,
+  };
 }
 
 /** The calculation config for every prayer-time computation in the app. */

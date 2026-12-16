@@ -5,6 +5,8 @@ import {
   Qibla,
   Madhab,
   CalculationParameters,
+  HighLatitudeRule,
+  PolarCircleResolution,
 } from "adhan";
 
 /**
@@ -41,6 +43,12 @@ export type MethodKey =
 export type PrayerConfig = {
   method: MethodKey;
   madhab: "shafi" | "hanafi";
+  /**
+   * "auto": pick the high-latitude rule for the location (seventh of the night
+   * above 48°, where Fajr/Isha twilight can disappear in summer) and resolve
+   * polar days from the nearest workable latitude. Omitted: library defaults.
+   */
+  highLatitude?: "auto";
   /** Manual per-prayer offsets in minutes (e.g. +2 for local mosque times). */
   adjustments?: Partial<Record<PrayerName, number>>;
   /** Minutes of blocking after each prayer time. Ignored if untilNextPrayer. */
@@ -56,9 +64,13 @@ export const DEFAULT_CONFIG: PrayerConfig = {
   untilNextPrayer: false,
 };
 
-function params(cfg: PrayerConfig): CalculationParameters {
+function params(cfg: PrayerConfig, coords?: Coordinates): CalculationParameters {
   const p = (CalculationMethod[cfg.method] ?? CalculationMethod.NorthAmerica)();
   p.madhab = cfg.madhab === "hanafi" ? Madhab.Hanafi : Madhab.Shafi;
+  if (cfg.highLatitude === "auto" && coords) {
+    p.highLatitudeRule = HighLatitudeRule.recommended(coords);
+    p.polarCircleResolution = PolarCircleResolution.AqrabBalad;
+  }
   for (const name of PRAYERS) {
     const m = cfg.adjustments?.[name];
     // Add to the method's own adjustments (some methods ship non-zero ones).
@@ -73,7 +85,8 @@ export function prayerTimesFor(
   date: Date,
   cfg: PrayerConfig
 ): Record<PrayerName, Date> {
-  const pt = new PrayerTimes(new Coordinates(lat, lng), date, params(cfg));
+  const coords = new Coordinates(lat, lng);
+  const pt = new PrayerTimes(coords, date, params(cfg, coords));
   return { fajr: pt.fajr, dhuhr: pt.dhuhr, asr: pt.asr, maghrib: pt.maghrib, isha: pt.isha };
 }
 
@@ -108,6 +121,17 @@ export function recommendedMethod(country?: string | null): MethodKey {
   if (c === "IR") return "Tehran";
   if (c === "GB" || c === "IE") return "MoonsightingCommittee";
   return "MuslimWorldLeague";
+}
+
+/**
+ * The Asr school most followed in a country: Hanafi across South and Central
+ * Asia, Turkey and the Balkans; Standard (Shafi'i/Maliki/Hanbali) elsewhere.
+ */
+const HANAFI_COUNTRIES = new Set([
+  "PK", "IN", "BD", "AF", "TR", "AZ", "KZ", "UZ", "TJ", "TM", "KG", "BA", "AL", "XK", "MK",
+]);
+export function recommendedMadhab(country?: string | null): "shafi" | "hanafi" {
+  return HANAFI_COUNTRIES.has((country ?? "").toUpperCase()) ? "hanafi" : "shafi";
 }
 
 export function qiblaDirection(lat: number, lng: number): number {

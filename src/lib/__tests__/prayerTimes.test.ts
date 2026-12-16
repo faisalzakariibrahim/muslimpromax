@@ -83,3 +83,21 @@ describe("qiblaDirection", () => {
     expect(q).toBeLessThan(70);
   });
 });
+
+describe("automatic high-latitude handling", () => {
+  // Oslo in late June: the sun never gets 18° below the horizon.
+  const oslo = { lat: 59.9139, lng: 10.7522 };
+  const june = new Date(2026, 5, 21, 12);
+  it("always yields five valid, ordered times", () => {
+    const t = prayerTimesFor(oslo.lat, oslo.lng, june, { ...DEFAULT_CONFIG, method: "MuslimWorldLeague", highLatitude: "auto" });
+    for (const p of PRAYERS) expect(isNaN(t[p].getTime())).toBe(false);
+    expect(t.fajr.getTime()).toBeLessThan(t.dhuhr.getTime());
+    expect(t.maghrib.getTime()).toBeLessThan(t.isha.getTime());
+  });
+  it("leaves mid-latitude times unchanged", () => {
+    const a = prayerTimesFor(NYC.lat, NYC.lng, date, cfg);
+    const b = prayerTimesFor(NYC.lat, NYC.lng, date, { ...cfg, highLatitude: "auto" });
+    expect(b.fajr.getTime()).toBe(a.fajr.getTime());
+    expect(b.isha.getTime()).toBe(a.isha.getTime());
+  });
+});
