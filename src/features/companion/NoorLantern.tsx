@@ -2,6 +2,7 @@ import { View } from "react-native";
 import Svg, { Defs, RadialGradient, Stop, Circle, Rect, G, Line } from "react-native-svg";
 import type { NoorState } from "./noor";
 import { theme } from "../../lib/theme";
+import { useSvgId } from "../../lib/ui";
 
 const RAYS = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6);
 
@@ -18,6 +19,7 @@ export function NoorLantern({
   size?: number;
   rays?: boolean;
 }) {
+  const haloId = useSvgId("noor-halo-"); // unique: several lanterns can be mounted at once
   const glow = Math.max(0.12, state.glow);
   const flameOpacity = 0.35 + glow * 0.65;
   return (
@@ -28,7 +30,7 @@ export function NoorLantern({
     >
       <Svg width={size} height={size} viewBox="0 0 100 100">
         <Defs>
-          <RadialGradient id="halo" cx="50%" cy="42%" r="50%">
+          <RadialGradient id={haloId} cx="50%" cy="42%" r="50%">
             <Stop offset="0%" stopColor={theme.colors.gold} stopOpacity={flameOpacity} />
             <Stop offset="100%" stopColor={theme.colors.gold} stopOpacity={0} />
           </RadialGradient>
@@ -50,7 +52,7 @@ export function NoorLantern({
           </G>
         )}
         {/* halo */}
-        <Circle cx="50" cy="44" r="46" fill="url(#halo)" />
+        <Circle cx="50" cy="44" r="46" fill={`url(#${haloId})`} />
         {/* lantern body */}
         <G>
           <Rect x="38" y="20" width="24" height="8" rx="3" fill={theme.colors.gold} opacity={0.9} />

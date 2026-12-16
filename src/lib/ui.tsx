@@ -72,7 +72,7 @@ export function Icon({
 
 let nextId = 0;
 /** An SVG def id that stays the same for the life of the component. */
-function useSvgId(prefix: string): string {
+export function useSvgId(prefix: string): string {
   const ref = useRef<string | null>(null);
   if (ref.current === null) ref.current = `${prefix}${++nextId}`;
   return ref.current;

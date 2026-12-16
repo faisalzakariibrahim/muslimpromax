@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Svg, { Defs, LinearGradient, RadialGradient, Stop, Rect, Circle } from "react-native-svg";
 import { theme } from "@/lib/theme";
-import { TilePattern, fonts } from "@/lib/ui";
+import { TilePattern, fonts, useSvgId } from "@/lib/ui";
 import { badgeFor, markBadgeSeen, BADGES } from "@/features/prayer/milestones";
 import { myCircles, postToFeed } from "@/features/circle/circle";
 import { supabase } from "@/lib/supabase";
@@ -13,6 +13,8 @@ export default function Milestone() {
   const { days } = useLocalSearchParams<{ days: string }>();
   const badge = badgeFor(Number(days)) ?? BADGES[0];
   const [posting, setPosting] = useState(false);
+  const auraId = useSvgId("badge-aura-");
+  const goldId = useSvgId("badge-gold-");
 
   // Seen as soon as it's shown, so it never pops up twice.
   useEffect(() => {
@@ -50,18 +52,18 @@ export default function Milestone() {
         <View style={s.badge} accessibilityRole="image" accessibilityLabel={`${badge.title} badge, ${badge.days} days`}>
           <Svg width={260} height={260} viewBox="0 0 260 260" style={StyleSheet.absoluteFill}>
             <Defs>
-              <RadialGradient id="aura" cx="50%" cy="50%" r="50%">
+              <RadialGradient id={auraId} cx="50%" cy="50%" r="50%">
                 <Stop offset="0" stopColor={theme.colors.gold} stopOpacity={0.35} />
                 <Stop offset="0.65" stopColor={theme.colors.gold} stopOpacity={0} />
               </RadialGradient>
-              <LinearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+              <LinearGradient id={goldId} x1="0" y1="0" x2="1" y2="1">
                 <Stop offset="0" stopColor="#F3DCA6" />
                 <Stop offset="1" stopColor="#B98D45" />
               </LinearGradient>
             </Defs>
-            <Circle cx={130} cy={130} r={130} fill="url(#aura)" />
-            <Rect x={52} y={52} width={156} height={156} rx={18} fill="url(#gold)" />
-            <Rect x={52} y={52} width={156} height={156} rx={18} fill="url(#gold)" transform="rotate(45 130 130)" />
+            <Circle cx={130} cy={130} r={130} fill={`url(#${auraId})`} />
+            <Rect x={52} y={52} width={156} height={156} rx={18} fill={`url(#${goldId})`} />
+            <Rect x={52} y={52} width={156} height={156} rx={18} fill={`url(#${goldId})`} transform="rotate(45 130 130)" />
             <Circle cx={130} cy={130} r={65} fill={theme.colors.surface} stroke="rgba(230,193,120,0.6)" strokeWidth={2} />
           </Svg>
           <Text style={s.days}>{badge.days}</Text>

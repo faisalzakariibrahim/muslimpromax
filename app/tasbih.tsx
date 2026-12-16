@@ -14,7 +14,7 @@ import {
 import { router } from "expo-router";
 import Svg, { Defs, RadialGradient, LinearGradient, Stop, Rect, Line, Circle } from "react-native-svg";
 import { theme } from "@/lib/theme";
-import { fonts } from "@/lib/ui";
+import { fonts, useSvgId } from "@/lib/ui";
 import {
   DHIKR,
   Dhikr,
@@ -53,7 +53,9 @@ const FADE = 62;
 /** One bead, drawn with its material's gradient. */
 function Bead({ kind, m }: { kind: BeadKind; m: Material }) {
   const [w, h] = BEAD_SIZE[kind];
-  const id = `b-${kind}`;
+  // Unique per bead: on iOS, gradient ids can collide across separate Svg
+  // views, and when one bead unmounts the others lose their fill and vanish.
+  const id = useSvgId(`bead-${kind}-`);
   return (
     <Svg width={w} height={h}>
       <Defs>
@@ -90,6 +92,10 @@ export default function Tasbih() {
   const [matId, setMatId] = useState<MaterialId>("olive");
   const [fb, setFb] = useState<FeedbackPrefs>({ sound: true, haptics: true });
   const [areaH, setAreaH] = useState(AREA_H);
+  const fadeTopId = useSvgId("tasbih-fade-top-");
+  /** Extra room above/below the 440pt frame on taller screens; beads fill it too. */
+  const margin = Math.max(0, (areaH - AREA_H) / 2);
+  const fadeBottomId = useSvgId("tasbih-fade-bottom-");
   const [picker, setPicker] = useState(false);
   const [customText, setCustomText] = useState("");
   const [customTarget, setCustomTarget] = useState(33);
@@ -343,10 +349,10 @@ export default function Tasbih() {
         {/* The bead string is laid out in a fixed 440pt frame, centred in
             whatever height the screen leaves, so small phones keep the footer. */}
         <View style={[s.frame, { top: (areaH - AREA_H) / 2 }]} pointerEvents="box-none">
-        <View style={[s.cord, { backgroundColor: m.cord }]} />
+        <View style={[s.cord, { backgroundColor: m.cord, top: -margin, bottom: -margin }]} />
         {items.map((it, k) => {
           const top = geo.tops[k];
-          if (top < -80 || top > AREA_H + 80) return null;
+          if (top < -margin - 80 || top > AREA_H + margin + 80) return null;
           const [w] = BEAD_SIZE[it.k];
           return (
             <Animated.View
@@ -368,21 +374,24 @@ export default function Tasbih() {
         })}
 
         {/* Fade the string into the background at both ends. */}
-        <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Svg
+          style={{ position: "absolute", left: 0, right: 0, top: -margin, height: AREA_H + 2 * margin }}
+          pointerEvents="none"
+        >
           <Defs>
-            <LinearGradient id="fadeTop" x1="0" y1="0" x2="0" y2="1">
+            <LinearGradient id={fadeTopId} x1="0" y1="0" x2="0" y2="1">
               <Stop offset={0} stopColor={theme.colors.bg} stopOpacity={1} />
               <Stop offset={1} stopColor={theme.colors.bg} stopOpacity={0} />
             </LinearGradient>
-            <LinearGradient id="fadeBottom" x1="0" y1="0" x2="0" y2="1">
+            <LinearGradient id={fadeBottomId} x1="0" y1="0" x2="0" y2="1">
               <Stop offset={0} stopColor={theme.colors.bg} stopOpacity={0} />
               <Stop offset={1} stopColor={theme.colors.bg} stopOpacity={1} />
             </LinearGradient>
           </Defs>
-          <Rect x={0} y={0} width="100%" height={FADE} fill="url(#fadeTop)" />
-          <Rect x={0} y={AREA_H - FADE} width="100%" height={FADE} fill="url(#fadeBottom)" />
-          <Line x1="38%" x2="62%" y1={GAP_TOP} y2={GAP_TOP} stroke="rgba(230,193,120,0.22)" strokeDasharray="3 3" />
-          <Line x1="38%" x2="62%" y1={GAP_BOTTOM} y2={GAP_BOTTOM} stroke="rgba(230,193,120,0.22)" strokeDasharray="3 3" />
+          <Rect x={0} y={0} width="100%" height={FADE} fill={`url(#${fadeTopId})`} />
+          <Rect x={0} y={AREA_H + 2 * margin - FADE} width="100%" height={FADE} fill={`url(#${fadeBottomId})`} />
+          <Line x1="38%" x2="62%" y1={GAP_TOP + margin} y2={GAP_TOP + margin} stroke="rgba(230,193,120,0.22)" strokeDasharray="3 3" />
+          <Line x1="38%" x2="62%" y1={GAP_BOTTOM + margin} y2={GAP_BOTTOM + margin} stroke="rgba(230,193,120,0.22)" strokeDasharray="3 3" />
         </Svg>
 
         <View style={s.countBox} pointerEvents="none">
