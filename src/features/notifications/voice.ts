@@ -24,14 +24,12 @@ const PRAYERS: PrayerName[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 /** Public sample of each voice, for previews before clips exist. */
 export const VOICE_INFO: Record<VoiceGender, { name: string; sample: string }> = {
   male: {
-    name: "Matt",
-    sample:
-      "https://storage.googleapis.com/eleven-public-prod/database/workspace/466f497e791746519e9de7a4f16da8ee/voices/PWJZIB053RxeJa0GQo0W/UTr5EMz516XeXFn9km5h.mp3",
+    name: "Brian",
+    sample: "https://storage.googleapis.com/eleven-public-prod/premade/voices/nPczCjzI2devNBz1zQrb/2dd3e72c-4fd3-42f1-93ea-abc5d4e5aa1d.mp3",
   },
   female: {
-    name: "Chantel",
-    sample:
-      "https://storage.googleapis.com/eleven-public-prod/database/user/SWgg8SxsRCTxBOeWPwZjWFN2tek2/voices/iKnFU1GYNuJfoiezrmIO/ukKEet4lvCylafFSIrEB.mp3",
+    name: "Sarah",
+    sample: "https://storage.googleapis.com/eleven-public-prod/premade/voices/EXAVITQu4vr4xnSDxMaL/01a3e33c-6e99-4ee7-8543-ff2216a32186.mp3",
   },
 };
 

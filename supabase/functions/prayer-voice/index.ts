@@ -13,9 +13,11 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
+// ElevenLabs built-in ("premade") voices: usable over the API on every plan.
+// Library voices (e.g. Matt, Chantel) need a paid ElevenLabs plan.
 const VOICES = {
-  male: "PWJZIB053RxeJa0GQo0W", // Matt: natural, restful, warm
-  female: "iKnFU1GYNuJfoiezrmIO", // Chantel: warm, grounded
+  male: "nPczCjzI2devNBz1zQrb", // Brian: deep, resonant, comforting
+  female: "EXAVITQu4vr4xnSDxMaL", // Sarah: mature, reassuring
 } as const;
 const MODEL = "eleven_multilingual_v2";
 const SAMPLE_RATE = 22050;
