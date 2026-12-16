@@ -1,0 +1,163 @@
+/**
+ * The living backdrop: a sky gradient that follows the prayer window, slow
+ * drifting light (aurora orbs), twinkling stars, a crescent at night and the
+ * occasional shooting star after Isha. Pure Reanimated + SVG, runs in Expo Go.
+ */
+import { useEffect, useMemo } from "react";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
+import type { PrayerName } from "./prayerTimes";
+import { SKY, STARS, WELCOME_SKY, GradientStop } from "./skin";
+import { useSvgId } from "./ui";
+
+type Mode = PrayerName | "welcome" | "night";
+
+const NIGHT: GradientStop[] = [
+  { offset: 0, color: "#050826" },
+  { offset: 0.5, color: "#0C1342" },
+  { offset: 1, color: "#070B1C" },
+];
+
+function rng(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+type Star = { x: number; y: number; r: number };
+
+function makeStars(w: number, h: number): Star[][] {
+  const r = rng(1447);
+  const layers: Star[][] = [[], [], []];
+  for (let i = 0; i < 90; i++) {
+    // Denser toward the top of the sky.
+    const y = Math.pow(r(), 1.6) * h * 0.75;
+    layers[i % 3].push({ x: r() * w, y, r: 0.5 + r() * (i % 7 === 0 ? 1.4 : 0.9) });
+  }
+  return layers;
+}
+
+function Twinkle({ stars, w, h, period, delay, max }: { stars: Star[]; w: number; h: number; period: number; delay: number; max: number }) {
+  const v = useSharedValue(0.35);
+  useEffect(() => {
+    v.value = withDelay(delay, withRepeat(withTiming(1, { duration: period, easing: Easing.inOut(Easing.sin) }), -1, true));
+  }, [delay, period, v]);
+  const a = useAnimatedStyle(() => ({ opacity: v.value * max }));
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, a]} pointerEvents="none">
+      <Svg width={w} height={h}>
+        {stars.map((s, i) => (
+          <Circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#FFFFFF" />
+        ))}
+      </Svg>
+    </Animated.View>
+  );
+}
+
+function Orb({ color, size, x, y, dx, dy, period }: { color: string; size: number; x: number; y: number; dx: number; dy: number; period: number }) {
+  const id = useSvgId("orb");
+  const v = useSharedValue(0);
+  useEffect(() => {
+    v.value = withRepeat(withTiming(1, { duration: period, easing: Easing.inOut(Easing.sin) }), -1, true);
+  }, [period, v]);
+  const a = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * dx }, { translateY: v.value * dy }] }));
+  return (
+    <Animated.View style={[{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size }, a]} pointerEvents="none">
+      <Svg width={size} height={size}>
+        <Defs>
+          <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={color} stopOpacity={0.55} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={`url(#${id})`} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+function Crescent({ x, y, r }: { x: number; y: number; r: number }) {
+  const glow = useSvgId("moon");
+  const size = r * 6;
+  return (
+    <View style={{ position: "absolute", left: x - size / 2, top: y - size / 2 }} pointerEvents="none">
+      <Svg width={size} height={size}>
+        <Defs>
+          <RadialGradient id={glow} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor="#FFE9B8" stopOpacity={0.35} />
+            <Stop offset="1" stopColor="#FFE9B8" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={`url(#${glow})`} />
+        <Path
+          d={`M ${size / 2 + r * 0.2} ${size / 2 - r} A ${r} ${r} 0 1 0 ${size / 2 + r * 0.2} ${size / 2 + r} A ${r * 0.8} ${r * 0.8} 0 1 1 ${size / 2 + r * 0.2} ${size / 2 - r} Z`}
+          fill="#FFEFC7"
+        />
+      </Svg>
+    </View>
+  );
+}
+
+function ShootingStar({ w }: { w: number }) {
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.value = withRepeat(
+      withSequence(withTiming(0, { duration: 0 }), withDelay(6500, withTiming(1, { duration: 900, easing: Easing.out(Easing.quad) }))),
+      -1
+    );
+  }, [p]);
+  const a = useAnimatedStyle(() => ({
+    opacity: Math.sin(p.value * Math.PI),
+    transform: [{ translateX: -p.value * w * 0.45 }, { translateY: p.value * 150 }, { rotate: "-34deg" }],
+  }));
+  return (
+    <Animated.View style={[{ position: "absolute", left: w * 0.82, top: 70 }, a]} pointerEvents="none">
+      <LinearGradient colors={["#FFFFFF", "rgba(255,255,255,0)"]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ width: 90, height: 1.6, borderRadius: 1 }} />
+    </Animated.View>
+  );
+}
+
+export function NightSky({ mode = "night", height }: { mode?: Mode; height?: number }) {
+  const win = useWindowDimensions();
+  const w = win.width;
+  const h = height ?? win.height;
+  const stops = mode === "welcome" ? WELCOME_SKY : mode === "night" ? NIGHT : SKY[mode];
+  const density = mode === "welcome" ? 0.7 : mode === "night" ? 1 : STARS[mode];
+  const layers = useMemo(() => makeStars(w, h), [w, h]);
+  const moon = mode === "isha" || mode === "fajr" || mode === "maghrib" || mode === "night" || mode === "welcome";
+  const warm = mode === "maghrib" || mode === "asr" || mode === "fajr" || mode === "welcome";
+
+  return (
+    <View style={[StyleSheet.absoluteFill, { height, bottom: height ? undefined : 0 }]} pointerEvents="none">
+      <LinearGradient
+        colors={stops.map((s) => s.color) as unknown as [string, string, ...string[]]}
+        locations={stops.map((s) => s.offset) as unknown as [number, number, ...number[]]}
+        style={StyleSheet.absoluteFill}
+      />
+      <Orb color={warm ? "#F4A77E" : "#7C6CFF"} size={w * 1.1} x={w * 0.15} y={h * 0.18} dx={40} dy={24} period={14000} />
+      <Orb color="#3FD1B5" size={w * 0.9} x={w * 0.95} y={h * 0.42} dx={-36} dy={-30} period={18000} />
+      {density > 0.05 &&
+        layers.map((l, i) => (
+          <Twinkle key={i} stars={l.slice(0, Math.ceil(l.length * density))} w={w} h={h} period={2200 + i * 1100} delay={i * 500} max={0.55 + density * 0.45} />
+        ))}
+      {moon && <Crescent x={w - 64} y={96} r={14} />}
+      {(mode === "isha" || mode === "night") && <ShootingStar w={w} />}
+      {/* Fade into the base so content below reads cleanly. */}
+      <LinearGradient colors={["rgba(7,11,28,0)", "#070B1C"]} locations={[0.55, 1]} style={StyleSheet.absoluteFill} />
+    </View>
+  );
+}

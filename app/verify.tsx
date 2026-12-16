@@ -240,7 +240,7 @@ export default function Verify() {
         )}
 
         <Pressable style={s.link} onPress={() => router.back()} accessibilityRole="button">
-          <Text style={[s.linkText, { color: "rgba(242,246,244,0.9)" }]}>Cancel</Text>
+          <Text style={[s.linkText, { color: "rgba(245,247,255,0.9)" }]}>Cancel</Text>
         </Pressable>
       </View>
     </View>
@@ -306,7 +306,7 @@ const s = StyleSheet.create({
   checkingText: { color: theme.colors.bg, fontWeight: "700" },
   failCard: {
     width: "100%",
-    backgroundColor: "rgba(16,33,27,0.94)",
+    backgroundColor: "rgba(16,23,58,0.94)",
     borderWidth: 1,
     borderColor: "rgba(226,114,91,0.45)",
     borderRadius: 22,
@@ -314,7 +314,7 @@ const s = StyleSheet.create({
     gap: 12,
   },
   failTitle: { fontFamily: fonts.display, fontSize: 20, color: theme.colors.text },
-  failReason: { fontSize: 14, lineHeight: 20, color: "rgba(242,246,244,0.8)", marginTop: -8 },
+  failReason: { fontSize: 14, lineHeight: 20, color: "rgba(245,247,255,0.8)", marginTop: -8 },
   half: { flex: 1, borderRadius: 999, padding: 12, alignItems: "center" },
   halfText: { fontWeight: "700", fontSize: 14 },
   title: { fontFamily: fonts.display, color: theme.colors.text, fontSize: 26, textAlign: "center" },

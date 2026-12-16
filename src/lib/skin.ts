@@ -27,49 +27,57 @@ export type GradientStop = { offset: number; color: string };
 
 /** The Today sky follows the active prayer window. */
 export const SKY: Record<PrayerName, GradientStop[]> = {
+  // Pre-dawn indigo warming to a rose horizon.
   fajr: [
-    { offset: 0, color: "#141B3A" },
-    { offset: 0.34, color: "#3B3566" },
-    { offset: 0.66, color: "#C98A7A" },
-    { offset: 1, color: "#0A1713" },
+    { offset: 0, color: "#0B1033" },
+    { offset: 0.35, color: "#2E2A6B" },
+    { offset: 0.62, color: "#B7748A" },
+    { offset: 1, color: "#070B1C" },
   ],
+  // Bright day: deep cobalt into sky blue.
   dhuhr: [
-    { offset: 0, color: "#1E5A63" },
-    { offset: 0.38, color: "#2F7C74" },
-    { offset: 0.6, color: "#4E9580" },
-    { offset: 1, color: "#0A1713" },
+    { offset: 0, color: "#123A7A" },
+    { offset: 0.4, color: "#2A63A8" },
+    { offset: 0.64, color: "#4C86B8" },
+    { offset: 1, color: "#070B1C" },
   ],
+  // Afternoon: blue softening toward amber.
   asr: [
-    { offset: 0, color: "#24423F" },
-    { offset: 0.38, color: "#6E7350" },
-    { offset: 0.62, color: "#C29A5E" },
-    { offset: 1, color: "#0A1713" },
+    { offset: 0, color: "#1A2E66" },
+    { offset: 0.4, color: "#5A5E8E" },
+    { offset: 0.64, color: "#C79A68" },
+    { offset: 1, color: "#070B1C" },
   ],
+  // Sunset: violet over a gold-coral horizon.
   maghrib: [
-    { offset: 0, color: "#1B2447" },
-    { offset: 0.32, color: "#55395F" },
-    { offset: 0.62, color: "#D2875E" },
-    { offset: 1, color: "#0A1713" },
+    { offset: 0, color: "#141A4A" },
+    { offset: 0.34, color: "#4B2F6E" },
+    { offset: 0.62, color: "#E08A5F" },
+    { offset: 1, color: "#070B1C" },
   ],
+  // Night: midnight blue, full stars.
   isha: [
-    { offset: 0, color: "#04080F" },
-    { offset: 0.42, color: "#0C1A2C" },
-    { offset: 0.72, color: "#0F2A24" },
-    { offset: 1, color: "#0A1713" },
+    { offset: 0, color: "#03051A" },
+    { offset: 0.45, color: "#0B1240" },
+    { offset: 0.75, color: "#111A4C" },
+    { offset: 1, color: "#070B1C" },
   ],
 };
+
+/** How many stars show in each window (0..1). */
+export const STARS: Record<PrayerName, number> = { fajr: 0.6, dhuhr: 0.08, asr: 0.15, maghrib: 0.45, isha: 1 };
 
 /** Welcome / onboarding sky (dawn into the app's green). */
 export const WELCOME_SKY: GradientStop[] = [
   { offset: 0, color: "#141B3A" },
   { offset: 0.3, color: "#3B3566" },
   { offset: 0.56, color: "#B98174" },
-  { offset: 0.78, color: "#2A3B2A" },
-  { offset: 1, color: "#0A1713" },
+  { offset: 0.78, color: "#1A1F4E" },
+  { offset: 1, color: "#070B1C" },
 ];
 
 /** Avatar "mark" colors a user can pick. */
-export const MARKS = ["#E6C178", "#6BC79E", "#E2725B", "#8FB7E8", "#C9A0DC", "#F2F6F4"];
+export const MARKS = ["#F4CD7E", "#7FE0C2", "#FF7A6B", "#8FB7E8", "#C9A0DC", "#F5F7FF"];
 
 /* ---------------------------------------------------------------- day arc */
 
@@ -177,11 +185,11 @@ export function rowState(opts: {
 }): { label: string; color: string } {
   const { status, verified, started, isNext, paused } = opts;
   if (status === "on_time" || status === "late") {
-    if (verified) return { label: "Verified", color: "#E6C178" };
-    return { label: status === "on_time" ? "On time" : "Late", color: "#6BC79E" };
+    if (verified) return { label: "Verified", color: "#F4CD7E" };
+    return { label: status === "on_time" ? "On time" : "Late", color: "#7FE0C2" };
   }
-  if (paused) return { label: "Paused", color: "rgba(242,246,244,0.45)" };
-  if (started) return { label: "Tap to log", color: "#F2F6F4" };
-  if (isNext) return { label: "Up next", color: "rgba(242,246,244,0.45)" };
-  return { label: "", color: "rgba(242,246,244,0.45)" };
+  if (paused) return { label: "Paused", color: "rgba(245,247,255,0.45)" };
+  if (started) return { label: "Tap to log", color: "#F5F7FF" };
+  if (isNext) return { label: "Up next", color: "rgba(245,247,255,0.45)" };
+  return { label: "", color: "rgba(245,247,255,0.45)" };
 }

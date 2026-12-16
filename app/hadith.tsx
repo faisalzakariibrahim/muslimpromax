@@ -1,6 +1,7 @@
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { ContentHeader } from "@/features/content/ContentHeader";
 import { theme } from "@/lib/theme";
+import { NightSky } from "@/lib/NightSky";
 
 /**
  * Hadith is intentionally not populated with hand-entered text. Hadith are
@@ -18,6 +19,7 @@ const COLLECTIONS = [
 export default function Hadith() {
   return (
     <View style={s.wrap}>
+      <NightSky mode="night" />
       <ContentHeader title="Hadith" subtitle="Authentic collections" />
       <ScrollView contentContainerStyle={{ padding: 16 }}>
         <View style={s.notice}>
@@ -47,7 +49,7 @@ const s = StyleSheet.create({
   notice: { backgroundColor: theme.colors.surface2, borderRadius: theme.radius.lg, padding: 16, marginBottom: 16 },
   noticeTitle: { color: theme.colors.gold, fontWeight: "700", fontSize: 15 },
   noticeText: { color: theme.colors.textDim, fontSize: 13, marginTop: 6, lineHeight: 19 },
-  card: { flexDirection: "row", alignItems: "center", backgroundColor: theme.colors.surface, borderRadius: theme.radius.md, padding: 16, marginBottom: 8, opacity: 0.7 },
+  card: { flexDirection: "row", alignItems: "center", backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)", borderRadius: theme.radius.md, padding: 16, marginBottom: 8, opacity: 0.7 },
   name: { color: theme.colors.text, fontSize: 15, fontWeight: "600" },
   detail: { color: theme.colors.textDim, fontSize: 12, marginTop: 2 },
   count: { color: theme.colors.textFaint, fontSize: 12 },

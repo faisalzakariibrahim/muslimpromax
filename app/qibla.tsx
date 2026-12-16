@@ -5,9 +5,10 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import Svg, { G, Line, Rect, Circle, Text as SvgText } from "react-native-svg";
 import { theme } from "@/lib/theme";
-import { TilePattern, fonts } from "@/lib/ui";
+import { fonts } from "@/lib/ui";
 import { qiblaDirection } from "@/lib/prayerTimes";
 import { distanceToKaabaKm, cardinal, guidance, formatCoords, norm } from "@/features/qibla/qibla";
+import { NightSky } from "@/lib/NightSky";
 
 const DIAL = 300;
 const C = DIAL / 2;
@@ -75,7 +76,7 @@ export default function Qibla() {
 
   return (
     <View style={s.wrap}>
-      <TilePattern opacity={0.08} />
+      <NightSky mode="night" />
       <View style={s.header}>
         <Pressable onPress={() => router.back()} style={s.back} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={s.backText}>‹</Text>
@@ -103,7 +104,7 @@ export default function Qibla() {
               accessibilityLabel={g ? g.text : "Compass"}
             >
               <Svg width={DIAL} height={DIAL}>
-                <Circle cx={C} cy={C} r={C - 1} fill={theme.colors.surface} stroke="rgba(242,246,244,0.12)" />
+                <Circle cx={C} cy={C} r={C - 1} fill={theme.colors.surface} stroke="rgba(245,247,255,0.12)" />
                 {TICKS.map((d) => (
                   <Line
                     key={d}
@@ -111,16 +112,16 @@ export default function Qibla() {
                     y1={10}
                     x2={C}
                     y2={d % 30 === 0 ? 24 : 18}
-                    stroke="rgba(242,246,244,0.35)"
+                    stroke="rgba(245,247,255,0.35)"
                     strokeWidth={d % 90 === 0 ? 2 : 1}
                     transform={`rotate(${d} ${C} ${C})`}
                   />
                 ))}
                 {[
                   ["N", 0, theme.colors.danger],
-                  ["E", 90, "rgba(242,246,244,0.6)"],
-                  ["S", 180, "rgba(242,246,244,0.6)"],
-                  ["W", 270, "rgba(242,246,244,0.6)"],
+                  ["E", 90, "rgba(245,247,255,0.6)"],
+                  ["S", 180, "rgba(245,247,255,0.6)"],
+                  ["W", 270, "rgba(245,247,255,0.6)"],
                 ].map(([l, d, c]) => (
                   <SvgText
                     key={l as string}
@@ -136,7 +137,7 @@ export default function Qibla() {
                   </SvgText>
                 ))}
                 {/* Eight-point star from the brand tile. */}
-                <G stroke="rgba(230,193,120,0.4)" fill="none">
+                <G stroke="rgba(244,205,126,0.4)" fill="none">
                   <Rect x={C - 58} y={C - 58} width={116} height={116} />
                   <Rect x={C - 58} y={C - 58} width={116} height={116} transform={`rotate(45 ${C} ${C})`} />
                 </G>
@@ -159,8 +160,8 @@ export default function Qibla() {
               style={[
                 s.pill,
                 {
-                  backgroundColor: aligned ? "rgba(107,199,158,0.16)" : "rgba(230,193,120,0.1)",
-                  borderColor: aligned ? "rgba(107,199,158,0.45)" : "rgba(230,193,120,0.35)",
+                  backgroundColor: aligned ? "rgba(127,224,194,0.16)" : "rgba(244,205,126,0.1)",
+                  borderColor: aligned ? "rgba(127,224,194,0.45)" : "rgba(244,205,126,0.35)",
                 },
               ]}
               accessibilityLiveRegion="polite"
@@ -217,7 +218,7 @@ const s = StyleSheet.create({
   },
   backText: { color: theme.colors.text, fontSize: 22, marginTop: -2 },
   h1: { fontFamily: fonts.display, fontSize: 26, color: theme.colors.text },
-  headSub: { fontSize: 13, color: "rgba(242,246,244,0.6)" },
+  headSub: { fontSize: 13, color: "rgba(245,247,255,0.6)" },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
   msg: { color: theme.colors.textDim, fontSize: 15, textAlign: "center", paddingHorizontal: 40, lineHeight: 21 },
   pointer: {
@@ -244,23 +245,23 @@ const s = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: "#10173A",
     borderWidth: 1,
-    borderColor: "rgba(242,246,244,0.15)",
+    borderColor: "rgba(245,247,255,0.15)",
     alignItems: "center",
     justifyContent: "center",
   },
   hubDeg: { fontFamily: fonts.display, fontSize: 22, color: theme.colors.text },
-  hubLabel: { fontSize: 10, color: "rgba(242,246,244,0.6)" },
+  hubLabel: { fontSize: 10, color: "rgba(245,247,255,0.6)" },
   pill: { borderWidth: 1, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 18 },
   pillText: { fontWeight: "700" },
-  tip: { fontSize: 12, color: "rgba(242,246,244,0.5)" },
+  tip: { fontSize: 12, color: "rgba(245,247,255,0.5)" },
   info: {
     marginHorizontal: 20,
     marginBottom: 34,
-    backgroundColor: "rgba(16,33,27,0.85)",
+    backgroundColor: "rgba(16,23,58,0.85)",
     borderWidth: 1,
-    borderColor: "rgba(242,246,244,0.08)",
+    borderColor: "rgba(245,247,255,0.08)",
     borderRadius: 22,
     paddingVertical: 12,
     paddingHorizontal: 14,
@@ -270,6 +271,6 @@ const s = StyleSheet.create({
   },
   infoCol: { flex: 1, gap: 2, borderLeftWidth: 1, borderLeftColor: theme.colors.surface2, paddingLeft: 10 },
   infoTitle: { fontWeight: "700", fontSize: 14, color: theme.colors.text },
-  infoSmall: { fontSize: 11, color: "rgba(242,246,244,0.6)" },
+  infoSmall: { fontSize: 11, color: "rgba(245,247,255,0.6)" },
   infoBig: { fontFamily: fonts.display, fontSize: 16, color: theme.colors.text },
 });

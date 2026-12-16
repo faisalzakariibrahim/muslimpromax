@@ -1,13 +1,24 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-native";
+import { View, Text, StyleSheet, Alert, LayoutChangeEvent } from "react-native";
+import Animated, {
+  FadeInDown,
+  FadeOutDown,
+  ZoomIn,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  Extrapolation,
+} from "react-native-reanimated";
+import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { router, useFocusEffect } from "expo-router";
-import Svg, { G, Path, Line, Circle as SvgCircle, Text as SvgText } from "react-native-svg";
+import Svg, { G, Path, Line, Circle as SvgCircle, Text as SvgText, Defs, LinearGradient as SvgLinear, RadialGradient, Stop } from "react-native-svg";
 import { theme } from "@/lib/theme";
 import { prayerTimesFor, DEFAULT_CONFIG, PRAYERS, PrayerName, currentPrayer } from "@/lib/prayerTimes";
 import {
-  SKY,
   PRAYER_LABEL,
+  PRAYER_AR,
   MARKS,
   ARC_PATH,
   arcDots,
@@ -19,7 +30,10 @@ import {
   hijriLabel,
   rowState,
 } from "@/lib/skin";
-import { SkyGradient, TilePattern, Pill, Eyebrow, fonts } from "@/lib/ui";
+import { Eyebrow, Icon, IconName, fonts, useSvgId } from "@/lib/ui";
+import { NightSky } from "@/lib/NightSky";
+import { GlassCard } from "@/lib/glass";
+import { Appear, Breathe, PressableScale, Pulse, haptic } from "@/lib/motion";
 import { computeNoor } from "@/features/companion/noor";
 import { NoorLantern } from "@/features/companion/NoorLantern";
 import { readShieldCounters } from "@/features/blocking/salahFocus";
@@ -117,7 +131,11 @@ export default function Today() {
     if (!times) return;
     if (paused) return flash("Period Pause is on. No need to log.");
     if (logged[p]) return flash(`${PRAYER_LABEL[p]} already logged`);
-    if (now < times[p]) return flash(`${PRAYER_LABEL[p]} hasn't started yet`);
+    if (now < times[p]) {
+      haptic("warning");
+      return flash(`${PRAYER_LABEL[p]} begins at ${clockTime(times[p])}`);
+    }
+    haptic("success");
     const onTime = now.getTime() - times[p].getTime() < ON_TIME_MS;
     const status = onTime ? "on_time" : "late";
     try {
@@ -162,330 +180,478 @@ export default function Today() {
       ? `Focus locks ${blocked} ${blocked === 1 ? "item" : "items"}`
       : "Focus not set up";
 
-  const greeting = name ? `Assalamu alaikum, ${name}` : "Assalamu alaikum";
+  const firstName = name.trim().split(/\s+/)[0] ?? "";
   const hijri = hijriLabel(now);
   const initial = (name.trim() || "Y")[0].toUpperCase();
 
+  // Progress through the current window, for the bar under the countdown.
+  let windowPct = 0;
+  if (times && nextAt) {
+    const curIdx = nextName ? PRAYERS.indexOf(nextName) - 1 : PRAYERS.length - 1;
+    const start = curIdx >= 0 ? times[PRAYERS[curIdx]] : new Date(times.isha.getTime() - 24 * 3600_000);
+    windowPct = Math.min(1, Math.max(0, (now.getTime() - start.getTime()) / Math.max(1, nextAt.getTime() - start.getTime())));
+  }
+
+  // Gentle parallax: the lantern drifts up and fades as you scroll.
+  const y = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    y.value = e.contentOffset.y;
+  });
+  const heroStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(y.value, [0, 220], [1, 0.2], Extrapolation.CLAMP),
+    transform: [
+      { translateY: interpolate(y.value, [-120, 0, 300], [-30, 0, 90], Extrapolation.CLAMP) },
+      { scale: interpolate(y.value, [-120, 0], [1.08, 1], Extrapolation.CLAMP) },
+    ],
+  }));
+  const skyStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: interpolate(y.value, [0, 400], [0, -80], Extrapolation.CLAMP) }],
+  }));
+
+  const done = values.length;
+  const tools: { icon: IconName; label: string; href: string; tint: string }[] = [
+    { icon: "proof", label: "Proof", href: "/verify", tint: "#F4CD7E" },
+    { icon: "beads", label: "Tasbih", href: "/tasbih", tint: "#7FE0C2" },
+    { icon: "compass", label: "Qibla", href: "/qibla", tint: "#A99BFF" },
+    { icon: "book", label: "Qur'an", href: "/quran", tint: "#8EC5FF" },
+  ];
+
   return (
     <View style={s.wrap}>
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-        {/* Sky that follows the prayer of the hour. */}
-        <SkyGradient stops={SKY[cur]} style={s.sky} />
-        <TilePattern opacity={0.14} style={s.sky} />
+      <Animated.View style={[StyleSheet.absoluteFill, skyStyle]}>
+        <NightSky mode={cur} />
+      </Animated.View>
 
-        <View style={s.header}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.date}>
-              {dayLabel(now)} · {greeting}
-            </Text>
-            {!!hijri && <Text style={s.hijri}>{hijri}</Text>}
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={s.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <Appear i={0}>
+          <View style={s.header}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={s.date}>{dayLabel(now).toUpperCase()}</Text>
+              <Text style={s.hello} numberOfLines={1}>
+                Assalamu alaikum{firstName ? "," : ""}
+                {firstName ? <Text style={{ color: theme.colors.gold }}> {firstName}</Text> : null}
+              </Text>
+              {!!hijri && <Text style={s.hijri}>{hijri}</Text>}
+            </View>
+            <PressableScale
+              onPress={() => router.navigate("/more")}
+              accessibilityRole="button"
+              accessibilityLabel="Profile and settings"
+              style={[s.avatarRing, { borderColor: markColor }]}
+            >
+              <View style={[s.avatar, { backgroundColor: markColor }]}>
+                <Text style={s.avatarText}>{initial}</Text>
+              </View>
+            </PressableScale>
           </View>
-          <Pressable
-            onPress={() => router.navigate("/more")}
-            accessibilityRole="button"
-            accessibilityLabel="Profile and settings"
-            style={[s.avatar, { backgroundColor: markColor }]}
-          >
-            <Text style={s.avatarText}>{initial}</Text>
-          </Pressable>
-        </View>
+        </Appear>
 
         {paused && (
-          <View style={s.pauseCard}>
-            <Text style={s.pauseText}>
-              <Text style={{ color: theme.colors.gold, fontWeight: "700" }}>Period Pause is on.</Text> Your
-              streak is held and reminders are silent. No guilt.
-            </Text>
-          </View>
+          <Appear i={1}>
+            <GlassCard tint="rgba(244,205,126,0.1)" style={{ borderColor: "rgba(244,205,126,0.35)" }}>
+              <Text style={s.pauseText}>
+                <Text style={{ color: theme.colors.gold, fontWeight: "700" }}>Period Pause is on.</Text> Your streak is held and
+                reminders are silent. No guilt.
+              </Text>
+            </GlassCard>
+          </Appear>
         )}
 
-        {/* Noor */}
-        <View style={s.hero}>
-          <NoorLantern state={noor} size={160} />
-          <Text style={s.score}>{noor.score}</Text>
-          <Text style={s.mood}>Noor · {noor.mood}</Text>
-          <Text style={s.message}>{noor.message}</Text>
-          <View style={s.pills}>
-            <Pill tone="gold">{streak}-day streak</Pill>
-            <Pill>{values.length} of 5 today</Pill>
-          </View>
-        </View>
+        {/* Noor: the living lantern */}
+        <Animated.View style={[s.hero, heroStyle]}>
+          <Appear i={1} style={{ alignItems: "center" }}>
+            <Breathe amount={0.035} period={4200}>
+              <NoorLantern state={noor} size={132} />
+            </Breathe>
+            <CountUp value={noor.score} style={s.score} />
+            <Text style={s.mood}>NOOR · {noor.mood.toUpperCase()}</Text>
+            <Text style={s.message}>{noor.message}</Text>
+            <View style={s.stats}>
+              <View style={[s.stat, s.statGold]}>
+                <Icon name="flame" size={15} color={theme.colors.gold} strokeWidth={2} />
+                <Text style={[s.statText, { color: theme.colors.gold }]}>{streak}-day streak</Text>
+              </View>
+              <View style={s.stat}>
+                <View style={s.miniDots}>
+                  {PRAYERS.map((p) => (
+                    <View key={p} style={[s.miniDot, logged[p] && { backgroundColor: theme.colors.primary }]} />
+                  ))}
+                </View>
+                <Text style={s.statText}>{done} of 5 today</Text>
+              </View>
+            </View>
+          </Appear>
+        </Animated.View>
 
         {ramadan && times && (
-          <View style={s.ramadan}>
-            <View style={{ gap: 2 }}>
-              <Text style={s.ramadanAr}>رمضان كريم</Text>
-              <Text style={s.ramadanLabel}>
-                {now < times.maghrib ? "Iftar in" : `Suhoor ends ${clockTime(new Date(times.fajr.getTime() + 24 * 3600_000))}`}
+          <Appear i={2}>
+            <GlassCard tint="rgba(169,155,255,0.12)" style={s.ramadan}>
+              <View style={{ gap: 2 }}>
+                <Text style={s.ramadanAr}>رمضان كريم</Text>
+                <Text style={s.ramadanLabel}>
+                  {now < times.maghrib ? "Iftar in" : `Suhoor ends ${clockTime(new Date(times.fajr.getTime() + 24 * 3600_000))}`}
+                </Text>
+              </View>
+              <Text style={s.ramadanCd}>
+                {now < times.maghrib ? countdown((times.maghrib.getTime() - now.getTime()) / 1000) : "Iftar ✓"}
               </Text>
-            </View>
-            <Text style={s.ramadanCd}>
-              {now < times.maghrib ? countdown((times.maghrib.getTime() - now.getTime()) / 1000) : "Iftar ✓"}
-            </Text>
-          </View>
+            </GlassCard>
+          </Appear>
         )}
 
-        {/* Countdown + day arc */}
-        <View style={s.glass}>
-          <View style={s.nextRow}>
-            <View>
-              <Text style={s.nextLabel}>{nextName ? PRAYER_LABEL[nextName] : "Fajr"} in</Text>
-              <Text style={s.countdown}>{times ? countdown(secsLeft) : "--:--"}</Text>
+        {/* Next prayer */}
+        <Appear i={2}>
+          <GlassCard style={{ paddingBottom: 8 }}>
+            <View style={s.nextRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.nextLabel}>NEXT · {nextName ? PRAYER_LABEL[nextName].toUpperCase() : "FAJR"}</Text>
+                <Text style={s.countdown}>{times ? countdown(secsLeft) : "--:--"}</Text>
+              </View>
+              <View style={{ alignItems: "flex-end", gap: 6 }}>
+                <Text style={s.nextAr}>{PRAYER_AR[nextName ?? "fajr"]}</Text>
+                <Text style={s.nextAt}>{nextAt ? clockTime(nextAt) : "—"}</Text>
+              </View>
             </View>
-            <View style={{ alignItems: "flex-end" }}>
-              <Text style={s.nextAt}>{nextAt ? clockTime(nextAt) : "—"}</Text>
-              <Text style={[s.focusNote, { color: blocked && !paused ? theme.colors.primary : theme.colors.gold }]}>
-                {focusNote}
-              </Text>
+            <View style={s.track}>
+              <LinearGradient
+                colors={["#7FE0C2", "#F4CD7E"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={[s.trackFill, { width: `${Math.round(windowPct * 100)}%` }]}
+              />
             </View>
-          </View>
-          <Svg width="100%" height={104} viewBox="0 0 350 104" style={{ marginTop: 4 }}>
-            <Path d={ARC_PATH} fill="none" stroke="rgba(242,246,244,0.16)" strokeWidth={2} strokeDasharray="3 5" />
-            <Line x1={10} y1={90} x2={340} y2={90} stroke="rgba(242,246,244,0.1)" />
-            {DOTS.map((d) => {
-              const done = !!logged[d.name];
-              return (
-                <G key={d.name}>
-                  <SvgCircle
-                    cx={d.x}
-                    cy={d.y}
-                    r={5}
-                    fill={done ? theme.colors.primary : "none"}
-                    stroke="rgba(242,246,244,0.5)"
-                    strokeWidth={done ? 0 : 1.5}
-                  />
-                  <SvgText x={d.x} y={d.labelY} fontSize={10} fill="rgba(242,246,244,0.65)" textAnchor="middle">
-                    {PRAYER_LABEL[d.name]}
-                  </SvgText>
-                </G>
-              );
-            })}
-            {sun && (
-              <>
-                <SvgCircle cx={sun.x} cy={sun.y} r={11} fill="rgba(230,193,120,0.25)" />
-                <SvgCircle cx={sun.x} cy={sun.y} r={6} fill={theme.colors.gold} />
-              </>
-            )}
-          </Svg>
-        </View>
+            <DayArc logged={logged} sun={sun} />
+            <PressableScale
+              onPress={() => router.navigate("/focus")}
+              accessibilityRole="button"
+              accessibilityLabel={`Salah Focus. ${focusNote}`}
+              style={s.focusChip}
+            >
+              <Icon name="focus" size={14} color={blocked && !paused ? theme.colors.primary : theme.colors.gold} strokeWidth={2} />
+              <Text style={[s.focusNote, { color: blocked && !paused ? theme.colors.primary : theme.colors.gold }]}>{focusNote}</Text>
+              <Icon name="chevron" size={12} color="rgba(245,247,255,0.5)" strokeWidth={2} />
+            </PressableScale>
+          </GlassCard>
+        </Appear>
 
-        <Eyebrow style={{ marginTop: 6 }}>Today's prayers</Eyebrow>
-        {!times && (
-          <Text style={s.hint}>Allow location for accurate prayer times. They're never shared.</Text>
-        )}
-        <View style={{ gap: 8 }}>
-          {times &&
-            PRAYERS.map((p) => {
-              const l = logged[p];
-              const started = now >= times[p];
-              const isNext = p === nextName;
-              const st = rowState({ status: l?.status, verified: l?.verified, started, isNext, paused });
-              const ring = !l && started && !paused ? s.rowLive : isNext ? s.rowNext : null;
-              return (
-                <Pressable
-                  key={p}
-                  onPress={() => mark(p)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${PRAYER_LABEL[p]} at ${clockTime(times[p])}. ${st.label || "Not started"}`}
-                  style={({ pressed }) => [
-                    s.row,
-                    ring,
-                    { opacity: !started && !isNext ? 0.7 : 1 },
-                    pressed && { transform: [{ scale: 0.985 }] },
-                  ]}
-                >
-                  <View
-                    style={[
-                      s.dot,
-                      {
-                        backgroundColor: l ? theme.colors.primary : "transparent",
-                        borderColor: l
-                          ? theme.colors.primary
-                          : started
-                            ? "rgba(242,246,244,0.6)"
-                            : "rgba(242,246,244,0.2)",
-                      },
-                    ]}
-                  >
-                    {!!l && <Text style={s.check}>✓</Text>}
+        {/* Quick tools */}
+        <Appear i={3}>
+          <View style={s.tools}>
+            {tools.map((t) => (
+              <PressableScale
+                key={t.label}
+                onPress={() => router.push(t.href as any)}
+                accessibilityRole="button"
+                accessibilityLabel={t.label}
+                outerStyle={{ flex: 1 }}
+              >
+                <GlassCard style={s.tool} padded={false} radius={22}>
+                  <View style={[s.toolIcon, { backgroundColor: t.tint + "26", borderColor: t.tint + "55" }]}>
+                    <Icon name={t.icon} size={21} color={t.tint} strokeWidth={1.9} />
                   </View>
-                  <Text style={s.rowName}>{PRAYER_LABEL[p]}</Text>
-                  <Text style={s.rowTime}>{clockTime(times[p], false)}</Text>
-                  <Text style={[s.rowState, { color: st.color }]}>{st.label}</Text>
-                </Pressable>
-              );
-            })}
-        </View>
-
-        {/* Circle teaser */}
-        <Pressable
-          onPress={() => router.navigate("/circle")}
-          accessibilityRole="button"
-          style={s.circleCard}
-        >
-          <View style={{ flexDirection: "row" }}>
-            {["#E6C178", "#8FB7E8", "#C9A0DC"].map((c, i) => (
-              <View key={c} style={[s.face, { backgroundColor: c, marginLeft: i ? -8 : 0 }]} />
+                  <Text style={s.toolLabel}>{t.label}</Text>
+                </GlassCard>
+              </PressableScale>
             ))}
           </View>
-          <Text style={s.circleText}>
-            {circleName ? (
-              <>
-                <Text style={{ color: theme.colors.text, fontWeight: "700" }}>{circleName}</Text> · see who's prayed
-              </>
-            ) : (
-              "Pray together. Start a Prayer Circle."
-            )}
-          </Text>
-          <Text style={s.open}>Open ›</Text>
-        </Pressable>
-      </ScrollView>
+        </Appear>
+
+        <Appear i={4}>
+          <Eyebrow style={{ marginTop: 8, marginBottom: 8 }}>Today's prayers</Eyebrow>
+          {!times && (
+            <GlassCard>
+              <Text style={s.hint}>Allow location for accurate prayer times. They never leave your phone.</Text>
+            </GlassCard>
+          )}
+          {times && (
+            <GlassCard padded={false} style={{ paddingVertical: 4 }}>
+              {PRAYERS.map((p, i) => {
+                const l = logged[p];
+                const started = now >= times[p];
+                const isNext = p === nextName;
+                const st = rowState({ status: l?.status, verified: l?.verified, started, isNext, paused });
+                const live = !l && started && !paused;
+                return (
+                  <PressableScale
+                    key={p}
+                    onPress={() => mark(p)}
+                    scaleTo={0.98}
+                    feedback={null}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${PRAYER_LABEL[p]} at ${clockTime(times[p])}. ${st.label || "Not started"}`}
+                    style={[s.row, i > 0 && s.rowBorder, live && s.rowLive, !started && !isNext && { opacity: 0.6 }]}
+                  >
+                    <View
+                      style={[
+                        s.dot,
+                        {
+                          borderColor: l ? theme.colors.primary : live ? theme.colors.primary : "rgba(245,247,255,0.25)",
+                        },
+                      ]}
+                    >
+                      {l ? (
+                        <Animated.View entering={ZoomIn.springify().damping(12)} style={[s.dotFill, l.verified && { backgroundColor: theme.colors.gold }]}>
+                          <Text style={s.check}>✓</Text>
+                        </Animated.View>
+                      ) : live ? (
+                        <Pulse from={0.2} period={1600}>
+                          <View style={s.livePip} />
+                        </Pulse>
+                      ) : null}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.rowName}>{PRAYER_LABEL[p]}</Text>
+                      <Text style={s.rowAr}>{PRAYER_AR[p]}</Text>
+                    </View>
+                    <Text style={s.rowTime}>{clockTime(times[p])}</Text>
+                    {live ? (
+                      <View style={s.logPill}>
+                        <Text style={s.logPillText}>Log</Text>
+                      </View>
+                    ) : (
+                      <Text style={[s.rowState, { color: st.color }]}>{st.label}</Text>
+                    )}
+                  </PressableScale>
+                );
+              })}
+            </GlassCard>
+          )}
+        </Appear>
+
+        {/* Circle teaser */}
+        <Appear i={5}>
+          <PressableScale onPress={() => router.navigate("/circle")} accessibilityRole="button" accessibilityLabel="Open Prayer Circle">
+            <GlassCard style={s.circleCard} tint="rgba(127,224,194,0.06)">
+              <View style={{ flexDirection: "row" }}>
+                {["#F4CD7E", "#8EC5FF", "#C9A0DC"].map((c, i) => (
+                  <View key={c} style={[s.face, { backgroundColor: c, marginLeft: i ? -10 : 0 }]} />
+                ))}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.circleTitle}>{circleName ?? "Pray together"}</Text>
+                <Text style={s.circleText}>{circleName ? "See who's prayed and cheer them on" : "Start a Prayer Circle with friends"}</Text>
+              </View>
+              <Icon name="chevron" size={16} color={theme.colors.primary} strokeWidth={2.2} />
+            </GlassCard>
+          </PressableScale>
+        </Appear>
+      </Animated.ScrollView>
 
       {toast && (
-        <View style={s.toastWrap} pointerEvents="none">
-          <Text style={s.toast}>{toast}</Text>
-        </View>
+        <Animated.View entering={FadeInDown.springify().damping(16)} exiting={FadeOutDown.duration(200)} style={s.toastWrap} pointerEvents="none">
+          <GlassCard radius={999} style={s.toast} tint="rgba(255,255,255,0.12)">
+            <Text style={s.toastText}>{toast}</Text>
+          </GlassCard>
+        </Animated.View>
       )}
     </View>
   );
 }
 
+/** A number that counts up to its value whenever it changes. */
+function CountUp({ value, style }: { value: number; style: any }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    if (start === value) return;
+    const t0 = Date.now();
+    let raf = 0;
+    const step = () => {
+      const k = Math.min(1, (Date.now() - t0) / 900);
+      const e = 1 - Math.pow(1 - k, 3);
+      setShown(Math.round(start + (value - start) * e));
+      if (k < 1) raf = requestAnimationFrame(step);
+      else from.current = value;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <Text style={style}>{shown}</Text>;
+}
+
+/** The day arc with the five prayers and the sun, scaled to the card width. */
+function DayArc({ logged, sun }: { logged: Logged; sun: { x: number; y: number } | null }) {
+  const [w, setW] = useState(0);
+  const arcId = useSvgId("arc");
+  const sunId = useSvgId("sun");
+  const k = w / 350;
+  return (
+    <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={{ height: w ? 108 * k : 108, marginTop: 6 }}>
+      {!!w && (
+        <>
+          <Svg width={w} height={108 * k} viewBox="0 0 350 108">
+            <Defs>
+              <SvgLinear id={arcId} x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor="#A99BFF" stopOpacity={0.7} />
+                <Stop offset="0.5" stopColor="#F4CD7E" stopOpacity={0.8} />
+                <Stop offset="1" stopColor="#A99BFF" stopOpacity={0.7} />
+              </SvgLinear>
+            </Defs>
+            <Path d={ARC_PATH} fill="none" stroke={`url(#${arcId})`} strokeWidth={1.6} strokeDasharray="2 6" strokeLinecap="round" />
+            <Line x1={10} y1={90} x2={340} y2={90} stroke="rgba(245,247,255,0.1)" />
+            {DOTS.map((d) => {
+              const isDone = !!logged[d.name];
+              return (
+                <G key={d.name}>
+                  {isDone && <SvgCircle cx={d.x} cy={d.y} r={9} fill="rgba(127,224,194,0.18)" />}
+                  <SvgCircle
+                    cx={d.x}
+                    cy={d.y}
+                    r={5}
+                    fill={isDone ? theme.colors.primary : "#0B1030"}
+                    stroke={isDone ? theme.colors.primary : "rgba(245,247,255,0.5)"}
+                    strokeWidth={1.5}
+                  />
+                  <SvgText x={d.x} y={d.labelY} fontSize={10} fontWeight="600" fill="rgba(245,247,255,0.6)" textAnchor="middle">
+                    {PRAYER_LABEL[d.name]}
+                  </SvgText>
+                </G>
+              );
+            })}
+          </Svg>
+          {sun && (
+            <View pointerEvents="none" style={{ position: "absolute", left: sun.x * k - 22, top: sun.y * k - 22, width: 44, height: 44 }}>
+              <Pulse from={0.4} period={2400} style={StyleSheet.absoluteFill}>
+                <Svg width={44} height={44}>
+                  <Defs>
+                    <SvgRadial id={sunId} />
+                  </Defs>
+                  <SvgCircle cx={22} cy={22} r={22} fill={`url(#${sunId})`} />
+                </Svg>
+              </Pulse>
+              <View style={s.sunCore} />
+            </View>
+          )}
+        </>
+      )}
+    </View>
+  );
+}
+
+function SvgRadial({ id }: { id: string }) {
+  return (
+    <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+      <Stop offset="0" stopColor="#FFE3A3" stopOpacity={0.9} />
+      <Stop offset="0.45" stopColor="#F4CD7E" stopOpacity={0.35} />
+      <Stop offset="1" stopColor="#F4CD7E" stopOpacity={0} />
+    </RadialGradient>
+  );
+}
+
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  content: { paddingHorizontal: 20, paddingTop: 56, paddingBottom: 120, gap: 12 },
-  sky: { position: "absolute", left: 0, right: 0, top: 0, height: 560 },
+  content: { paddingHorizontal: 18, paddingTop: 58, paddingBottom: 130, gap: 12 },
 
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  date: { fontSize: 13, fontWeight: "600", color: "rgba(242,246,244,0.8)" },
-  hijri: { fontSize: 18, color: theme.colors.gold, lineHeight: 24, marginTop: 2 },
-  avatar: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
-  avatarText: { fontWeight: "800", color: theme.colors.bg },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  date: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.4, color: "rgba(245,247,255,0.6)" },
+  hello: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: theme.colors.text },
+  hijri: { fontSize: 15, color: "rgba(244,205,126,0.85)", lineHeight: 22, textAlign: "left", alignSelf: "flex-start" },
+  avatarRing: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, padding: 3 },
+  avatar: { flex: 1, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  avatarText: { fontWeight: "800", color: theme.colors.bg, fontSize: 16 },
 
-  pauseCard: {
-    backgroundColor: "rgba(16,33,27,0.7)",
-    borderWidth: 1,
-    borderColor: "rgba(230,193,120,0.35)",
-    borderRadius: 18,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-  },
-  pauseText: { fontSize: 13, lineHeight: 18, color: "rgba(242,246,244,0.85)" },
+  pauseText: { fontSize: 13, lineHeight: 19, color: "rgba(245,247,255,0.85)" },
 
-  hero: { alignItems: "center" },
+  hero: { alignItems: "center", paddingTop: 0, paddingBottom: 4 },
   score: {
     fontFamily: fonts.display,
-    fontSize: 64,
-    lineHeight: 68,
+    fontSize: 60,
+    lineHeight: 64,
     color: theme.colors.text,
-    marginTop: -8,
+    marginTop: -10,
     fontVariant: ["tabular-nums"],
+    textShadowColor: "rgba(244,205,126,0.45)",
+    textShadowRadius: 24,
   },
-  mood: {
-    fontSize: 12,
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    color: "rgba(242,246,244,0.8)",
-    marginTop: 4,
-  },
-  message: {
-    fontSize: 14,
-    color: "rgba(242,246,244,0.88)",
-    textAlign: "center",
-    maxWidth: 290,
-    marginTop: 6,
-  },
-  pills: { flexDirection: "row", gap: 8, marginTop: 10 },
-
-  ramadan: {
-    backgroundColor: "#16203F",
-    borderWidth: 1,
-    borderColor: "rgba(230,193,120,0.3)",
-    borderRadius: 24,
-    padding: 16,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  ramadanAr: { fontSize: 20, color: theme.colors.gold, lineHeight: 28 },
-  ramadanLabel: { fontSize: 12, textTransform: "uppercase", letterSpacing: 1, color: "rgba(242,246,244,0.65)" },
-  ramadanCd: { fontFamily: fonts.display, fontSize: 30, color: theme.colors.gold, fontVariant: ["tabular-nums"] },
-  glass: {
-    backgroundColor: "rgba(16,33,27,0.78)",
-    borderWidth: 1,
-    borderColor: "rgba(242,246,244,0.1)",
-    borderRadius: 26,
-    paddingTop: 16,
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-  },
-  nextRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
-  nextLabel: {
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    color: "rgba(242,246,244,0.65)",
-  },
-  countdown: {
-    fontFamily: fonts.display,
-    fontSize: 34,
-    lineHeight: 38,
-    color: theme.colors.text,
-    fontVariant: ["tabular-nums"],
-  },
-  nextAt: { fontWeight: "700", color: theme.colors.text },
-  focusNote: { fontSize: 12, fontWeight: "600", marginTop: 2 },
-
-  hint: { color: theme.colors.textDim, fontSize: 13 },
-  row: {
+  mood: { fontSize: 11.5, letterSpacing: 2, fontWeight: "700", color: "rgba(245,247,255,0.7)", marginTop: 2 },
+  message: { fontSize: 14.5, lineHeight: 20, color: "rgba(245,247,255,0.85)", textAlign: "center", maxWidth: 300, marginTop: 6 },
+  stats: { flexDirection: "row", gap: 8, marginTop: 12 },
+  stat: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 18,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-  },
-  rowLive: { borderWidth: 1.5, borderColor: "rgba(107,199,158,0.7)" },
-  rowNext: { borderWidth: 1, borderColor: "rgba(242,246,244,0.14)" },
-  dot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  check: { color: theme.colors.bg, fontSize: 12, fontWeight: "900" },
-  rowName: { flex: 1, fontSize: 16, fontWeight: "600", color: theme.colors.text },
-  rowTime: { color: "rgba(242,246,244,0.68)", fontSize: 15 },
-  rowState: { width: 82, textAlign: "right", fontSize: 13, fontWeight: "700" },
-
-  circleCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginTop: 4,
-    backgroundColor: "rgba(16,33,27,0.64)",
-    borderWidth: 1,
-    borderColor: "rgba(242,246,244,0.1)",
-    borderRadius: 22,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-  },
-  face: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: theme.colors.bg },
-  circleText: { flex: 1, fontSize: 13, lineHeight: 17, color: "rgba(242,246,244,0.82)" },
-  open: { fontSize: 13, color: theme.colors.primary, fontWeight: "700" },
-
-  toastWrap: { position: "absolute", left: 24, right: 24, bottom: 104, alignItems: "center" },
-  toast: {
-    backgroundColor: theme.colors.text,
-    color: theme.colors.bg,
-    fontWeight: "600",
-    fontSize: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 18,
+    gap: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 999,
-    overflow: "hidden",
-    textAlign: "center",
+    backgroundColor: "rgba(255,255,255,0.07)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
   },
+  statGold: { backgroundColor: "rgba(244,205,126,0.1)", borderColor: "rgba(244,205,126,0.35)" },
+  statText: { fontSize: 13, fontWeight: "700", color: theme.colors.text },
+  miniDots: { flexDirection: "row", gap: 3 },
+  miniDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(245,247,255,0.22)" },
+
+  ramadan: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderColor: "rgba(169,155,255,0.35)" },
+  ramadanAr: { fontSize: 20, color: theme.colors.gold, lineHeight: 28 },
+  ramadanLabel: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase", color: "rgba(245,247,255,0.65)" },
+  ramadanCd: { fontFamily: fonts.display, fontSize: 30, color: theme.colors.gold, fontVariant: ["tabular-nums"] },
+
+  nextRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
+  nextLabel: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.6, color: "rgba(245,247,255,0.6)" },
+  countdown: { fontFamily: fonts.display, fontSize: 44, lineHeight: 50, color: theme.colors.text, fontVariant: ["tabular-nums"] },
+  nextAr: { fontSize: 15, color: "rgba(244,205,126,0.9)" },
+  nextAt: { fontWeight: "700", color: theme.colors.text, fontSize: 15 },
+  track: { height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.08)", marginTop: 12, overflow: "hidden" },
+  trackFill: { height: 4, borderRadius: 2 },
+  sunCore: {
+    position: "absolute",
+    left: 15,
+    top: 15,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: "#FFE7B0",
+    shadowColor: "#F4CD7E",
+    shadowOpacity: 1,
+    shadowRadius: 10,
+  },
+  focusChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    marginTop: 2,
+    marginBottom: 6,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.06)",
+  },
+  focusNote: { fontSize: 12.5, fontWeight: "700" },
+
+  tools: { flexDirection: "row", gap: 10 },
+  tool: { alignItems: "center", paddingVertical: 14, gap: 8 },
+  toolIcon: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", borderWidth: 1 },
+  toolLabel: { fontSize: 12.5, fontWeight: "700", color: theme.colors.text },
+
+  hint: { color: theme.colors.textDim, fontSize: 14, lineHeight: 20 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
+  rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.1)" },
+  rowLive: { backgroundColor: "rgba(127,224,194,0.08)" },
+  dot: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  dotFill: { width: 26, height: 26, borderRadius: 13, backgroundColor: theme.colors.primary, alignItems: "center", justifyContent: "center" },
+  livePip: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.colors.primary },
+  check: { color: theme.colors.bg, fontSize: 13, fontWeight: "900" },
+  rowName: { fontSize: 16, fontWeight: "700", color: theme.colors.text },
+  rowAr: { fontSize: 11.5, color: "rgba(245,247,255,0.45)", marginTop: 1, textAlign: "left", alignSelf: "flex-start" },
+  rowTime: { color: "rgba(245,247,255,0.75)", fontSize: 14.5, fontVariant: ["tabular-nums"] },
+  rowState: { width: 70, textAlign: "right", fontSize: 12.5, fontWeight: "700" },
+  logPill: { width: 70, alignItems: "center", paddingVertical: 6, borderRadius: 999, backgroundColor: theme.colors.primary },
+  logPillText: { color: theme.colors.bg, fontWeight: "800", fontSize: 13 },
+
+  circleCard: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 },
+  face: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: "#10173A" },
+  circleTitle: { fontSize: 15, fontWeight: "700", color: theme.colors.text },
+  circleText: { fontSize: 12.5, color: "rgba(245,247,255,0.65)", marginTop: 1 },
+
+  toastWrap: { position: "absolute", left: 24, right: 24, bottom: 120, alignItems: "center" },
+  toast: { paddingVertical: 12, paddingHorizontal: 18 },
+  toastText: { color: theme.colors.text, fontWeight: "600", fontSize: 14, textAlign: "center" },
 });

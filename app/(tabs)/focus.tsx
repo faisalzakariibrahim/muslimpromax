@@ -19,6 +19,7 @@ import {
   FocusMode,
 } from "@/features/blocking/salahFocus";
 import { usePlus, canUse } from "@/features/plus/plus";
+import { NightSky } from "@/lib/NightSky";
 
 const WINDOW_MIN = DEFAULT_CONFIG.focusMinutes;
 
@@ -114,6 +115,7 @@ export default function Focus() {
   if (!supported) {
     return (
       <View style={[s.wrap, s.center]}>
+        <NightSky mode="night" />
         <View style={s.iconTile}>
           <Icon name="focus" color={theme.colors.primary} size={26} />
         </View>
@@ -146,8 +148,8 @@ export default function Focus() {
       : armed > 0
         ? "Armed for today"
         : "Not armed yet";
-  const heroDot = locked ? theme.colors.gold : armed > 0 ? theme.colors.primary : "rgba(242,246,244,0.3)";
-  const heroRing = locked ? "rgba(230,193,120,0.25)" : armed > 0 ? "rgba(107,199,158,0.2)" : "transparent";
+  const heroDot = locked ? theme.colors.gold : armed > 0 ? theme.colors.primary : "rgba(245,247,255,0.3)";
+  const heroRing = locked ? "rgba(244,205,126,0.25)" : armed > 0 ? "rgba(127,224,194,0.2)" : "transparent";
 
   const selText = blocked
     ? [
@@ -160,6 +162,7 @@ export default function Focus() {
 
   return (
     <View style={s.wrap}>
+      <NightSky mode="night" />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <View style={{ gap: 6 }}>
           <Text style={s.h1}>Salah Focus</Text>
@@ -167,7 +170,7 @@ export default function Focus() {
         </View>
 
         {/* Status hero */}
-        <View style={[s.card, s.hero, locked && { borderColor: "rgba(230,193,120,0.4)" }]}>
+        <View style={[s.card, s.hero, locked && { borderColor: "rgba(244,205,126,0.4)" }]}>
           <View style={s.between}>
             <View style={s.heroTitleRow}>
               <View style={[s.heroDot, { backgroundColor: heroDot, borderColor: heroRing }]} />
@@ -189,7 +192,7 @@ export default function Focus() {
                           ? theme.colors.primary
                           : armed > 0
                             ? theme.colors.surface2
-                            : "rgba(242,246,244,0.06)",
+                            : "rgba(245,247,255,0.06)",
                       },
                     ]}
                   />
@@ -217,7 +220,7 @@ export default function Focus() {
             accessibilityRole="button"
             style={[s.arm, armed > 0 ? s.armOff : s.armOn]}
           >
-            <Text style={[s.armText, { color: armed > 0 ? "rgba(242,246,244,0.7)" : theme.colors.bg }]}>
+            <Text style={[s.armText, { color: armed > 0 ? "rgba(245,247,255,0.7)" : theme.colors.bg }]}>
               {armed > 0 ? "Turn off scheduled focus" : "Arm for today · 5 windows"}
             </Text>
           </Pressable>
@@ -322,13 +325,13 @@ const s = StyleSheet.create({
   proofCard: {
     marginTop: 18,
     alignSelf: "stretch",
-    backgroundColor: theme.colors.surface,
+    backgroundColor: "rgba(255,255,255,0.06)",
     borderRadius: 22,
     padding: 18,
     gap: 10,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "rgba(107,199,158,0.3)",
+    borderColor: "rgba(127,224,194,0.3)",
   },
   proofTitle: { fontWeight: "700", fontSize: 16, color: theme.colors.text },
   proofBtn: { backgroundColor: theme.colors.primary, borderRadius: 999, paddingVertical: 14, paddingHorizontal: 22, marginTop: 4 },
@@ -338,11 +341,11 @@ const s = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 62, paddingBottom: 120, gap: 12 },
   h1: { fontFamily: fonts.display, fontSize: 32, color: theme.colors.text },
   title: { color: theme.colors.text, fontSize: 20, fontWeight: "700", textAlign: "center" },
-  p: { color: "rgba(242,246,244,0.7)", fontSize: 14, lineHeight: 20 },
-  faint: { fontSize: 13, color: "rgba(242,246,244,0.5)" },
+  p: { color: "rgba(245,247,255,0.7)", fontSize: 14, lineHeight: 20 },
+  faint: { fontSize: 13, color: "rgba(245,247,255,0.5)" },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
 
-  card: { backgroundColor: theme.colors.surface, borderRadius: 24, padding: 16 },
+  card: { backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)", borderRadius: 24, padding: 16 },
   hero: { padding: 18, gap: 16, borderWidth: 1, borderColor: "transparent" },
   heroTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   heroDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 4 },
@@ -351,12 +354,12 @@ const s = StyleSheet.create({
   windows: { flexDirection: "row", gap: 6 },
   window: { flex: 1, alignItems: "center", gap: 6 },
   windowBar: { height: 6, width: "100%", borderRadius: 3 },
-  windowLabel: { fontSize: 12, color: "rgba(242,246,244,0.7)", fontWeight: "500" },
+  windowLabel: { fontSize: 12, color: "rgba(245,247,255,0.7)", fontWeight: "500" },
 
   stats: { flexDirection: "row", gap: 10 },
   stat: { flex: 1, backgroundColor: theme.colors.surface2, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
   statN: { fontSize: 20, fontWeight: "800", color: theme.colors.text },
-  statLabel: { fontSize: 13, color: "rgba(242,246,244,0.7)" },
+  statLabel: { fontSize: 13, color: "rgba(245,247,255,0.7)" },
 
   arm: { borderRadius: 999, padding: 14, alignItems: "center", borderWidth: 1 },
   armOn: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
@@ -374,7 +377,7 @@ const s = StyleSheet.create({
   },
   count: { color: theme.colors.gold, fontWeight: "800" },
   cardTitle: { fontWeight: "600", color: theme.colors.text, fontSize: 15 },
-  sub: { fontSize: 13, color: "rgba(242,246,244,0.7)" },
+  sub: { fontSize: 13, color: "rgba(245,247,255,0.7)" },
   edit: { color: theme.colors.primary, fontWeight: "700", fontSize: 14 },
   smallBtn: { backgroundColor: theme.colors.primary, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
   smallBtnText: { color: theme.colors.bg, fontWeight: "700", fontSize: 14 },
@@ -383,7 +386,7 @@ const s = StyleSheet.create({
   chipLabel: { fontWeight: "700", fontSize: 15 },
   chipSub: { fontSize: 12, opacity: 0.75 },
   ghostBtn: { borderWidth: 1, borderColor: theme.colors.surface2, borderRadius: 999, padding: 12, alignItems: "center" },
-  ghostText: { fontWeight: "600", color: "rgba(242,246,244,0.8)" },
+  ghostText: { fontWeight: "600", color: "rgba(245,247,255,0.8)" },
 
   toastWrap: { position: "absolute", left: 24, right: 24, bottom: 104, alignItems: "center" },
   toast: {

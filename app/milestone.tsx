@@ -64,7 +64,7 @@ export default function Milestone() {
             <Circle cx={130} cy={130} r={130} fill={`url(#${auraId})`} />
             <Rect x={52} y={52} width={156} height={156} rx={18} fill={`url(#${goldId})`} />
             <Rect x={52} y={52} width={156} height={156} rx={18} fill={`url(#${goldId})`} transform="rotate(45 130 130)" />
-            <Circle cx={130} cy={130} r={65} fill={theme.colors.surface} stroke="rgba(230,193,120,0.6)" strokeWidth={2} />
+            <Circle cx={130} cy={130} r={65} fill={theme.colors.surface} stroke="rgba(244,205,126,0.6)" strokeWidth={2} />
           </Svg>
           <Text style={s.days}>{badge.days}</Text>
           <Text style={s.daysLabel}>days</Text>
@@ -98,10 +98,10 @@ const s = StyleSheet.create({
   eyebrow: { fontSize: 12, textTransform: "uppercase", letterSpacing: 2, color: theme.colors.gold },
   badge: { width: 260, height: 260, alignItems: "center", justifyContent: "center", marginVertical: 4 },
   days: { fontFamily: fonts.display, fontSize: 56, lineHeight: 60, color: theme.colors.gold },
-  daysLabel: { fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "rgba(242,246,244,0.75)" },
+  daysLabel: { fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "rgba(245,247,255,0.75)" },
   ar: { fontSize: 36, color: theme.colors.gold, lineHeight: 48 },
   title: { fontFamily: fonts.display, fontSize: 34, color: theme.colors.text },
-  line: { fontSize: 15, lineHeight: 21, color: "rgba(242,246,244,0.78)", textAlign: "center", maxWidth: 290 },
+  line: { fontSize: 15, lineHeight: 21, color: "rgba(245,247,255,0.78)", textAlign: "center", maxWidth: 290 },
   actions: { flexDirection: "row", gap: 10, paddingHorizontal: 20, paddingBottom: 40 },
   btn: { flex: 1, borderRadius: 999, padding: 16, alignItems: "center" },
   closeBtn: { backgroundColor: theme.colors.surface2 },

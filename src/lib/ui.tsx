@@ -40,6 +40,18 @@ export const ICON = {
   bell: "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0",
   location:
     "M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11zM12 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z",
+  tools: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6",
+  you: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6",
+  proof: "M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8.5 12.2l2.4 2.4 4.6-5",
+  beads: "M12 3.5a2 2 0 1 0 0 .01M6.5 6a2 2 0 1 0 0 .01M17.5 6a2 2 0 1 0 0 .01M4.5 12a2 2 0 1 0 0 .01M19.5 12a2 2 0 1 0 0 .01M6.5 18a2 2 0 1 0 0 .01M17.5 18a2 2 0 1 0 0 .01M12 20.5v-3",
+  compass: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z",
+  book: "M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7h6",
+  hands: "M8 20v-5l-3-4.5a1.3 1.3 0 0 1 2-1.6L9 11V5a1.2 1.2 0 0 1 2.4 0v7M16 20v-5l3-4.5a1.3 1.3 0 0 0-2-1.6L15 11V5a1.2 1.2 0 0 0-2.4 0v7",
+  scroll: "M7 4h11a2 2 0 0 1 0 4H7M7 4a2 2 0 0 0 0 4v10a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8M11 12h5M11 15.5h5",
+  flame: "M12 21c-3.5 0-6-2.4-6-5.6 0-3.2 2.4-4.9 3.4-7.9.9 1.4 1.4 2.4 1.6 3.6 1.6-1.6 2.5-4 2.3-7.1 3 2.4 4.7 6.2 4.7 10.1 0 4.1-2.5 6.9-6 6.9z",
+  chevron: "M9 5l7 7-7 7",
+  moon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
+  sparkle: "M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
 } as const;
 
 export type IconName = keyof typeof ICON;
@@ -195,9 +207,9 @@ export function Pill({
 }
 
 const PILL = {
-  default: { bg: "rgba(10,23,19,0.45)", border: "rgba(242,246,244,0.14)", fg: theme.colors.text },
-  gold: { bg: "rgba(10,23,19,0.45)", border: "rgba(230,193,120,0.4)", fg: theme.colors.gold },
-  green: { bg: "rgba(107,199,158,0.14)", border: "rgba(107,199,158,0.4)", fg: theme.colors.primary },
+  default: { bg: "rgba(7,11,28,0.45)", border: "rgba(245,247,255,0.14)", fg: theme.colors.text },
+  gold: { bg: "rgba(7,11,28,0.45)", border: "rgba(244,205,126,0.4)", fg: theme.colors.gold },
+  green: { bg: "rgba(127,224,194,0.14)", border: "rgba(127,224,194,0.4)", fg: theme.colors.primary },
 };
 
 /** Uppercase section eyebrow used above lists. */
@@ -211,7 +223,7 @@ const ui = StyleSheet.create({
   pill: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, borderRadius: theme.radius.pill },
   pillText: { fontWeight: "700", fontSize: 13 },
   eyebrow: {
-    color: "rgba(242,246,244,0.7)",
+    color: "rgba(245,247,255,0.7)",
     fontSize: 13,
     textTransform: "uppercase",
     letterSpacing: 1,

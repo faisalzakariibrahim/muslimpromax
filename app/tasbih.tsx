@@ -46,6 +46,7 @@ import {
   saveFeedbackPrefs,
   type FeedbackPrefs,
 } from "@/features/content/tasbihFeedback";
+import { NightSky } from "@/lib/NightSky";
 
 const AREA_H = 440;
 const FADE = 62;
@@ -293,6 +294,7 @@ export default function Tasbih() {
 
   return (
     <View style={s.wrap}>
+      <NightSky mode="night" />
       <View style={s.header}>
         <Pressable onPress={() => router.back()} style={s.back} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={s.backText}>‹</Text>
@@ -390,8 +392,8 @@ export default function Tasbih() {
           </Defs>
           <Rect x={0} y={0} width="100%" height={FADE} fill={`url(#${fadeTopId})`} />
           <Rect x={0} y={AREA_H + 2 * margin - FADE} width="100%" height={FADE} fill={`url(#${fadeBottomId})`} />
-          <Line x1="38%" x2="62%" y1={GAP_TOP + margin} y2={GAP_TOP + margin} stroke="rgba(230,193,120,0.22)" strokeDasharray="3 3" />
-          <Line x1="38%" x2="62%" y1={GAP_BOTTOM + margin} y2={GAP_BOTTOM + margin} stroke="rgba(230,193,120,0.22)" strokeDasharray="3 3" />
+          <Line x1="38%" x2="62%" y1={GAP_TOP + margin} y2={GAP_TOP + margin} stroke="rgba(244,205,126,0.22)" strokeDasharray="3 3" />
+          <Line x1="38%" x2="62%" y1={GAP_BOTTOM + margin} y2={GAP_BOTTOM + margin} stroke="rgba(244,205,126,0.22)" strokeDasharray="3 3" />
         </Svg>
 
         <View style={s.countBox} pointerEvents="none">
@@ -501,7 +503,7 @@ export default function Tasbih() {
                 </Pressable>
               );
             })}
-            <View style={[s.custom, dhikr.id === "custom" && { borderColor: "rgba(107,199,158,0.5)" }]}>
+            <View style={[s.custom, dhikr.id === "custom" && { borderColor: "rgba(127,224,194,0.5)" }]}>
               <Text style={s.optionTitle}>Your own dhikr</Text>
               <TextInput
                 value={customText}
@@ -553,7 +555,7 @@ const s = StyleSheet.create({
   },
   backText: { color: theme.colors.text, fontSize: 22, marginTop: -2 },
   h1: { fontFamily: fonts.display, fontSize: 26, lineHeight: 30, color: theme.colors.text },
-  headSub: { fontSize: 13, color: "rgba(242,246,244,0.6)" },
+  headSub: { fontSize: 13, color: "rgba(245,247,255,0.6)" },
   mats: { flexDirection: "row", gap: 4 },
   matRing: { padding: 2, borderRadius: 15, borderWidth: 2, borderColor: "transparent" },
   matDot: { width: 20, height: 20, borderRadius: 10 },
@@ -564,19 +566,19 @@ const s = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 22,
-    backgroundColor: "rgba(16,33,27,0.7)",
+    backgroundColor: "rgba(16,23,58,0.7)",
     borderWidth: 1,
-    borderColor: "rgba(242,246,244,0.08)",
+    borderColor: "rgba(245,247,255,0.08)",
     alignItems: "center",
     gap: 4,
   },
   ar: { fontSize: 30, lineHeight: 42, writingDirection: "rtl", textAlign: "center" },
   tr: { fontSize: 14, fontWeight: "600", color: theme.colors.text, textAlign: "center" },
-  meaning: { fontSize: 13, color: "rgba(242,246,244,0.68)", textAlign: "center" },
+  meaning: { fontSize: 13, color: "rgba(245,247,255,0.68)", textAlign: "center" },
   cardMeta: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 4 },
   ref: { borderRadius: 999, paddingVertical: 3, paddingHorizontal: 8 },
   refText: { fontSize: 11, fontWeight: "700", color: theme.colors.bg },
-  rule: { fontSize: 12, color: "rgba(242,246,244,0.6)" },
+  rule: { fontSize: 12, color: "rgba(245,247,255,0.6)" },
   change: { fontSize: 12, color: theme.colors.primary, fontWeight: "700" },
 
   area: { flex: 1, minHeight: 260, overflow: "hidden" },
@@ -591,20 +593,20 @@ const s = StyleSheet.create({
   },
   countBox: { position: "absolute", right: 18, top: 166, width: 110, alignItems: "flex-end" },
   big: { fontFamily: fonts.display, fontSize: 56, lineHeight: 60, color: theme.colors.text, fontVariant: ["tabular-nums"] },
-  of: { fontSize: 14, color: "rgba(242,246,244,0.55)", fontWeight: "600" },
+  of: { fontSize: 14, color: "rgba(245,247,255,0.55)", fontWeight: "600" },
   phaseBox: { position: "absolute", left: 18, top: 178, width: 110, gap: 4 },
   phase: { fontSize: 11, letterSpacing: 1, textTransform: "uppercase", fontWeight: "700" },
-  phaseSub: { fontSize: 13, lineHeight: 17, color: "rgba(242,246,244,0.65)" },
-  hint: { position: "absolute", left: 0, right: 0, bottom: 14, textAlign: "center", fontSize: 12, color: "rgba(242,246,244,0.55)" },
+  phaseSub: { fontSize: 13, lineHeight: 17, color: "rgba(245,247,255,0.65)" },
+  hint: { position: "absolute", left: 0, right: 0, bottom: 14, textAlign: "center", fontSize: 12, color: "rgba(245,247,255,0.55)" },
 
   done: {
     position: "absolute",
     left: 24,
     right: 24,
     top: 110,
-    backgroundColor: "rgba(16,33,27,0.96)",
+    backgroundColor: "rgba(16,23,58,0.96)",
     borderWidth: 1,
-    borderColor: "rgba(230,193,120,0.35)",
+    borderColor: "rgba(244,205,126,0.35)",
     borderRadius: 26,
     padding: 20,
     alignItems: "center",
@@ -612,7 +614,7 @@ const s = StyleSheet.create({
   },
   doneAr: { fontSize: 26, color: theme.colors.gold },
   doneTitle: { fontFamily: fonts.display, fontSize: 24, color: theme.colors.text },
-  doneSub: { fontSize: 14, lineHeight: 20, color: "rgba(242,246,244,0.75)", textAlign: "center" },
+  doneSub: { fontSize: 14, lineHeight: 20, color: "rgba(245,247,255,0.75)", textAlign: "center" },
   doneRow: { flexDirection: "row", gap: 8, alignSelf: "stretch", marginTop: 6 },
   doneBtn: { flex: 1, borderRadius: 999, padding: 13, alignItems: "center" },
   doneBtnText: { fontWeight: "700", fontSize: 14, color: theme.colors.text },
@@ -621,14 +623,14 @@ const s = StyleSheet.create({
   chip: { backgroundColor: theme.colors.surface2, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 12 },
   iconChip: { width: 42, alignItems: "center", paddingHorizontal: 0 },
   chipOff: { textDecorationLine: "line-through" },
-  chipText: { fontWeight: "600", fontSize: 14, color: "rgba(242,246,244,0.85)" },
-  lifetime: { flex: 1, textAlign: "right", fontSize: 12, lineHeight: 16, color: "rgba(242,246,244,0.6)" },
+  chipText: { fontWeight: "600", fontSize: 14, color: "rgba(245,247,255,0.85)" },
+  lifetime: { flex: 1, textAlign: "right", fontSize: 12, lineHeight: 16, color: "rgba(245,247,255,0.6)" },
   lifetimeNum: { color: theme.colors.text, fontSize: 14, fontWeight: "700" },
 
   scrim: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)" },
   sheet: {
     maxHeight: "80%",
-    backgroundColor: theme.colors.surface,
+    backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingTop: 12,
@@ -637,11 +639,11 @@ const s = StyleSheet.create({
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: theme.colors.surface2, alignSelf: "center" },
   sheetTitle: { fontFamily: fonts.display, fontSize: 24, color: theme.colors.text, marginTop: 6, marginBottom: 8 },
   option: { padding: 14, borderRadius: 18, backgroundColor: theme.colors.bg, borderWidth: 1, borderColor: "transparent", gap: 4 },
-  optionOn: { backgroundColor: theme.colors.surface2, borderColor: "rgba(107,199,158,0.5)" },
+  optionOn: { backgroundColor: theme.colors.surface2, borderColor: "rgba(127,224,194,0.5)" },
   optionTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 10 },
   optionTitle: { fontWeight: "700", color: theme.colors.text, flexShrink: 1 },
   optionAr: { fontSize: 18, color: theme.colors.gold, writingDirection: "rtl", textAlign: "right", flexShrink: 1 },
-  optionRule: { fontSize: 12, color: "rgba(242,246,244,0.65)" },
+  optionRule: { fontSize: 12, color: "rgba(245,247,255,0.65)" },
   custom: {
     padding: 14,
     borderRadius: 18,
@@ -651,7 +653,7 @@ const s = StyleSheet.create({
     gap: 10,
   },
   input: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: "rgba(255,255,255,0.06)",
     borderWidth: 1,
     borderColor: theme.colors.surface2,
     borderRadius: 12,
@@ -660,7 +662,7 @@ const s = StyleSheet.create({
     color: theme.colors.text,
   },
   targets: { flexDirection: "row", alignItems: "center", gap: 8 },
-  targetLabel: { flex: 1, fontSize: 13, color: "rgba(242,246,244,0.65)" },
+  targetLabel: { flex: 1, fontSize: 13, color: "rgba(245,247,255,0.65)" },
   target: { backgroundColor: theme.colors.surface2, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14 },
   targetText: { fontWeight: "700", fontSize: 13, color: theme.colors.text },
   countThis: { backgroundColor: theme.colors.primary, borderRadius: 999, padding: 12, alignItems: "center" },

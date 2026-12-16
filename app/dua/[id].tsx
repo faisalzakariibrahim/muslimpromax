@@ -4,6 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { ContentHeader } from "@/features/content/ContentHeader";
 import { getDuaCategory } from "@/features/content/dua";
 import { theme } from "@/lib/theme";
+import { NightSky } from "@/lib/NightSky";
 
 export default function DuaCategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -12,6 +13,7 @@ export default function DuaCategoryScreen() {
   if (!cat) {
     return (
       <View style={s.wrap}>
+        <NightSky mode="night" />
         <ContentHeader title="Dua" />
         <Text style={s.missing}>Category not found.</Text>
       </View>
@@ -20,6 +22,7 @@ export default function DuaCategoryScreen() {
 
   return (
     <View style={s.wrap}>
+      <NightSky mode="night" />
       <ContentHeader title={cat.titleEn ?? cat.title} subtitle={cat.titleEn ? cat.title : undefined} />
       <FlatList
         data={cat.items}
@@ -43,7 +46,7 @@ export default function DuaCategoryScreen() {
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   missing: { color: theme.colors.textDim, padding: 24 },
-  card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.md, padding: 16, marginBottom: 10 },
+  card: { backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)", borderRadius: theme.radius.md, padding: 16, marginBottom: 10 },
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
   idx: { color: theme.colors.primary, fontWeight: "700", fontSize: 13 },
   count: { color: theme.colors.gold, fontSize: 13, fontWeight: "700" },
