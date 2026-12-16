@@ -160,8 +160,8 @@ export default function Qibla() {
               style={[
                 s.pill,
                 {
-                  backgroundColor: aligned ? "rgba(127,224,194,0.16)" : "rgba(244,205,126,0.1)",
-                  borderColor: aligned ? "rgba(127,224,194,0.45)" : "rgba(244,205,126,0.35)",
+                  backgroundColor: aligned ? "rgba(61,220,151,0.16)" : "rgba(244,205,126,0.1)",
+                  borderColor: aligned ? "rgba(61,220,151,0.45)" : "rgba(244,205,126,0.35)",
                 },
               ]}
               accessibilityLiveRegion="polite"

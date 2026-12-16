@@ -82,6 +82,9 @@ export default function RootLayout() {
         {/* Moments: no swipe-dismiss, so the Share choice is always made deliberately. */}
         <Stack.Screen name="celebrate" options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }} />
         <Stack.Screen name="paywall" options={{ presentation: "modal" }} />
+        <Stack.Screen name="prayer-time" options={{ presentation: "fullScreenModal", animation: "fade" }} />
+        <Stack.Screen name="prayer-settings" options={{ presentation: "modal" }} />
+        <Stack.Screen name="credits" options={{ presentation: "modal" }} />
         <Stack.Screen name="milestone" options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }} />
       </Stack>
       {/* Cover the screen while booting or mid-redirect so nothing flashes. */}

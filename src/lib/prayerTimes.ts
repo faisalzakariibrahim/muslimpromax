@@ -41,6 +41,8 @@ export type MethodKey =
 export type PrayerConfig = {
   method: MethodKey;
   madhab: "shafi" | "hanafi";
+  /** Manual per-prayer offsets in minutes (e.g. +2 for local mosque times). */
+  adjustments?: Partial<Record<PrayerName, number>>;
   /** Minutes of blocking after each prayer time. Ignored if untilNextPrayer. */
   focusMinutes: number;
   /** Block until the next prayer begins instead of a fixed window. */
@@ -57,6 +59,11 @@ export const DEFAULT_CONFIG: PrayerConfig = {
 function params(cfg: PrayerConfig): CalculationParameters {
   const p = (CalculationMethod[cfg.method] ?? CalculationMethod.NorthAmerica)();
   p.madhab = cfg.madhab === "hanafi" ? Madhab.Hanafi : Madhab.Shafi;
+  for (const name of PRAYERS) {
+    const m = cfg.adjustments?.[name];
+    // Add to the method's own adjustments (some methods ship non-zero ones).
+    if (m) p.adjustments[name] = (p.adjustments[name] ?? 0) + Math.max(-60, Math.min(60, Math.round(m)));
+  }
   return p;
 }
 
@@ -68,6 +75,39 @@ export function prayerTimesFor(
 ): Record<PrayerName, Date> {
   const pt = new PrayerTimes(new Coordinates(lat, lng), date, params(cfg));
   return { fajr: pt.fajr, dhuhr: pt.dhuhr, asr: pt.asr, maghrib: pt.maghrib, isha: pt.isha };
+}
+
+/** Human-readable names for the settings picker. */
+export const METHOD_LABEL: Record<MethodKey, string> = {
+  MuslimWorldLeague: "Muslim World League",
+  NorthAmerica: "ISNA (North America)",
+  Egyptian: "Egyptian General Authority",
+  UmmAlQura: "Umm Al-Qura (Makkah)",
+  Karachi: "University of Karachi",
+  Dubai: "Dubai",
+  Qatar: "Qatar",
+  Kuwait: "Kuwait",
+  MoonsightingCommittee: "Moonsighting Committee",
+  Singapore: "Singapore",
+  Turkey: "Diyanet (Turkey)",
+  Tehran: "Tehran",
+};
+
+/** A sensible default method for a country (ISO 3166 alpha-2). */
+export function recommendedMethod(country?: string | null): MethodKey {
+  const c = (country ?? "").toUpperCase();
+  if (c === "US" || c === "CA") return "NorthAmerica";
+  if (c === "SA" || c === "YE") return "UmmAlQura";
+  if (["EG", "SD", "LY", "SY", "LB", "IQ", "JO", "PS", "MY"].includes(c)) return "Egyptian";
+  if (["PK", "IN", "BD", "AF"].includes(c)) return "Karachi";
+  if (c === "AE") return "Dubai";
+  if (c === "QA") return "Qatar";
+  if (c === "KW") return "Kuwait";
+  if (c === "SG") return "Singapore";
+  if (c === "TR") return "Turkey";
+  if (c === "IR") return "Tehran";
+  if (c === "GB" || c === "IE") return "MoonsightingCommittee";
+  return "MuslimWorldLeague";
 }
 
 export function qiblaDirection(lat: number, lng: number): number {

@@ -178,7 +178,7 @@ const s = StyleSheet.create({
   pills: { flexDirection: "row", gap: 8, marginTop: 14 },
   pill: { borderWidth: 1, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
   goldPill: { backgroundColor: "rgba(244,205,126,0.16)", borderColor: "rgba(244,205,126,0.4)" },
-  greenPill: { backgroundColor: "rgba(127,224,194,0.14)", borderColor: "rgba(127,224,194,0.4)" },
+  greenPill: { backgroundColor: "rgba(61,220,151,0.14)", borderColor: "rgba(61,220,151,0.4)" },
   pillText: { fontSize: 15, fontWeight: "800" },
   dots: { flexDirection: "row", gap: 14, marginTop: 22 },
   dotCol: { alignItems: "center", gap: 6 },

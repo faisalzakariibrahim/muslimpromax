@@ -77,7 +77,7 @@ export const WELCOME_SKY: GradientStop[] = [
 ];
 
 /** Avatar "mark" colors a user can pick. */
-export const MARKS = ["#F4CD7E", "#7FE0C2", "#FF7A6B", "#8FB7E8", "#C9A0DC", "#F5F7FF"];
+export const MARKS = ["#F4CD7E", "#3DDC97", "#FF7A6B", "#8FB7E8", "#C9A0DC", "#F5F7FF"];
 
 /* ---------------------------------------------------------------- day arc */
 
@@ -186,7 +186,7 @@ export function rowState(opts: {
   const { status, verified, started, isNext, paused } = opts;
   if (status === "on_time" || status === "late") {
     if (verified) return { label: "Verified", color: "#F4CD7E" };
-    return { label: status === "on_time" ? "On time" : "Late", color: "#7FE0C2" };
+    return { label: status === "on_time" ? "On time" : "Late", color: "#3DDC97" };
   }
   if (paused) return { label: "Paused", color: "rgba(245,247,255,0.45)" };
   if (started) return { label: "Tap to log", color: "#F5F7FF" };

@@ -7,7 +7,7 @@ export const theme = {
     bg: "#070B1C",
     surface: "#10173A",
     surface2: "#1B2450",
-    primary: "#7FE0C2", // mint: actions, done states
+    primary: "#3DDC97", // mint: actions, done states
     primaryDark: "#070B1C",
     gold: "#F4CD7E", // light, streaks, highlights
     violet: "#A99BFF",

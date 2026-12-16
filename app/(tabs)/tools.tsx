@@ -42,7 +42,7 @@ export default function Tools() {
       : "Choose apps to pause at prayer time";
 
   const tools: Tool[] = [
-    { ar: "تسبيح", label: "Tasbih", sub: "Dhikr beads", href: "/tasbih", icon: "beads", tint: "#7FE0C2" },
+    { ar: "تسبيح", label: "Tasbih", sub: "Dhikr beads", href: "/tasbih", icon: "beads", tint: "#3DDC97" },
     { ar: "القبلة", label: "Qibla", sub: qibla ?? "Compass to Makkah", href: "/qibla", icon: "compass", tint: "#A99BFF" },
     { ar: "القرآن", label: "Qur'an", sub: "114 surahs · offline", href: "/quran", icon: "book", tint: "#8EC5FF" },
     { ar: "دعاء", label: "Dua & Adhkar", sub: "Hisnul Muslim", href: "/dua", icon: "hands", tint: "#F4CD7E" },
@@ -142,7 +142,7 @@ const s = StyleSheet.create({
     padding: 20,
     gap: 14,
     borderWidth: 1,
-    borderColor: "rgba(127,224,194,0.3)",
+    borderColor: "rgba(61,220,151,0.3)",
     minHeight: 170,
     justifyContent: "flex-end",
   },
@@ -153,9 +153,9 @@ const s = StyleSheet.create({
     borderRadius: 25,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(127,224,194,0.16)",
+    backgroundColor: "rgba(61,220,151,0.16)",
     borderWidth: 1,
-    borderColor: "rgba(127,224,194,0.45)",
+    borderColor: "rgba(61,220,151,0.45)",
   },
   heroTitle: { fontFamily: fonts.display, fontSize: 26, color: theme.colors.text },
   heroSub: { fontSize: 14, color: "rgba(245,247,255,0.78)", marginRight: 92 },

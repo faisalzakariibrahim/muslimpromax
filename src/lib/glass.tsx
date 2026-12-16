@@ -70,7 +70,7 @@ export function GradientButton({
   accessibilityLabel?: string;
   icon?: ReactNode;
 }) {
-  const colors = tone === "gold" ? (["#FBE3A6", "#F4CD7E", "#E3A85A"] as const) : (["#A8F2DA", "#7FE0C2", "#4FC3B0"] as const);
+  const colors = tone === "gold" ? (["#FBE3A6", "#F4CD7E", "#E3A85A"] as const) : (["#8BF0C0", "#3DDC97", "#1FA876"] as const);
   return (
     <PressableScale
       onPress={onPress}

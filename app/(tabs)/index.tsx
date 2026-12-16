@@ -15,7 +15,9 @@ import * as Location from "expo-location";
 import { router, useFocusEffect } from "expo-router";
 import Svg, { G, Path, Line, Circle as SvgCircle, Text as SvgText, Defs, LinearGradient as SvgLinear, RadialGradient, Stop } from "react-native-svg";
 import { theme } from "@/lib/theme";
-import { prayerTimesFor, DEFAULT_CONFIG, PRAYERS, PrayerName, currentPrayer } from "@/lib/prayerTimes";
+import { PRAYERS, PrayerName, currentPrayer } from "@/lib/prayerTimes";
+import { prayerTimesWithFallback } from "@/lib/aladhan";
+import { getPrayerSettings, setPrayerSettings, toConfig, usePrayerSettings } from "@/features/prayer/prayerSettings";
 import {
   PRAYER_LABEL,
   PRAYER_AR,
@@ -60,6 +62,10 @@ export default function Today() {
   const [circleName, setCircleName] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [toast, setToast] = useState<string | null>(null);
+  const [place, setPlace] = useState<string | null>(null);
+  const [source, setSource] = useState<"device" | "aladhan">("device");
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const settings = usePrayerSettings();
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const flash = (msg: string) => {
@@ -73,7 +79,22 @@ export default function Today() {
     if (status === "granted") {
       const pos =
         (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({}));
-      setTimes(prayerTimesFor(pos.coords.latitude, pos.coords.longitude, new Date(), DEFAULT_CONFIG));
+      const { latitude: lat, longitude: lng } = pos.coords;
+      setCoords({ lat, lng });
+      // City + country (on-device geocoder); the country picks the "automatic" method.
+      Location.reverseGeocodeAsync({ latitude: lat, longitude: lng })
+        .then(async ([g]) => {
+          if (!g) return;
+          setPlace([g.city ?? g.subregion ?? g.region, g.isoCountryCode].filter(Boolean).join(", "));
+          const cur = await getPrayerSettings();
+          if (g.isoCountryCode && cur.country !== g.isoCountryCode) await setPrayerSettings({ country: g.isoCountryCode });
+        })
+        .catch(() => {});
+      const r = await prayerTimesWithFallback(lat, lng, new Date(), toConfig(await getPrayerSettings()));
+      if (r) {
+        setTimes(r.times);
+        setSource(r.source);
+      }
     }
     const today = await todaysPrayers().catch(() => []);
     const map: Logged = {};
@@ -103,6 +124,17 @@ export default function Today() {
       load();
     }, [load])
   );
+
+  // Settings changed (method, Asr school, adjustments): recalculate.
+  useEffect(() => {
+    if (!settings || !coords) return;
+    prayerTimesWithFallback(coords.lat, coords.lng, new Date(), toConfig(settings)).then((r) => {
+      if (r) {
+        setTimes(r.times);
+        setSource(r.source);
+      }
+    });
+  }, [settings, coords]);
 
   // The countdown and the sun both move in real time.
   useEffect(() => {
@@ -212,7 +244,7 @@ export default function Today() {
   const done = values.length;
   const tools: { icon: IconName; label: string; href: string; tint: string; plus?: boolean }[] = [
     { icon: "proof", label: "Proof", href: "/verify", tint: "#F4CD7E", plus: true },
-    { icon: "beads", label: "Tasbih", href: "/tasbih", tint: "#7FE0C2" },
+    { icon: "beads", label: "Tasbih", href: "/tasbih", tint: "#3DDC97" },
     { icon: "compass", label: "Qibla", href: "/qibla", tint: "#A99BFF" },
     { icon: "book", label: "Qur'an", href: "/quran", tint: "#8EC5FF" },
   ];
@@ -220,7 +252,7 @@ export default function Today() {
   return (
     <View style={s.wrap}>
       <Animated.View style={[StyleSheet.absoluteFill, skyStyle]}>
-        <NightSky mode={cur} />
+        <NightSky mode={cur} skyline />
       </Animated.View>
 
       <Animated.ScrollView
@@ -238,6 +270,22 @@ export default function Today() {
                 {firstName ? <Text style={{ color: theme.colors.gold }}> {firstName}</Text> : null}
               </Text>
               {!!hijri && <Text style={s.hijri}>{hijri}</Text>}
+              {!!place && (
+                <PressableScale
+                  onPress={() => router.push("/prayer-settings")}
+                  feedback="light"
+                  scaleTo={0.97}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${place}. Prayer time settings`}
+                  style={s.placeRow}
+                >
+                  <Icon name="location" size={13} color="rgba(245,247,255,0.65)" strokeWidth={2} />
+                  <Text style={s.place} numberOfLines={1}>
+                    {place}
+                    {source === "aladhan" ? " · times from AlAdhan" : ""}
+                  </Text>
+                </PressableScale>
+              )}
             </View>
             <PressableScale
               onPress={() => router.navigate("/more")}
@@ -320,7 +368,7 @@ export default function Today() {
             </View>
             <View style={s.track}>
               <LinearGradient
-                colors={["#7FE0C2", "#F4CD7E"]}
+                colors={["#3DDC97", "#F4CD7E"]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={[s.trackFill, { width: `${Math.round(windowPct * 100)}%` }]}
@@ -428,7 +476,7 @@ export default function Today() {
         {/* Circle teaser */}
         <Appear i={5}>
           <PressableScale onPress={() => router.navigate("/circle")} accessibilityRole="button" accessibilityLabel="Open Prayer Circle">
-            <GlassCard style={s.circleCard} tint="rgba(127,224,194,0.06)">
+            <GlassCard style={s.circleCard} tint="rgba(61,220,151,0.06)">
               <View style={{ flexDirection: "row" }}>
                 {["#F4CD7E", "#8EC5FF", "#C9A0DC"].map((c, i) => (
                   <View key={c} style={[s.face, { backgroundColor: c, marginLeft: i ? -10 : 0 }]} />
@@ -501,7 +549,7 @@ function DayArc({ logged, sun }: { logged: Logged; sun: { x: number; y: number }
               const isDone = !!logged[d.name];
               return (
                 <G key={d.name}>
-                  {isDone && <SvgCircle cx={d.x} cy={d.y} r={9} fill="rgba(127,224,194,0.18)" />}
+                  {isDone && <SvgCircle cx={d.x} cy={d.y} r={9} fill="rgba(61,220,151,0.18)" />}
                   <SvgCircle
                     cx={d.x}
                     cy={d.y}
@@ -553,6 +601,8 @@ const s = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   date: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.4, color: "rgba(245,247,255,0.6)" },
   hello: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: theme.colors.text },
+  placeRow: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", marginTop: 2 },
+  place: { fontSize: 12.5, color: "rgba(245,247,255,0.65)", fontWeight: "600" },
   hijri: { fontSize: 15, color: "rgba(244,205,126,0.85)", lineHeight: 22, textAlign: "left", alignSelf: "flex-start" },
   avatarRing: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, padding: 3 },
   avatar: { flex: 1, borderRadius: 20, alignItems: "center", justifyContent: "center" },
@@ -636,7 +686,7 @@ const s = StyleSheet.create({
   hint: { color: theme.colors.textDim, fontSize: 14, lineHeight: 20 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
   rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.1)" },
-  rowLive: { backgroundColor: "rgba(127,224,194,0.08)" },
+  rowLive: { backgroundColor: "rgba(61,220,151,0.08)" },
   dot: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
   dotFill: { width: 26, height: 26, borderRadius: 13, backgroundColor: theme.colors.primary, alignItems: "center", justifyContent: "center" },
   livePip: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.colors.primary },

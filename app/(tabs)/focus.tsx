@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import { theme } from "@/lib/theme";
 import ScreenTime from "@modules/screen-time";
 import { prayerTimesFor, DEFAULT_CONFIG, PRAYERS, PrayerName, currentPrayer } from "@/lib/prayerTimes";
+import { getPrayerConfig } from "@/features/prayer/prayerSettings";
 import { PRAYER_LABEL } from "@/lib/skin";
 import { Icon, Toggle, fonts } from "@/lib/ui";
 import {
@@ -53,7 +54,7 @@ export default function Focus() {
       const { status } = await Location.getForegroundPermissionsAsync();
       if (status !== "granted") return;
       const pos = await Location.getLastKnownPositionAsync();
-      if (pos) setTimes(prayerTimesFor(pos.coords.latitude, pos.coords.longitude, new Date(), DEFAULT_CONFIG));
+      if (pos) setTimes(prayerTimesFor(pos.coords.latitude, pos.coords.longitude, new Date(), await getPrayerConfig()));
     })();
     const iv = setInterval(() => setNow(new Date()), 30_000);
     return () => {
@@ -150,7 +151,7 @@ export default function Focus() {
         ? "Armed for today"
         : "Not armed yet";
   const heroDot = locked ? theme.colors.gold : armed > 0 ? theme.colors.primary : "rgba(245,247,255,0.3)";
-  const heroRing = locked ? "rgba(244,205,126,0.25)" : armed > 0 ? "rgba(127,224,194,0.2)" : "transparent";
+  const heroRing = locked ? "rgba(244,205,126,0.25)" : armed > 0 ? "rgba(61,220,151,0.2)" : "transparent";
 
   const selText = blocked
     ? [
@@ -335,7 +336,7 @@ const s = StyleSheet.create({
     gap: 10,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "rgba(127,224,194,0.3)",
+    borderColor: "rgba(61,220,151,0.3)",
   },
   proofTitle: { fontWeight: "700", fontSize: 16, color: theme.colors.text },
   proofBtn: { backgroundColor: theme.colors.primary, borderRadius: 999, paddingVertical: 14, paddingHorizontal: 22, marginTop: 4 },

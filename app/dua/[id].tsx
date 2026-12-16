@@ -83,7 +83,7 @@ function SourcedCard({ dua, index }: { dua: SourcedDua; index: number }) {
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${dua.title}. ${open ? "Hide" : "Show"} source and benefit`}
       >
-        <GlassCard style={[{ gap: 12 }, done && { borderColor: "rgba(127,224,194,0.45)" }]}>
+        <GlassCard style={[{ gap: 12 }, done && { borderColor: "rgba(61,220,151,0.45)" }]}>
           <View style={s.head}>
             <Text style={s.idx}>{index + 1}</Text>
             <Text style={s.duaTitle} numberOfLines={2}>

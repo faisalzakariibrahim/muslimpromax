@@ -201,7 +201,7 @@ export default function CircleTab() {
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <Appear i={0}>
           <View style={s.emptyHero}>
-            {["#F4CD7E", "#8EC5FF", "#C9A0DC", "#7FE0C2"].map((c, i) => (
+            {["#F4CD7E", "#8EC5FF", "#C9A0DC", "#3DDC97"].map((c, i) => (
               <View key={c} style={[s.emptyFace, { backgroundColor: c, marginLeft: i ? -14 : 0, zIndex: 4 - i }]} />
             ))}
           </View>
@@ -509,7 +509,7 @@ const s = StyleSheet.create({
     padding: 18,
     gap: 12,
     borderWidth: 1,
-    borderColor: "rgba(127,224,194,0.3)",
+    borderColor: "rgba(61,220,151,0.3)",
   },
   chEyebrow: { fontSize: 12, textTransform: "uppercase", letterSpacing: 1, color: theme.colors.gold },
   chTitle: { fontFamily: fonts.display, fontSize: 24, color: theme.colors.text },
@@ -536,7 +536,7 @@ const s = StyleSheet.create({
   boardName: { fontSize: 15 },
   boardStreak: { fontSize: 12, color: "rgba(245,247,255,0.55)" },
   pts: { fontFamily: fonts.display, fontSize: 18, width: 44, textAlign: "right", color: theme.colors.text },
-  nudge: { backgroundColor: "rgba(127,224,194,0.14)", borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
+  nudge: { backgroundColor: "rgba(61,220,151,0.14)", borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
   nudgeText: { fontSize: 13, fontWeight: "600", color: theme.colors.text },
 
   feedRow: {

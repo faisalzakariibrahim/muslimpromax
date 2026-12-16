@@ -503,7 +503,7 @@ export default function Tasbih() {
                 </Pressable>
               );
             })}
-            <View style={[s.custom, dhikr.id === "custom" && { borderColor: "rgba(127,224,194,0.5)" }]}>
+            <View style={[s.custom, dhikr.id === "custom" && { borderColor: "rgba(61,220,151,0.5)" }]}>
               <Text style={s.optionTitle}>Your own dhikr</Text>
               <TextInput
                 value={customText}
@@ -639,7 +639,7 @@ const s = StyleSheet.create({
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: theme.colors.surface2, alignSelf: "center" },
   sheetTitle: { fontFamily: fonts.display, fontSize: 24, color: theme.colors.text, marginTop: 6, marginBottom: 8 },
   option: { padding: 14, borderRadius: 18, backgroundColor: theme.colors.bg, borderWidth: 1, borderColor: "transparent", gap: 4 },
-  optionOn: { backgroundColor: theme.colors.surface2, borderColor: "rgba(127,224,194,0.5)" },
+  optionOn: { backgroundColor: theme.colors.surface2, borderColor: "rgba(61,220,151,0.5)" },
   optionTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 10 },
   optionTitle: { fontWeight: "700", color: theme.colors.text, flexShrink: 1 },
   optionAr: { fontSize: 18, color: theme.colors.gold, writingDirection: "rtl", textAlign: "right", flexShrink: 1 },

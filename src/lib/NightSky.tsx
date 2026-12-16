@@ -22,6 +22,7 @@ import Animated, {
 import type { PrayerName } from "./prayerTimes";
 import { SKY, STARS, WELCOME_SKY, GradientStop } from "./skin";
 import { useSvgId } from "./ui";
+import { Skyline } from "./Skyline";
 
 type Mode = PrayerName | "welcome" | "night";
 
@@ -235,7 +236,7 @@ function ShootingStar({ w }: { w: number }) {
   );
 }
 
-export function NightSky({ mode = "night", height }: { mode?: Mode; height?: number }) {
+export function NightSky({ mode = "night", height, skyline = false }: { mode?: Mode; height?: number; skyline?: boolean }) {
   const win = useWindowDimensions();
   const w = win.width;
   const h = height ?? win.height;
@@ -253,10 +254,15 @@ export function NightSky({ mode = "night", height }: { mode?: Mode; height?: num
         style={StyleSheet.absoluteFill}
       />
       <Orb color={warm ? "#F4A77E" : "#7C6CFF"} size={w * 1.1} x={w * 0.15} y={h * 0.18} dx={40} dy={24} period={14000} />
-      <Orb color="#3FD1B5" size={w * 0.9} x={w * 0.95} y={h * 0.42} dx={-36} dy={-30} period={18000} />
+      <Orb color="#2BBF84" size={w * 0.9} x={w * 0.95} y={h * 0.42} dx={-36} dy={-30} period={18000} />
       {density > 0.05 && <Stars stars={stars.slice(0, Math.ceil(stars.length * density))} max={0.6 + density * 0.4} />}
       {moon && <Crescent x={w - 64} y={96} r={14} />}
       {(mode === "isha" || mode === "night") && <ShootingStar w={w} />}
+      {skyline && (
+        <View style={{ position: "absolute", left: 0, right: 0, top: h * 0.74 - (w * 130) / 400 }} pointerEvents="none">
+          <Skyline width={w} opacity={0.8} />
+        </View>
+      )}
       {/* Fade into the base so content below reads cleanly. */}
       <LinearGradient colors={["rgba(7,11,28,0)", "#070B1C"]} locations={[0.55, 1]} style={StyleSheet.absoluteFill} />
     </View>

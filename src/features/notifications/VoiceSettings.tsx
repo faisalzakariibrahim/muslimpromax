@@ -11,7 +11,7 @@ import { schedulePrayerNotifications } from "./prayerNotifications";
 /** Expo Go can't play custom notification sounds. */
 const inExpoGo = Constants.executionEnvironment === "storeClient";
 
-function Segmented<T extends string>({
+export function Segmented<T extends string>({
   value,
   options,
   onChange,
@@ -128,6 +128,10 @@ export function VoiceSettings() {
         : "Ready. Your alerts will greet you by name.";
     else note = "Not prepared yet.";
   } else if (sound === "chime") note = "The standard iPhone alert sound.";
+  else if (sound === "adhan")
+    note = inExpoGo
+      ? "The adhan plays in the installed app (Expo Go uses a chime). Choose reciters and prayers in Prayer times & adhan."
+      : "Plays the opening of the adhan; tap the alert for the full adhan. Choose reciters in Prayer times & adhan.";
 
   return (
     <View style={{ gap: 12 }}>
@@ -136,7 +140,7 @@ export function VoiceSettings() {
         onChange={pickSound}
         options={[
           { value: "voice", label: "Voice" },
-          { value: "adhan", label: "Adhan", disabled: true, tag: "Soon" },
+          { value: "adhan", label: "Adhan" },
           { value: "chime", label: "Chime" },
         ]}
       />
@@ -176,6 +180,6 @@ const s = StyleSheet.create({
   playText: { color: theme.colors.gold, fontSize: 15, marginLeft: 2 },
   statusRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   note: { flex: 1, color: "rgba(245,247,255,0.65)", fontSize: 12.5, lineHeight: 17 },
-  retry: { alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: "rgba(127,224,194,0.14)" },
+  retry: { alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: "rgba(61,220,151,0.14)" },
   retryText: { color: theme.colors.primary, fontWeight: "700", fontSize: 13 },
 });

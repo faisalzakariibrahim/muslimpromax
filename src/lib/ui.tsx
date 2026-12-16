@@ -209,7 +209,7 @@ export function Pill({
 const PILL = {
   default: { bg: "rgba(7,11,28,0.45)", border: "rgba(245,247,255,0.14)", fg: theme.colors.text },
   gold: { bg: "rgba(7,11,28,0.45)", border: "rgba(244,205,126,0.4)", fg: theme.colors.gold },
-  green: { bg: "rgba(127,224,194,0.14)", border: "rgba(127,224,194,0.4)", fg: theme.colors.primary },
+  green: { bg: "rgba(61,220,151,0.14)", border: "rgba(61,220,151,0.4)", fg: theme.colors.primary },
 };
 
 /** Uppercase section eyebrow used above lists. */

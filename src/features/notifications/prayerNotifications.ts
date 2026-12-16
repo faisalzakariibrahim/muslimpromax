@@ -4,11 +4,12 @@ import * as Location from "expo-location";
 import {
   prayerTimesFor,
   PrayerConfig,
-  DEFAULT_CONFIG,
 } from "../../lib/prayerTimes";
 import { planDay, PlannedNote } from "./plan";
 import { getNotificationPrefs, NotificationPrefs } from "./prefs";
 import { voiceSounds } from "./voice";
+import { getPrayerSettings, PrayerSettings, toConfig } from "../prayer/prayerSettings";
+import { adhanAlertFor, ALERT_FILE, RECITERS } from "../prayer/adhanAudio";
 import type { PrayerName } from "../../lib/prayerTimes";
 
 export const PRAYER_CATEGORY = "prayer";
@@ -16,10 +17,21 @@ export { planDay } from "./plan";
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** Sound for a prayer's start alert, per the user's Alert sound setting. */
-function startSound(prefs: NotificationPrefs, voice: Record<PrayerName, string> | null, prayer: PrayerName): string {
+function startSound(
+  prefs: NotificationPrefs,
+  settings: PrayerSettings,
+  voice: Record<PrayerName, string> | null,
+  prayer: PrayerName
+): string {
   if (prefs.alertSound === "voice") return voice?.[prayer] ?? "default";
-  // "adhan" plays the chime until an adhan recording ships with the app.
+  if (prefs.alertSound === "adhan") return adhanAlertFor(prayer, settings) ?? "default";
   return "default";
+}
+
+/** Android plays a channel's sound, not the notification's: one channel per sound. */
+function androidChannel(sound: string): string {
+  if (sound.startsWith("adhan-")) return sound.replace(/\.wav$/, "");
+  return "prayer";
 }
 
 function content(n: PlannedNote, reminderMinutes: number, sound = "default"): Notifications.NotificationContentInput {
@@ -70,6 +82,15 @@ export async function registerPrayerCategory() {
       sound: "default",
       vibrationPattern: [0, 250, 250, 250],
     });
+    for (const r of RECITERS) {
+      await Notifications.setNotificationChannelAsync(ALERT_FILE[r.id].replace(/\.wav$/, ""), {
+        name: `Adhan · ${r.name}`,
+        importance: Notifications.AndroidImportance.MAX,
+        sound: ALERT_FILE[r.id],
+        vibrationPattern: [0, 400, 200, 400],
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      });
+    }
   }
 }
 
@@ -86,10 +107,12 @@ export async function ensurePermission(): Promise<boolean> {
 // Scheduling — re-run daily (prayer times drift) on launch/foreground
 // ---------------------------------------------------------------------------
 export async function schedulePrayerNotifications(
-  cfg: PrayerConfig = DEFAULT_CONFIG,
+  cfgIn?: PrayerConfig,
   horizonDays = 2
 ): Promise<number> {
   const prefs = await getNotificationPrefs();
+  const settings = await getPrayerSettings();
+  const cfg = cfgIn ?? toConfig(settings);
   if (!prefs.enabled) {
     await Notifications.cancelAllScheduledNotificationsAsync();
     return 0;
@@ -115,10 +138,14 @@ export async function schedulePrayerNotifications(
     // For future days nothing is in the past, so use epoch 0 as the floor.
     const plan = planDay(times, d === 0 ? now : new Date(0), prefs.reminderMinutes);
     for (const note of plan) {
-      const sound = note.kind === "reminder" ? "default" : startSound(prefs, voice, note.name);
+      const sound = note.kind === "reminder" ? "default" : startSound(prefs, settings, voice, note.name);
       await Notifications.scheduleNotificationAsync({
         content: content(note, prefs.reminderMinutes, sound),
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: note.at },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: note.at,
+          ...(Platform.OS === "android" ? { channelId: androidChannel(sound) } : {}),
+        },
       });
       scheduled++;
     }

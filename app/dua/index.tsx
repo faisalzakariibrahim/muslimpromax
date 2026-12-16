@@ -15,7 +15,7 @@ type Row =
 const LOOK: Record<string, { icon: IconName; tint: string }> = {
   "morning-dhikr": { icon: "sparkle", tint: "#F4CD7E" },
   "evening-dhikr": { icon: "moon", tint: "#A99BFF" },
-  "dhikr-after-salah": { icon: "beads", tint: "#7FE0C2" },
+  "dhikr-after-salah": { icon: "beads", tint: "#3DDC97" },
   "daily-dua": { icon: "hands", tint: "#8EC5FF" },
   "selected-dua": { icon: "book", tint: "#C9A0DC" },
 };

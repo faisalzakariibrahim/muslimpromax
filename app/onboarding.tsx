@@ -224,7 +224,7 @@ export default function Onboarding() {
               const unavailable = st === "unavailable";
               return (
                 <Appear key={p.key} i={idx + 1}>
-                <GlassCard style={[s.perm, granted && { borderColor: "rgba(127,224,194,0.45)" }]} radius={22}>
+                <GlassCard style={[s.perm, granted && { borderColor: "rgba(61,220,151,0.45)" }]} radius={22}>
                   <View style={[s.permIcon, { backgroundColor: String(p.tint) + "1F" }]}>
                     <Icon name={p.icon} color={p.tint} size={20} />
                   </View>
@@ -278,7 +278,7 @@ const s = StyleSheet.create({
   dots: { flexDirection: "row", gap: 8, justifyContent: "center" },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.surface2 },
   dotActive: { width: 26, backgroundColor: theme.colors.primary },
-  dotDone: { backgroundColor: "rgba(127,224,194,0.5)" },
+  dotDone: { backgroundColor: "rgba(61,220,151,0.5)" },
   preview: {
     width: 84,
     height: 84,

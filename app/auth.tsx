@@ -303,7 +303,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.14)",
   },
-  boxFilled: { backgroundColor: "rgba(127,224,194,0.1)", borderColor: "rgba(127,224,194,0.45)" },
+  boxFilled: { backgroundColor: "rgba(61,220,151,0.1)", borderColor: "rgba(61,220,151,0.45)" },
   boxActive: { borderColor: theme.colors.gold, borderWidth: 1.5, shadowColor: theme.colors.gold, shadowOpacity: 0.6, shadowRadius: 10 },
   boxText: { fontSize: 24, fontWeight: "700", color: theme.colors.text, fontVariant: ["tabular-nums"] },
   hiddenInput: { position: "absolute", width: 1, height: 1, opacity: 0.01 },

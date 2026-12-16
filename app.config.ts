@@ -56,7 +56,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-secure-store",
     "expo-apple-authentication",
     "expo-location",
-    "expo-notifications",
+    [
+      "expo-notifications",
+      {
+        // Adhan alert sounds (29.5 s; iOS plays at most 30 s). The spoken
+        // name alerts are written to Library/Sounds at runtime instead.
+        sounds: [
+          "./assets/sounds/adhan-qatami.wav",
+          "./assets/sounds/adhan-imadi.wav",
+          "./assets/sounds/adhan-alafasy-fajr.wav",
+        ],
+      },
+    ],
     [
       "expo-build-properties",
       { ios: { deploymentTarget: "16.4" } },

@@ -150,6 +150,9 @@ export default function More() {
         <Appear i={3}>
           <Eyebrow style={{ marginTop: 6, marginBottom: 8 }}>Reminders</Eyebrow>
           <GlassCard padded={false}>
+            <Row title="Prayer times & adhan" sub="Method, Asr time, adjustments, reciters" onPress={() => router.push("/prayer-settings")}>
+              <Icon name="chevron" size={14} color="rgba(245,247,255,0.5)" strokeWidth={2} />
+            </Row>
             <Row title="Prayer reminders" sub="Alerts with “I prayed” and “Verify now”">
               <Toggle value={notify} onPress={toggleNotify} accessibilityLabel="Prayer reminders" />
             </Row>
@@ -182,6 +185,9 @@ export default function More() {
         </Appear>
 
         <Appear i={4}>
+          <Pressable style={s.signout} onPress={() => router.push("/credits")} accessibilityRole="link">
+            <Text style={[s.signoutText, { color: "rgba(245,247,255,0.6)" }]}>Credits & licenses</Text>
+          </Pressable>
           <Pressable style={s.signout} onPress={confirmSignOut} accessibilityRole="button">
             <Text style={s.signoutText}>Sign out</Text>
           </Pressable>
@@ -269,7 +275,7 @@ const s = StyleSheet.create({
   rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.1)" },
   rowTitle: { fontWeight: "600", color: theme.colors.text, fontSize: 15.5 },
   rowSub: { fontSize: 12.5, lineHeight: 17, color: "rgba(245,247,255,0.6)" },
-  valuePill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: "rgba(127,224,194,0.12)" },
+  valuePill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: "rgba(61,220,151,0.12)" },
   value: { color: theme.colors.primary, fontWeight: "700" },
 
   signout: { alignItems: "center", padding: 16 },

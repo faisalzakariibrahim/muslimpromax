@@ -10,7 +10,8 @@ import { fonts } from "@/lib/ui";
 import { verifyPrayerImage, VerifyError } from "@/features/verify/verifyPrayer";
 import { GlassCard, GlassButton, GradientButton } from "@/lib/glass";
 import { PlusBadge } from "@/features/plus/PlusBadge";
-import { prayerTimesFor, currentPrayer, DEFAULT_CONFIG, PrayerName } from "@/lib/prayerTimes";
+import { prayerTimesFor, currentPrayer, PrayerName } from "@/lib/prayerTimes";
+import { getPrayerConfig } from "@/features/prayer/prayerSettings";
 import { logPrayer, recomputeStreak, todaysPrayers, PrayerStatus, VerifyMethod } from "@/features/prayer/prayerLog";
 import { computeNoor } from "@/features/companion/noor";
 import { readShieldCounters } from "@/features/blocking/salahFocus";
@@ -27,7 +28,7 @@ async function activeWindow(): Promise<Window | null> {
   const { status } = await Location.requestForegroundPermissionsAsync();
   if (status !== "granted") return null;
   const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({}));
-  const times = prayerTimesFor(pos.coords.latitude, pos.coords.longitude, new Date(), DEFAULT_CONFIG);
+  const times = prayerTimesFor(pos.coords.latitude, pos.coords.longitude, new Date(), await getPrayerConfig());
   return currentPrayer(times);
 }
 
