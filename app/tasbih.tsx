@@ -103,7 +103,7 @@ export default function Tasbih() {
   };
   /** Screen positions just before a count change, so beads can spring from there. */
   const settleFrom = useRef<Map<number, number> | null>(null);
-  const roundTimer = useRef<ReturnType<typeof setTimeout>>();
+  const roundTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     loadTotals().then(setTotals);

@@ -27,7 +27,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: "portrait",
   scheme: "muslimpromax",
   userInterfaceStyle: "automatic",
-  newArchEnabled: true,
   ios: {
     bundleIdentifier: BUNDLE_ID,
     supportsTablet: true,
@@ -60,14 +59,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-notifications",
     [
       "expo-build-properties",
-      { ios: { deploymentTarget: "16.0" } },
+      { ios: { deploymentTarget: "16.4" } },
     ],
+    // Builds the three Screen Time extensions from targets/ (monitor, shield
+    // config, shield action). Without it they never reach the Xcode project.
+    "@bacons/apple-targets",
     [
       "./plugins/withScreenTime",
       {
         appGroup: APP_GROUP,
         bundleId: BUNDLE_ID,
-        deploymentTarget: "16.0",
+        deploymentTarget: "16.4",
       },
     ],
   ],

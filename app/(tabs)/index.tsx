@@ -45,7 +45,7 @@ export default function Today() {
   const [circleName, setCircleName] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [toast, setToast] = useState<string | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout>>();
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const flash = (msg: string) => {
     clearTimeout(toastTimer.current);

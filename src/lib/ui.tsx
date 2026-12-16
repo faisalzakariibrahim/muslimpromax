@@ -3,7 +3,7 @@
  * Everything renders with react-native-svg (no extra native deps).
  */
 import { ReactNode, useRef } from "react";
-import { Platform, Pressable, StyleSheet, Text, View, ViewStyle, StyleProp } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, ViewStyle, StyleProp, ColorValue } from "react-native";
 import Svg, {
   Defs,
   LinearGradient,
@@ -51,7 +51,7 @@ export function Icon({
   strokeWidth = 1.8,
 }: {
   name: IconName;
-  color: string;
+  color: ColorValue;
   size?: number;
   strokeWidth?: number;
 }) {

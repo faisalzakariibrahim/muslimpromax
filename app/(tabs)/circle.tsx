@@ -86,7 +86,7 @@ export default function CircleTab() {
   const [reactions, setReactions] = useState<ReactionRow[]>([]);
   const [nudged, setNudged] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<string | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout>>();
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const flash = (msg: string) => {
     clearTimeout(toastTimer.current);

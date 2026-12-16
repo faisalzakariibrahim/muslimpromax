@@ -19,7 +19,7 @@ export function ContentHeader({ title, subtitle }: { title: string; subtitle?: s
 }
 
 const s = StyleSheet.create({
-  wrap: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 12, gap: 10, backgroundColor: theme.colors.bg, borderBottomWidth: 1, borderBottomColor: theme.colors.line ?? "rgba(255,255,255,0.06)" },
+  wrap: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 12, gap: 10, backgroundColor: theme.colors.bg, borderBottomWidth: 1, borderBottomColor: theme.colors.surface2 },
   back: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.colors.surface, alignItems: "center", justifyContent: "center" },
   backText: { color: theme.colors.text, fontSize: 26, lineHeight: 28, marginTop: -2 },
   title: { color: theme.colors.text, fontSize: 18, fontWeight: "700" },

@@ -134,7 +134,10 @@ export default function Verify() {
       if (!shot?.uri) throw new Error("no_image");
 
       // Downscale before upload: smaller = faster + cheaper vision call.
-      const small = await ImageManipulator.manipulateAsync(shot.uri, [{ resize: { width: 768 } }], {
+      const rendered = await ImageManipulator.ImageManipulator.manipulate(shot.uri)
+        .resize({ width: 768 })
+        .renderAsync();
+      const small = await rendered.saveAsync({
         compress: 0.6,
         format: ImageManipulator.SaveFormat.JPEG,
         base64: true,
