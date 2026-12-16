@@ -1,4 +1,6 @@
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 /**
  * Keychain/Keystore-backed storage for the Supabase auth session.
@@ -15,7 +17,7 @@ const CHUNK = 1800;
 const meta = (k: string) => `${k}__n`;
 const part = (k: string, i: number) => `${k}__${i}`;
 
-export const SecureStorage = {
+const native = {
   async getItem(key: string): Promise<string | null> {
     const n = await SecureStore.getItemAsync(meta(key));
     if (!n) return null;
@@ -49,3 +51,10 @@ export const SecureStorage = {
     await SecureStore.deleteItemAsync(meta(key));
   },
 };
+
+/**
+ * Browsers have no Keychain, so the web build (used for testing in a desktop
+ * browser) keeps the session in localStorage via AsyncStorage. That is readable
+ * by any script on the page, which is why the phone builds never use it.
+ */
+export const SecureStorage = Platform.OS === "web" ? AsyncStorage : native;

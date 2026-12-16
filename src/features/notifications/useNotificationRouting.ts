@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as Location from "expo-location";
 import { router } from "expo-router";
@@ -17,6 +18,8 @@ import { logPrayer, recomputeStreak } from "../prayer/prayerLog";
  */
 export function useNotificationRouting() {
   useEffect(() => {
+    // Notification actions don't exist in a browser.
+    if (Platform.OS === "web") return;
     let mounted = true;
     const handle = (resp: Notifications.NotificationResponse) => {
       const data = resp.notification.request.content.data as { prayer?: PrayerName };

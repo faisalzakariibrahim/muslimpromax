@@ -1,8 +1,8 @@
 import { useEffect } from "react";
-import { Redirect, Stack, useSegments } from "expo-router";
+import { Stack, router, useRootNavigationState, useSegments } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
-import { View, ActivityIndicator } from "react-native";
+import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { useSession } from "@/features/auth/useSession";
 import { useAppStore } from "@/lib/store";
 import { consumePrayedFromShield, armForToday } from "@/features/blocking/salahFocus";
@@ -44,19 +44,24 @@ export default function RootLayout() {
   }, [session, loadOnboarded]);
 
   const booting = loading || (!!session && onboarded === null);
-  if (booting) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.bg, justifyContent: "center" }}>
-        <ActivityIndicator color={theme.colors.primary} />
-      </View>
-    );
-  }
-
   const section = segments[0]; // "auth" | "onboarding" | "(tabs)" | undefined
-  if (!session && section !== "auth") return <Redirect href="/auth" />;
-  if (session && onboarded === false && section !== "onboarding") return <Redirect href="/onboarding" />;
-  if (session && onboarded === true && (section === "auth" || section === "onboarding"))
-    return <Redirect href="/(tabs)" />;
+  const target: "/auth" | "/onboarding" | "/(tabs)" | null = booting
+    ? null
+    : !session && section !== "auth"
+      ? "/auth"
+      : session && onboarded === false && section !== "onboarding"
+        ? "/onboarding"
+        : session && onboarded === true && (section === "auth" || section === "onboarding")
+          ? "/(tabs)"
+          : null;
+
+  // Navigate only once the root navigator exists. Returning <Redirect> before
+  // the Stack mounts makes expo-router throw and leaves a blank screen (seen on
+  // a signed-out first launch).
+  const navReady = !!useRootNavigationState()?.key;
+  useEffect(() => {
+    if (navReady && target) router.replace(target);
+  }, [navReady, target]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -71,6 +76,12 @@ export default function RootLayout() {
         <Stack.Screen name="paywall" options={{ presentation: "modal" }} />
         <Stack.Screen name="milestone" options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }} />
       </Stack>
+      {/* Cover the screen while booting or mid-redirect so nothing flashes. */}
+      {(booting || target) && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.bg, justifyContent: "center" }]}>
+          <ActivityIndicator color={theme.colors.primary} />
+        </View>
+      )}
     </GestureHandlerRootView>
   );
 }
