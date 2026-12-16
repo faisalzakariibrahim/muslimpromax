@@ -31,7 +31,7 @@ export default function SurahReader() {
         ListHeaderComponent={
           showBasmala ? (
             <Text style={s.basmala}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => (
           <View style={s.ayah}>
