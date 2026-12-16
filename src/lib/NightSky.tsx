@@ -3,7 +3,7 @@
  * drifting light (aurora orbs), twinkling stars, a crescent at night and the
  * occasional shooting star after Isha. Pure Reanimated + SVG, runs in Expo Go.
  */
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
@@ -103,20 +103,71 @@ function TwinkleStar({ star, clock, max }: { star: Star; clock: SharedValue<numb
   );
 }
 
+const GLINT = 30; // size of the sparkle cross
+
+/** A 4-point glint: grows, turns 45° and fades in about a second. */
+function Glint({ x, y, onDone }: { x: number; y: number; onDone: () => void }) {
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.value = withTiming(1, { duration: 1100, easing: Easing.out(Easing.quad) });
+    const t = setTimeout(onDone, 1150);
+    return () => clearTimeout(t);
+  }, [p, onDone]);
+  const a = useAnimatedStyle(() => {
+    const k = Math.sin(p.value * Math.PI);
+    return { opacity: k, transform: [{ scale: 0.25 + k * 0.9 }, { rotate: `${p.value * 45}deg` }] };
+  });
+  const bar = ["rgba(255,255,255,0)", "#FFFFFF", "rgba(255,255,255,0)"] as const;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[{ position: "absolute", left: x - GLINT / 2, top: y - GLINT / 2, width: GLINT, height: GLINT, alignItems: "center", justifyContent: "center" }, a]}
+    >
+      <LinearGradient colors={bar} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ position: "absolute", width: GLINT, height: 1.6, borderRadius: 1 }} />
+      <LinearGradient colors={bar} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={{ position: "absolute", width: 1.6, height: GLINT, borderRadius: 1 }} />
+      <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: "#FFFFFF", shadowColor: "#DDE6FF", shadowOpacity: 1, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } }} />
+    </Animated.View>
+  );
+}
+
 function Stars({ stars, max }: { stars: Star[]; max: number }) {
   const clock = useSharedValue(0);
+  const bright = useMemo(() => stars.filter((s) => s.bright), [stars]);
+  const [glint, setGlint] = useState<{ key: number; x: number; y: number } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const last = useRef(-1);
+  const clear = useCallback(() => setGlint(null), []);
+
   // Run only while this screen is in front, so hidden tabs don't spend battery.
   useFocusEffect(
     useCallback(() => {
       clock.value = withRepeat(withTiming(clock.value + 1, { duration: LOOP_MS, easing: Easing.linear }), -1, false);
-      return () => cancelAnimation(clock);
-    }, [clock])
+      // Every 3–6 s a random bright star (never the same twice in a row) sparkles.
+      const schedule = () => {
+        timer.current = setTimeout(() => {
+          if (bright.length) {
+            let i = Math.floor(Math.random() * bright.length);
+            if (i === last.current && bright.length > 1) i = (i + 1) % bright.length;
+            last.current = i;
+            setGlint({ key: Date.now(), x: bright[i].x, y: bright[i].y });
+          }
+          schedule();
+        }, 3000 + Math.random() * 3000);
+      };
+      schedule();
+      return () => {
+        cancelAnimation(clock);
+        clearTimeout(timer.current);
+        setGlint(null);
+      };
+    }, [clock, bright])
   );
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {stars.map((s, i) => (
         <TwinkleStar key={i} star={s} clock={clock} max={max} />
       ))}
+      {glint && <Glint key={glint.key} x={glint.x} y={glint.y} onDone={clear} />}
     </View>
   );
 }
