@@ -5,6 +5,8 @@ import * as ImageManipulator from "expo-image-manipulator";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { theme } from "@/lib/theme";
+import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { PRAYER_LABEL } from "@/lib/skin";
 import { fonts } from "@/lib/ui";
 import { verifyPrayerImage, VerifyError } from "@/features/verify/verifyPrayer";
@@ -117,13 +119,14 @@ export default function Verify() {
   if (!perm.granted) {
     return (
       <Center>
-        <Text style={s.title}>Camera access</Text>
+        <ArtClock>
+          <ArtIcon id="proof" size={92} />
+        </ArtClock>
+        <Text style={[s.title, { marginTop: 18 }]}>Camera access</Text>
         <Text style={s.p}>
           Proof Mode confirms you prayed by looking at your prayer spot. The photo is analyzed and never stored.
         </Text>
-        <Pressable style={s.btn} onPress={requestPerm} accessibilityRole="button">
-          <Text style={s.btnText}>Allow camera</Text>
-        </Pressable>
+        <GradientButton label="Allow camera" onPress={requestPerm} style={{ minWidth: 220 }} />
         <Pressable style={s.link} onPress={() => router.back()} accessibilityRole="button">
           <Text style={s.linkText}>Not now</Text>
         </Pressable>
@@ -222,8 +225,12 @@ export default function Verify() {
               <GradientButton label="Use “I prayed”" onPress={useHonor} feedback="success" />
             ) : (
               <View style={{ flexDirection: "row", gap: 8 }}>
-                <GlassButton label="Use “I prayed”" onPress={useHonor} style={{ flex: 1 }} textStyle={{ fontSize: 14 }} />
-                <GradientButton label="Retake" onPress={() => setPhase("camera")} style={{ flex: 1 }} textStyle={{ fontSize: 15 }} />
+                <View style={{ flex: 1 }}>
+                  <GlassButton label="Use “I prayed”" onPress={useHonor} textStyle={{ fontSize: 14 }} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <GradientButton label="Retake" onPress={() => setPhase("camera")} textStyle={{ fontSize: 15 }} />
+                </View>
               </View>
             )}
           </GlassCard>
@@ -258,7 +265,10 @@ export default function Verify() {
 }
 
 function Center({ children }: { children: React.ReactNode }) {
-  return <View style={[s.wrap, { alignItems: "center", justifyContent: "center", padding: 28 }]}>{children}</View>;
+  return <View style={[s.wrap, { alignItems: "center", justifyContent: "center", padding: 28 }]}>
+      <EmeraldSky />
+      {children}
+    </View>;
 }
 
 const s = StyleSheet.create({
@@ -318,12 +328,8 @@ const s = StyleSheet.create({
   failCard: { width: "100%", gap: 12, borderColor: "rgba(255,122,107,0.45)" },
   failTitle: { fontFamily: fonts.display, fontSize: 20, color: theme.colors.text },
   failReason: { fontSize: 14, lineHeight: 20, color: "rgba(245,247,255,0.8)", marginTop: -8 },
-  half: { flex: 1, borderRadius: 999, padding: 12, alignItems: "center" },
-  halfText: { fontWeight: "700", fontSize: 14 },
   title: { fontFamily: fonts.display, color: theme.colors.text, fontSize: 26, textAlign: "center" },
-  p: { color: theme.colors.textDim, fontSize: 15, textAlign: "center", marginTop: 8, marginBottom: 24, lineHeight: 21 },
-  btn: { backgroundColor: GREEN, borderRadius: 999, paddingVertical: 15, paddingHorizontal: 28, alignItems: "center", minWidth: 220 },
-  btnText: { color: theme.colors.bg, fontWeight: "700", fontSize: 16 },
+  p: { color: theme.colors.textDim, fontSize: 15, textAlign: "center", marginTop: 8, marginBottom: 24, lineHeight: 21, maxWidth: 440 },
   link: { marginTop: 14, padding: 8 },
   linkText: { color: theme.colors.textDim, fontWeight: "600" },
 });

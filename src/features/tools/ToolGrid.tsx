@@ -1,11 +1,10 @@
-import { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ComponentRef, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityActionEvent, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   SharedValue,
   useAnimatedReaction,
   useAnimatedStyle,
-  useFrameCallback,
   useReducedMotion,
   useSharedValue,
   withSpring,
@@ -14,8 +13,9 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { haptic } from "@/lib/motion";
 import { theme } from "@/lib/theme";
-import { ART, ArtProps, ToolId } from "./art";
-import { Clock, Gloss } from "./art/kit";
+import { ArtProps, ToolId } from "./art";
+import { Clock } from "./art/kit";
+import { ArtIcon, usePressGlow } from "./ArtTile";
 import { Grid, moveTo, slotAt, slotPosition } from "./order";
 
 export type Tool = {
@@ -33,30 +33,21 @@ type Props = {
   onReorder: (order: string[]) => void;
   editing: boolean;
   onEdit: () => void;
-  /** False while the screen is hidden, so nothing animates unseen. */
-  active: boolean;
   art: ArtProps;
 };
 
 const SPRING = { damping: 20, stiffness: 240, mass: 0.7 };
 const LABEL_H = 44;
 
-export function ToolGrid({ tools, order, onReorder, editing, onEdit, active, art }: Props) {
+export function ToolGrid({ tools, order, onReorder, editing, onEdit, art }: Props) {
   const [width, setWidth] = useState(0);
   const cols = Math.max(3, Math.min(7, Math.floor(width / 84)));
   const cellW = width / cols;
   const icon = Math.min(92, cellW - 14);
   const grid = useMemo<Grid>(() => ({ cols, cellW, cellH: icon + LABEL_H, count: tools.length }), [cols, cellW, icon, tools.length]);
 
-  // One clock drives every icon's moving parts.
   const still = useReducedMotion();
-  const clock = useSharedValue(0);
-  const ticker = useFrameCallback((f) => {
-    clock.value += (f.timeSincePreviousFrame ?? 0) / 1000;
-  }, false);
-  useEffect(() => {
-    ticker.setActive(active && !still);
-  }, [ticker, active, still]);
+  const clock = useContext(Clock);
 
   const live = useSharedValue(order);
   const held = useSharedValue<string | null>(null);
@@ -77,7 +68,6 @@ export function ToolGrid({ tools, order, onReorder, editing, onEdit, active, art
   }, [held]);
 
   return (
-    <Clock.Provider value={clock}>
       <View ref={box} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: width ? Math.ceil(tools.length / cols) * grid.cellH : undefined }}>
         {width > 0 &&
           // Rendered in the saved order, so screen readers and the Tab key follow it.
@@ -90,11 +80,10 @@ export function ToolGrid({ tools, order, onReorder, editing, onEdit, active, art
             );
           })}
       </View>
-    </Clock.Provider>
   );
 }
 
-type TileProps = Omit<Props, "tools" | "active"> & {
+type TileProps = Omit<Props, "tools"> & {
   tool: Tool;
   index: number;
   grid: Grid;
@@ -102,18 +91,17 @@ type TileProps = Omit<Props, "tools" | "active"> & {
   still: boolean;
   live: SharedValue<string[]>;
   held: SharedValue<string | null>;
-  clock: SharedValue<number>;
+  clock: SharedValue<number> | null;
 };
 
 function Tile({ tool, index, order, onReorder, editing, onEdit, grid, icon, still, live, held, clock, art }: TileProps) {
   const id = tool.id;
-  const Art = ART[id];
   const start = slotPosition(index, grid);
   const x = useSharedValue(start.x);
   const y = useSharedValue(start.y);
   const from = useSharedValue(start);
   const lift = useSharedValue(0);
-  const press = useSharedValue(0);
+  const { press, ...glow } = usePressGlow(editing);
   const dragged = useRef(false);
 
   // Slide to the current slot whenever the order or the grid size changes.
@@ -174,15 +162,12 @@ function Tile({ tool, index, order, onReorder, editing, onEdit, grid, icon, stil
   }, [editing, grid, id, begin, settle, held, from, x, y, lift, live]);
 
   const place = useAnimatedStyle(() => {
-    const wobble = editing && !still && held.value !== id ? Math.sin(clock.value * 9 + index * 1.7) * 1.3 : 0;
+    const wobble = editing && !still && held.value !== id ? Math.sin((clock ? clock.value : 0) * 9 + index * 1.7) * 1.3 : 0;
     return {
       zIndex: held.value === id ? 10 : 0,
       transform: [{ translateX: x.value }, { translateY: y.value }, { rotate: `${wobble}deg` }, { scale: 1 + lift.value * 0.1 }],
     };
   });
-  const sink = useAnimatedStyle(() => ({ transform: [{ scale: 1 - press.value * 0.08 }] }));
-  const glow = useAnimatedStyle(() => ({ opacity: press.value }));
-
   const nudge = (by: number) => onReorder(moveTo(order, id, index + by));
   const open = () => {
     if (!editing && !dragged.current) tool.onPress();
@@ -208,13 +193,7 @@ function Tile({ tool, index, order, onReorder, editing, onEdit, grid, icon, stil
         <Pressable
           {...keys}
           onPress={open}
-          onPressIn={() => {
-            press.value = withTiming(1, { duration: 90 });
-            if (!editing) haptic("light");
-          }}
-          onPressOut={() => {
-            press.value = withTiming(0, { duration: 420 });
-          }}
+          {...glow}
           accessibilityRole="button"
           accessibilityLabel={[tool.label, tool.soon ? "Coming soon" : tool.info].filter(Boolean).join(". ")}
           accessibilityHint={editing ? `Position ${index + 1} of ${grid.count}. Move with the arrow keys.` : undefined}
@@ -225,16 +204,7 @@ function Tile({ tool, index, order, onReorder, editing, onEdit, grid, icon, stil
           onAccessibilityAction={(e: AccessibilityActionEvent) => nudge(e.nativeEvent.actionName === "earlier" ? -1 : 1)}
           style={s.press}
         >
-          <Animated.View style={[{ width: icon, height: icon }, sink]}>
-            <Animated.View style={[StyleSheet.absoluteFill, s.halo, { borderRadius: icon * 0.25 }, glow]} />
-            <View style={[s.icon, { borderRadius: icon * 0.25 }]}>
-              <View style={[StyleSheet.absoluteFill, tool.soon && s.dimmed]}>
-                <Art {...art} />
-              </View>
-              <Gloss id={id} />
-              <Animated.View style={[StyleSheet.absoluteFill, s.flash, glow]} />
-            </View>
-          </Animated.View>
+          <ArtIcon id={id} size={icon} press={press} dimmed={tool.soon} {...art} />
           <Text style={[s.label, tool.soon && s.labelSoon]} numberOfLines={1}>
             {tool.label}
           </Text>
@@ -252,10 +222,6 @@ function Tile({ tool, index, order, onReorder, editing, onEdit, grid, icon, stil
 const s = StyleSheet.create({
   cell: { position: "absolute", left: 0, top: 0 },
   press: { alignItems: "center" },
-  icon: { flex: 1, overflow: "hidden", borderWidth: 1, borderColor: "rgba(178,255,224,0.38)", backgroundColor: "#062019" },
-  dimmed: { opacity: 0.62 },
-  halo: { boxShadow: "0 0 26px 5px rgba(79,227,166,0.75)" },
-  flash: { backgroundColor: "rgba(190,255,228,0.2)", pointerEvents: "none" },
   label: { marginTop: 7, fontSize: 12, lineHeight: 15, fontWeight: "600", color: theme.colors.text, textAlign: "center" },
   labelSoon: { color: "rgba(245,247,255,0.72)" },
   info: { fontSize: 11, lineHeight: 14, color: theme.colors.gold, textAlign: "center" },

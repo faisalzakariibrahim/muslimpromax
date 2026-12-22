@@ -63,7 +63,7 @@ const b = StyleSheet.create({
   small: { paddingHorizontal: 4.5, paddingVertical: 1.5, borderRadius: 5 },
   text: { color: theme.colors.bg, fontWeight: "900", fontSize: 10, letterSpacing: 1 },
   table: { borderRadius: 18, overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" },
-  row: { flexDirection: "row", alignItems: "center", paddingVertical: 10, paddingHorizontal: 12 },
+  row: { flexDirection: "row", alignItems: "center", paddingVertical: 8, paddingHorizontal: 12 },
   headRow: { backgroundColor: "rgba(255,255,255,0.08)" },
   zebra: { backgroundColor: "rgba(255,255,255,0.03)" },
   cell: { flex: 1 },

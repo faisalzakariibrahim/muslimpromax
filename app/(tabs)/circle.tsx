@@ -4,9 +4,8 @@ import { useLocalSearchParams } from "expo-router";
 import { theme } from "@/lib/theme";
 import { MARKS, PRAYER_LABEL } from "@/lib/skin";
 import { Eyebrow, Icon, fonts } from "@/lib/ui";
-import { LinearGradient } from "expo-linear-gradient";
 import Animated, { FadeInDown, FadeOutDown, ZoomIn } from "react-native-reanimated";
-import { NightSky } from "@/lib/NightSky";
+import { EmeraldSky } from "@/lib/EmeraldSky";
 import { GlassCard } from "@/lib/glass";
 import { Sheet } from "@/lib/Sheet";
 import { Appear, PressableScale, haptic } from "@/lib/motion";
@@ -28,6 +27,7 @@ import {
   removeReaction,
   subscribeReactions,
 } from "@/features/circle/circle";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { AddCircle } from "@/features/circle/AddCircle";
 import { InviteSheet } from "@/features/circle/InviteSheet";
 
@@ -180,21 +180,19 @@ export default function CircleTab() {
   if (!loaded) {
     return (
       <View style={s.wrap}>
-        <NightSky mode="night" />
+        <EmeraldSky />
       </View>
     );
   }
   if (!circles.length) {
     return (
       <View style={s.wrap}>
-      <NightSky mode="night" />
+      <EmeraldSky />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <Appear i={0}>
-          <View style={s.emptyHero}>
-            {["#F4CD7E", "#8EC5FF", "#C9A0DC", "#3DDC97"].map((c, i) => (
-              <View key={c} style={[s.emptyFace, { backgroundColor: c, marginLeft: i ? -14 : 0, zIndex: 4 - i }]} />
-            ))}
-          </View>
+          <ArtClock>
+            <ArtIcon id="circle" size={84} />
+          </ArtClock>
         </Appear>
         <Text style={s.h1}>Prayer Circle</Text>
         <Text style={s.p}>
@@ -225,11 +223,14 @@ export default function CircleTab() {
 
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
+      <EmeraldSky />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
-        <View style={s.between}>
-          <View style={{ flex: 1, paddingRight: 12 }}>
+        <View style={[s.between, { gap: 12 }]}>
+          <ArtClock>
+            <ArtIcon id="circle" size={52} />
+          </ArtClock>
+          <View style={{ flex: 1 }}>
             <Text style={s.kicker}>PRAYER CIRCLE</Text>
             <Text style={s.h1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {active?.name ?? "Circle"}
@@ -272,9 +273,7 @@ export default function CircleTab() {
 
         {/* This week's challenge */}
         <Appear i={1}>
-        <View style={s.challenge}>
-          <LinearGradient colors={["#2B2470", "#1C3A6A", "#17595A"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-          <LinearGradient colors={["rgba(255,255,255,0.14)", "rgba(255,255,255,0)"]} locations={[0, 0.5]} style={StyleSheet.absoluteFill} />
+        <GlassCard style={s.challenge} tint="rgba(244,205,126,0.08)">
           <View style={s.between}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={s.chEyebrow}>This week's challenge</Text>
@@ -316,7 +315,7 @@ export default function CircleTab() {
             })}
           </View>
           <Text style={s.chNote}>{chNote}</Text>
-        </View>
+        </GlassCard>
         </Appear>
 
         {/* Leaderboard */}
@@ -440,11 +439,9 @@ export default function CircleTab() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  content: { paddingHorizontal: 18, paddingTop: 64, paddingBottom: 130, gap: 14 },
-  kicker: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.6, color: "rgba(245,247,255,0.55)" },
+  content: { ...theme.column, paddingHorizontal: 18, paddingTop: 64, paddingBottom: 130, gap: 14 },
+  kicker: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.6, color: theme.colors.gold },
   h1: { fontFamily: fonts.display, fontSize: 34, lineHeight: 40, color: theme.colors.text },
-  emptyHero: { flexDirection: "row", marginTop: 10, marginBottom: 4 },
-  emptyFace: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: "#0B1030" },
   p: { color: "rgba(245,247,255,0.7)", fontSize: 14, lineHeight: 20 },
   faint: { fontSize: 12, color: "rgba(245,247,255,0.55)" },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
@@ -457,12 +454,9 @@ const s = StyleSheet.create({
   tabText: { fontWeight: "600", fontSize: 14 },
 
   challenge: {
-    overflow: "hidden",
-    borderRadius: 26,
     padding: 18,
     gap: 12,
-    borderWidth: 1,
-    borderColor: "rgba(61,220,151,0.3)",
+    borderColor: "rgba(244,205,126,0.35)",
   },
   chEyebrow: { fontSize: 12, textTransform: "uppercase", letterSpacing: 1, color: theme.colors.gold },
   chTitle: { fontFamily: fonts.display, fontSize: 24, color: theme.colors.text },

@@ -17,8 +17,10 @@ import { theme } from "@/lib/theme";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
 import { MARKS } from "@/lib/skin";
-import { Icon, IconName, fonts } from "@/lib/ui";
-import { NightSky } from "@/lib/NightSky";
+import { fonts } from "@/lib/ui";
+import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
+import type { ToolId } from "@/features/tools/art";
 import { GlassCard, GradientButton } from "@/lib/glass";
 import { Appear, Breathe, PressableScale, haptic } from "@/lib/motion";
 import Animated, { FadeInRight, FadeOutLeft, ZoomIn, LinearTransition } from "react-native-reanimated";
@@ -32,27 +34,24 @@ import { schedulePrayerNotifications } from "@/features/notifications/prayerNoti
 type PermKey = "st" | "notif" | "loc";
 type PermState = "idle" | "granted" | "declined" | "unavailable";
 
-const PERMS: { key: PermKey; title: string; why: string; icon: IconName; tint: string }[] = [
+const PERMS: { key: PermKey; title: string; why: string; art: ToolId }[] = [
   {
     key: "st",
     title: "Screen Time",
     why: "Locks apps during salah. Apple never tells us which.",
-    icon: "focus",
-    tint: theme.colors.primary,
+    art: "focus",
   },
   {
     key: "notif",
     title: "Notifications",
     why: "Prayer-time reminders and a gentle nudge to verify.",
-    icon: "bell",
-    tint: theme.colors.gold,
+    art: "bell",
   },
   {
     key: "loc",
     title: "Location",
     why: "Accurate prayer times and Qibla. Never shared.",
-    icon: "location",
-    tint: theme.colors.text,
+    art: "mosques",
   },
 ];
 
@@ -140,7 +139,7 @@ export default function Onboarding() {
   if (step === 2) {
     return (
       <View style={[s.wrap, s.doneWrap]}>
-        <NightSky mode="night" />
+        <EmeraldSky />
         <Animated.View entering={ZoomIn.springify().damping(14)}>
           <Breathe amount={0.05} period={3600}>
             <NoorLantern state={{ glow: 1 }} size={220} rays />
@@ -165,7 +164,7 @@ export default function Onboarding() {
 
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <NightSky mode="welcome" />
+      <EmeraldSky />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <View style={s.dots} accessibilityLabel={`Step ${step + 1} of 3`}>
           {[0, 1, 2].map((i) => (
@@ -225,9 +224,9 @@ export default function Onboarding() {
               return (
                 <Appear key={p.key} i={idx + 1}>
                 <GlassCard style={[s.perm, granted && { borderColor: "rgba(61,220,151,0.45)" }]} radius={22}>
-                  <View style={[s.permIcon, { backgroundColor: String(p.tint) + "1F" }]}>
-                    <Icon name={p.icon} color={p.tint} size={20} />
-                  </View>
+                  <ArtClock>
+                    <ArtIcon id={p.art} size={46} />
+                  </ArtClock>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={s.permTitle}>{p.title}</Text>
                     <Text style={s.permWhy}>
@@ -273,7 +272,7 @@ export default function Onboarding() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  content: { flexGrow: 1, paddingTop: 78, paddingHorizontal: 26, paddingBottom: 40 },
+  content: { ...theme.column, maxWidth: 560, flexGrow: 1, paddingTop: 78, paddingHorizontal: 26, paddingBottom: 40 },
   body: { flex: 1, gap: 14, marginTop: 30 },
   dots: { flexDirection: "row", gap: 8, justifyContent: "center" },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.surface2 },
@@ -299,10 +298,10 @@ const s = StyleSheet.create({
   label: { fontSize: 14, color: "rgba(245,247,255,0.7)", textAlign: "center", marginTop: 12 },
   fine: { fontSize: 12, color: "rgba(245,247,255,0.55)", textAlign: "center", marginTop: 4 },
   input: {
-    backgroundColor: "rgba(255,255,255,0.07)",
+    backgroundColor: "rgba(8,42,31,0.85)",
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.16)",
+    borderColor: theme.colors.glassBorder,
     padding: 17,
     fontSize: 18,
     textAlign: "center",
@@ -319,22 +318,11 @@ const s = StyleSheet.create({
     gap: 12,
     padding: 14,
   },
-  permIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   permTitle: { fontWeight: "700", color: theme.colors.text, fontSize: 15 },
   permWhy: { fontSize: 12, lineHeight: 16, color: "rgba(245,247,255,0.68)" },
   allow: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, minWidth: 44, alignItems: "center" },
   allowText: { fontWeight: "700", fontSize: 14 },
 
-  btn: { backgroundColor: theme.colors.primary, borderRadius: 999, padding: 17, alignItems: "center", marginTop: 24 },
-  btnText: { color: theme.colors.bg, fontWeight: "700", fontSize: 17 },
-  disabled: { opacity: 0.6 },
-  pressed: { transform: [{ scale: 0.98 }] },
 
   doneWrap: { alignItems: "center", justifyContent: "center", paddingHorizontal: 28, paddingBottom: 40, gap: 10 },
   doneTitle: { fontFamily: fonts.display, fontSize: 34, color: theme.colors.text, textAlign: "center", marginTop: 10 },

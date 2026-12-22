@@ -25,6 +25,9 @@ export const PRAYER_AR: Record<PrayerName, string> = {
 
 export type GradientStop = { offset: number; color: string };
 
+/** The emerald every sky fades into (theme.colors.bg). */
+const BASE = "#03130F";
+
 /** The Today sky follows the active prayer window. */
 export const SKY: Record<PrayerName, GradientStop[]> = {
   // Pre-dawn indigo warming to a rose horizon.
@@ -32,49 +35,63 @@ export const SKY: Record<PrayerName, GradientStop[]> = {
     { offset: 0, color: "#0B1033" },
     { offset: 0.35, color: "#2E2A6B" },
     { offset: 0.62, color: "#B7748A" },
-    { offset: 1, color: "#070B1C" },
+    { offset: 1, color: BASE },
   ],
   // Bright day: deep cobalt into sky blue.
   dhuhr: [
     { offset: 0, color: "#123A7A" },
     { offset: 0.4, color: "#2A63A8" },
     { offset: 0.64, color: "#4C86B8" },
-    { offset: 1, color: "#070B1C" },
+    { offset: 1, color: BASE },
   ],
   // Afternoon: blue softening toward amber.
   asr: [
     { offset: 0, color: "#1A2E66" },
     { offset: 0.4, color: "#5A5E8E" },
     { offset: 0.64, color: "#C79A68" },
-    { offset: 1, color: "#070B1C" },
+    { offset: 1, color: BASE },
   ],
   // Sunset: violet over a gold-coral horizon.
   maghrib: [
     { offset: 0, color: "#141A4A" },
     { offset: 0.34, color: "#4B2F6E" },
     { offset: 0.62, color: "#E08A5F" },
-    { offset: 1, color: "#070B1C" },
+    { offset: 1, color: BASE },
   ],
   // Night: midnight blue, full stars.
   isha: [
     { offset: 0, color: "#03051A" },
     { offset: 0.45, color: "#0B1240" },
     { offset: 0.75, color: "#111A4C" },
-    { offset: 1, color: "#070B1C" },
+    { offset: 1, color: BASE },
   ],
 };
 
+/** Colours laid over the Kaaba video on Today. Strong enough to keep white text readable. */
+export const VIDEO_TINT: Record<PrayerName, GradientStop[]> = {
+  // Rose dawn.
+  fajr: tint("rgba(38,24,66,0.72)", "rgba(122,44,78,0.62)"),
+  // Bright day.
+  dhuhr: tint("rgba(10,58,100,0.7)", "rgba(8,76,112,0.68)"),
+  // Warm afternoon.
+  asr: tint("rgba(58,46,40,0.68)", "rgba(112,72,20,0.66)"),
+  // Gold sunset.
+  maghrib: tint("rgba(66,28,44,0.7)", "rgba(136,66,10,0.66)"),
+  // Dark blue night.
+  isha: tint("rgba(5,10,46,0.68)", "rgba(10,20,74,0.58)"),
+};
+
+function tint(top: string, middle: string): GradientStop[] {
+  return [
+    { offset: 0, color: top },
+    { offset: 0.45, color: middle },
+    { offset: 0.8, color: "rgba(3,19,15,0.88)" },
+    { offset: 1, color: "rgba(3,19,15,1)" },
+  ];
+}
+
 /** How many stars show in each window (0..1). */
 export const STARS: Record<PrayerName, number> = { fajr: 0.6, dhuhr: 0.08, asr: 0.15, maghrib: 0.45, isha: 1 };
-
-/** Welcome / onboarding sky (dawn into the app's green). */
-export const WELCOME_SKY: GradientStop[] = [
-  { offset: 0, color: "#141B3A" },
-  { offset: 0.3, color: "#3B3566" },
-  { offset: 0.56, color: "#B98174" },
-  { offset: 0.78, color: "#1A1F4E" },
-  { offset: 1, color: "#070B1C" },
-];
 
 /** Avatar "mark" colors a user can pick. */
 export const MARKS = ["#F4CD7E", "#3DDC97", "#FF7A6B", "#8FB7E8", "#C9A0DC", "#F5F7FF"];

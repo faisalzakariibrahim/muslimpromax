@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { View, Text, Pressable, StyleSheet, Alert } from "react-native";
+import { View, Text, ScrollView, StyleSheet, Alert } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Svg, { Defs, LinearGradient, RadialGradient, Stop, Rect, Circle } from "react-native-svg";
 import { theme } from "@/lib/theme";
+import { EmeraldSky } from "@/lib/EmeraldSky";
+import { GlassButton, GradientButton } from "@/lib/glass";
 import { TilePattern, fonts, useSvgId } from "@/lib/ui";
 import { badgeFor, markBadgeSeen, BADGES } from "@/features/prayer/milestones";
 import { myCircles, postToFeed } from "@/features/circle/circle";
@@ -45,8 +47,9 @@ export default function Milestone() {
 
   return (
     <View style={s.wrap}>
+      <EmeraldSky />
       <TilePattern opacity={0.08} />
-      <View style={s.top}>
+      <ScrollView contentContainerStyle={s.top} bounces={false}>
         <Text style={s.eyebrow}>Badge unlocked</Text>
 
         <View style={s.badge} accessibilityRole="image" accessibilityLabel={`${badge.title} badge, ${badge.days} days`}>
@@ -73,20 +76,15 @@ export default function Milestone() {
         <Text style={s.ar}>{badge.ar}</Text>
         <Text style={s.title}>{badge.title}</Text>
         <Text style={s.line}>{badge.line}</Text>
-      </View>
+      </ScrollView>
 
       <View style={s.actions}>
-        <Pressable style={[s.btn, s.closeBtn]} onPress={close} accessibilityRole="button">
-          <Text style={s.closeText}>Close</Text>
-        </Pressable>
-        <Pressable
-          style={[s.btn, s.postBtn, posting && { opacity: 0.6 }]}
-          onPress={post}
-          disabled={posting}
-          accessibilityRole="button"
-        >
-          <Text style={s.postText}>{posting ? "Posting…" : "Post to Circle"}</Text>
-        </Pressable>
+        <View style={s.btn}>
+          <GlassButton label="Close" onPress={close} />
+        </View>
+        <View style={[s.btn, { flex: 1.6 }]}>
+          <GradientButton tone="gold" label={posting ? "Posting…" : "Post to Circle"} onPress={post} disabled={posting} textStyle={{ fontSize: 16 }} />
+        </View>
       </View>
     </View>
   );
@@ -94,7 +92,7 @@ export default function Milestone() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  top: { flex: 1, alignItems: "center", paddingTop: 90, paddingHorizontal: 28, gap: 6 },
+  top: { flexGrow: 1, alignItems: "center", paddingTop: 90, paddingBottom: 16, paddingHorizontal: 28, gap: 6 },
   eyebrow: { fontSize: 12, textTransform: "uppercase", letterSpacing: 2, color: theme.colors.gold },
   badge: { width: 260, height: 260, alignItems: "center", justifyContent: "center", marginVertical: 4 },
   days: { fontFamily: fonts.display, fontSize: 56, lineHeight: 60, color: theme.colors.gold },
@@ -102,10 +100,6 @@ const s = StyleSheet.create({
   ar: { fontSize: 36, color: theme.colors.gold, lineHeight: 48 },
   title: { fontFamily: fonts.display, fontSize: 34, color: theme.colors.text },
   line: { fontSize: 15, lineHeight: 21, color: "rgba(245,247,255,0.78)", textAlign: "center", maxWidth: 290 },
-  actions: { flexDirection: "row", gap: 10, paddingHorizontal: 20, paddingBottom: 40 },
-  btn: { flex: 1, borderRadius: 999, padding: 16, alignItems: "center" },
-  closeBtn: { backgroundColor: theme.colors.surface2 },
-  closeText: { color: theme.colors.text, fontWeight: "700" },
-  postBtn: { backgroundColor: theme.colors.gold },
-  postText: { color: theme.colors.bg, fontWeight: "700" },
+  actions: { ...theme.column, maxWidth: 520, flexDirection: "row", gap: 10, paddingHorizontal: 20, paddingBottom: 40 },
+  btn: { flex: 1 },
 });

@@ -1,5 +1,5 @@
-import { arcPoint, arcDots, sunT, countdown, clockTime, rowState, dayLabel } from "../skin";
-import type { PrayerName } from "../prayerTimes";
+import { arcPoint, arcDots, sunT, countdown, clockTime, rowState, dayLabel, VIDEO_TINT } from "../skin";
+import { PRAYERS, type PrayerName } from "../prayerTimes";
 
 const at = (h: number, m: number) => {
   const d = new Date(2026, 11, 1, 0, 0, 0, 0);
@@ -89,5 +89,29 @@ describe("rowState", () => {
     expect(rowState({ started: false, isNext: true }).label).toBe("Up next");
     expect(rowState({ started: true, isNext: false, paused: true }).label).toBe("Paused");
     expect(rowState({ started: false, isNext: false }).label).toBe("");
+  });
+});
+
+describe("video tint", () => {
+  const lum = (rgb: number[]) => {
+    const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const rgba = (c: string) => c.match(/[\d.]+/g)!.map(Number);
+
+  test("white text stays readable over the brightest sky in the Kaaba video, at every prayer", () => {
+    const sky = [156, 195, 230];
+    for (const p of PRAYERS) {
+      for (const { color } of VIDEO_TINT[p]) {
+        const [r, g, b, a] = rgba(color);
+        const seen = [r, g, b].map((v, i) => v * a + sky[i] * (1 - a));
+        expect({ p, color, ok: 1.05 / (lum(seen) + 0.05) >= 4.5 }).toEqual({ p, color, ok: true });
+      }
+    }
+  });
+
+  test("each prayer has its own look and ends in the app background", () => {
+    expect(new Set(PRAYERS.map((p) => VIDEO_TINT[p][1].color)).size).toBe(PRAYERS.length);
+    for (const p of PRAYERS) expect(VIDEO_TINT[p].at(-1)).toEqual({ offset: 1, color: "rgba(3,19,15,1)" });
   });
 });

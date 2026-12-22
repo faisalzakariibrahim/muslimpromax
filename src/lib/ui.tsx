@@ -207,8 +207,8 @@ export function Pill({
 }
 
 const PILL = {
-  default: { bg: "rgba(7,11,28,0.45)", border: "rgba(245,247,255,0.14)", fg: theme.colors.text },
-  gold: { bg: "rgba(7,11,28,0.45)", border: "rgba(244,205,126,0.4)", fg: theme.colors.gold },
+  default: { bg: "rgba(3,24,18,0.6)", border: "rgba(245,247,255,0.14)", fg: theme.colors.text },
+  gold: { bg: "rgba(3,24,18,0.6)", border: "rgba(244,205,126,0.4)", fg: theme.colors.gold },
   green: { bg: "rgba(61,220,151,0.14)", border: "rgba(61,220,151,0.4)", fg: theme.colors.primary },
 };
 
@@ -223,7 +223,7 @@ const ui = StyleSheet.create({
   pill: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, borderRadius: theme.radius.pill },
   pillText: { fontWeight: "700", fontSize: 13 },
   eyebrow: {
-    color: "rgba(245,247,255,0.7)",
+    color: "rgba(244,205,126,0.92)",
     fontSize: 13,
     textTransform: "uppercase",
     letterSpacing: 1,

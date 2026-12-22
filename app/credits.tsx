@@ -1,8 +1,9 @@
 import { View, Text, StyleSheet, ScrollView, Pressable, Linking } from "react-native";
 import { router } from "expo-router";
 import { theme } from "@/lib/theme";
-import { fonts } from "@/lib/ui";
-import { NightSky } from "@/lib/NightSky";
+import { Eyebrow, fonts } from "@/lib/ui";
+import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { GlassCard } from "@/lib/glass";
 
 type Credit = { title: string; by: string; license: string; url?: string; note?: string };
@@ -41,9 +42,12 @@ const CREDITS: { section: string; items: Credit[] }[] = [
 export default function Credits() {
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
+      <EmeraldSky />
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.header}>
+          <ArtClock>
+            <ArtIcon id="notes" size={44} />
+          </ArtClock>
           <Text style={s.title}>Credits & licenses</Text>
           <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
             <Text style={s.done}>Done</Text>
@@ -52,7 +56,7 @@ export default function Credits() {
         <Text style={s.intro}>MuslimProMax is built on the generous work of others. JazakAllahu khayran.</Text>
         {CREDITS.map((c) => (
           <View key={c.section} style={{ gap: 8 }}>
-            <Text style={s.section}>{c.section.toUpperCase()}</Text>
+            <Eyebrow style={{ marginTop: 6 }}>{c.section}</Eyebrow>
             <GlassCard padded={false}>
               {c.items.map((it, i) => (
                 <Pressable
@@ -79,12 +83,11 @@ export default function Credits() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  content: { padding: 18, paddingTop: 28, paddingBottom: 60, gap: 14 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontFamily: fonts.display, fontSize: 28, color: theme.colors.text },
+  content: { ...theme.column, padding: 18, paddingTop: 28, paddingBottom: 60, gap: 14 },
+  header: { flexDirection: "row", alignItems: "center", gap: 12 },
+  title: { flex: 1, fontFamily: fonts.display, fontSize: 26, color: theme.colors.text },
   done: { color: theme.colors.primary, fontWeight: "700", fontSize: 16 },
   intro: { color: "rgba(245,247,255,0.7)", fontSize: 14, lineHeight: 20 },
-  section: { color: "rgba(245,247,255,0.55)", fontSize: 11.5, fontWeight: "800", letterSpacing: 1.4, marginTop: 6 },
   row: { paddingVertical: 12, paddingHorizontal: 16, gap: 2 },
   border: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.1)" },
   itemTitle: { color: theme.colors.text, fontWeight: "700", fontSize: 14.5 },

@@ -9,7 +9,8 @@ import { router } from "expo-router";
 import * as Location from "expo-location";
 import { theme } from "@/lib/theme";
 import { fonts, Eyebrow, Toggle, Icon } from "@/lib/ui";
-import { NightSky } from "@/lib/NightSky";
+import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { GlassCard, GlassButton } from "@/lib/glass";
 import { haptic, PressableScale } from "@/lib/motion";
 import { clockTime, PRAYER_LABEL } from "@/lib/skin";
@@ -112,9 +113,11 @@ export default function PrayerSettingsScreen() {
 
   return (
     <View style={st.wrap}>
-      <NightSky mode="night" />
+      <EmeraldSky />
+      <ArtClock>
       <ScrollView contentContainerStyle={st.content} showsVerticalScrollIndicator={false}>
         <View style={st.header}>
+          <ArtIcon id="salat" size={44} />
           <Text style={st.title}>Prayer times & adhan</Text>
           <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
             <Text style={st.close}>Done</Text>
@@ -205,6 +208,7 @@ export default function PrayerSettingsScreen() {
             };
             return (
               <View key={p} style={[st.row, i > 0 && st.border]}>
+                <ArtIcon id={p} size={38} />
                 <View style={{ flex: 1 }}>
                   <Text style={st.rowTitle}>{PRAYER_LABEL[p]}</Text>
                   <Text style={st.rowSub}>{times ? clockTime(times[p]) : "Allow location to preview"}</Text>
@@ -225,6 +229,7 @@ export default function PrayerSettingsScreen() {
         <GlassCard padded={false}>
           {PRAYERS.map((p, i) => (
             <View key={p} style={[st.row, i > 0 && st.border]}>
+              <ArtIcon id={p} size={38} />
               <Text style={[st.rowTitle, { flex: 1 }]}>{PRAYER_LABEL[p]}</Text>
               <Toggle
                 value={s.adhan[p]}
@@ -306,6 +311,7 @@ export default function PrayerSettingsScreen() {
           <Text style={st.creditsText}>Credits & licenses</Text>
         </Pressable>
       </ScrollView>
+      </ArtClock>
     </View>
   );
 }
@@ -345,9 +351,9 @@ function ReciterRow({
 
 const st = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  content: { paddingHorizontal: 18, paddingTop: 28, paddingBottom: 60, gap: 8 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 },
-  title: { fontFamily: fonts.display, fontSize: 28, color: theme.colors.text, flex: 1 },
+  content: { ...theme.column, paddingHorizontal: 18, paddingTop: 28, paddingBottom: 60, gap: 8 },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 6 },
+  title: { fontFamily: fonts.display, fontSize: 25, lineHeight: 29, color: theme.colors.text, flex: 1 },
   close: { color: theme.colors.primary, fontWeight: "700", fontSize: 16 },
   eyebrow: { marginTop: 14, marginBottom: 4 },
   auto: { gap: 6, borderColor: "rgba(61,220,151,0.35)" },

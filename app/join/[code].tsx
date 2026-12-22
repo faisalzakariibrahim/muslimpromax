@@ -5,9 +5,10 @@ import { useSession } from "@/features/auth/useSession";
 import { Circle, joinByCode, myCircles } from "@/features/circle/circle";
 import { clearPendingInvite, parseInviteCode, savePendingInvite } from "@/features/circle/invite";
 import { useAppStore } from "@/lib/store";
-import { NightSky } from "@/lib/NightSky";
+import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { GlassButton, GradientButton } from "@/lib/glass";
-import { Icon, fonts } from "@/lib/ui";
+import { fonts } from "@/lib/ui";
 import { theme } from "@/lib/theme";
 
 const openCircle = (c?: Circle) => router.replace({ pathname: "/(tabs)/circle", params: c ? { id: c.id } : {} });
@@ -67,10 +68,12 @@ export default function JoinCircle() {
 
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
+      <EmeraldSky />
       <View style={s.body}>
         <View style={s.icon}>
-          <Icon name="circle" color={theme.colors.gold} size={52} />
+          <ArtClock>
+            <ArtIcon id="circle" size={92} />
+          </ArtClock>
         </View>
         {!code ? (
           <>

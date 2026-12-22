@@ -17,7 +17,7 @@ import {
 } from "@/features/auth/useSession";
 import { theme } from "@/lib/theme";
 import { fonts } from "@/lib/ui";
-import { NightSky } from "@/lib/NightSky";
+import { EmeraldSky } from "@/lib/EmeraldSky";
 import { GlassButton, GradientButton } from "@/lib/glass";
 import { Appear, Breathe, haptic } from "@/lib/motion";
 import { NoorLantern } from "@/features/companion/NoorLantern";
@@ -92,7 +92,7 @@ export default function Auth() {
 
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <NightSky mode="welcome" />
+      <EmeraldSky />
 
       <View style={s.top}>
         <Appear i={0} style={{ alignItems: "center" }}>
@@ -257,39 +257,23 @@ function CodeBoxes({ code, onChange, onDone }: { code: string; onChange: (c: str
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   top: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 54, gap: 4 },
-  brand: { fontSize: 12, fontWeight: "800", letterSpacing: 4, color: "rgba(245,247,255,0.7)", marginTop: 6 },
-  bottom: { paddingHorizontal: 28, paddingBottom: 40, gap: 14 },
+  brand: { fontSize: 12, fontWeight: "800", letterSpacing: 4, color: theme.colors.gold, marginTop: 6 },
+  bottom: { ...theme.column, maxWidth: 520, paddingHorizontal: 28, paddingBottom: 40, gap: 14 },
   tagline: { fontFamily: fonts.display, fontSize: 42, lineHeight: 47, color: theme.colors.text },
   sub: { fontSize: 16, lineHeight: 23, color: "rgba(245,247,255,0.8)" },
   actions: { gap: 10, marginTop: 10 },
   apple: { width: "100%", height: 54 },
-  whiteBtn: { backgroundColor: "#FFFFFF", borderRadius: 999, padding: 17, alignItems: "center" },
-  whiteText: { color: "#000", fontWeight: "600", fontSize: 17 },
-  glassBtn: {
-    backgroundColor: "rgba(245,247,255,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(245,247,255,0.2)",
-    borderRadius: 999,
-    padding: 16,
-    alignItems: "center",
-  },
-  glassText: { color: theme.colors.text, fontWeight: "600", fontSize: 16 },
-  greenBtn: { backgroundColor: theme.colors.primary, borderRadius: 999, padding: 17, alignItems: "center" },
-  greenText: { color: theme.colors.bg, fontWeight: "700", fontSize: 17 },
-  disabled: { opacity: 0.5 },
-  pressed: { transform: [{ scale: 0.98 }] },
   formTitle: { fontFamily: fonts.display, fontSize: 30, color: theme.colors.text },
   formSub: { fontSize: 15, color: "rgba(245,247,255,0.75)", marginBottom: 4 },
   input: {
-    backgroundColor: "rgba(16,23,58,0.85)",
+    backgroundColor: "rgba(8,42,31,0.85)",
     color: theme.colors.text,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: theme.colors.surface2,
+    borderColor: theme.colors.glassBorder,
     padding: 16,
     fontSize: 17,
   },
-  codeInput: { fontSize: 26, letterSpacing: 10, textAlign: "center", fontVariant: ["tabular-nums"] },
   link: { padding: 8, alignItems: "center" },
   linkText: { color: "rgba(245,247,255,0.8)", fontWeight: "600" },
   boxes: { flexDirection: "row", justifyContent: "center", gap: 8, marginVertical: 6 },
@@ -299,9 +283,9 @@ const s = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: "rgba(8,42,31,0.85)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
+    borderColor: theme.colors.glassBorder,
   },
   boxFilled: { backgroundColor: "rgba(61,220,151,0.1)", borderColor: "rgba(61,220,151,0.45)" },
   boxActive: { borderColor: theme.colors.gold, borderWidth: 1.5, shadowColor: theme.colors.gold, shadowOpacity: 0.6, shadowRadius: 10 },

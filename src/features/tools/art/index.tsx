@@ -599,6 +599,178 @@ function Support() {
   );
 }
 
+function Proof() {
+  return (
+    <>
+      <Glass id="proof" />
+      <Layer>
+        <Defs>
+          <Lin id="proof-gold" to={[1, 1]} stops={goldStops} />
+          <Lin id="proof-rug" stops={["#23A074", "#0B553B"]} />
+          <Lin id="proof-check" to={[1, 1]} stops={[C.mintLight, "#1FA673"]} />
+        </Defs>
+        <Path d="M36 22H64V76H36Z" fill="url(#proof-rug)" stroke="url(#proof-gold)" strokeWidth="1.8" />
+        <Path d="M41 71V42C41 34 48 33 50 27C52 33 59 34 59 42V71Z" fill="#06291D" stroke={C.gold} strokeWidth="1.2" />
+        <Path d="M50 41V48M46 52A4 4 0 0 0 54 52Z" stroke={C.goldLight} strokeWidth="1.2" fill={C.goldLight} />
+        <Path d="M37 76V80M41 76V80M45 76V80M50 76V80M55 76V80M59 76V80M63 76V80M37 22V18M41 22V18M45 22V18M50 22V18M55 22V18M59 22V18M63 22V18" stroke={C.goldLight} strokeWidth="1.1" />
+        <Path d="M17 31V22A6 6 0 0 1 23 16H29M71 16H77A6 6 0 0 1 83 22V31M83 67V76A6 6 0 0 1 77 82H71M29 82H23A6 6 0 0 1 17 76V67" stroke="url(#proof-gold)" strokeWidth="4" strokeLinecap="round" fill="none" />
+      </Layer>
+      <Move bob={18} period={5}>
+        <Layer>
+          <Path d="M22 49H78" stroke={C.mintLight} strokeWidth="1.6" strokeLinecap="round" opacity="0.8" />
+        </Layer>
+      </Move>
+      <Layer>
+        <Circle cx="70" cy="70" r="12" fill="url(#proof-check)" stroke="#06291D" strokeWidth="2.4" />
+        <Path d="M64.500 70.500L68.500 74.500L75.500 66.500" stroke="#04140F" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </Layer>
+    </>
+  );
+}
+
+function PrayerCircle() {
+  const person = (x: number, y: number, r: number, fill: string) => (
+    <G key={fill} fill={fill}>
+      <Circle cx={x} cy={y} r={r} />
+      <Path d={`M${x - r * 1.9} ${y + r * 3.5}C${x - r * 1.9} ${y + r * 0.9} ${x + r * 1.9} ${y + r * 0.9} ${x + r * 1.9} ${y + r * 3.5}Z`} />
+    </G>
+  );
+  return (
+    <>
+      <Glass id="circle" />
+      <Move turn="spin" period={36}>
+        <Layer>
+          <Circle cx="50" cy="50" r="38" fill="none" stroke={C.gold} strokeWidth="1.8" strokeDasharray="1 7" strokeLinecap="round" />
+        </Layer>
+      </Move>
+      <Layer>
+        <Defs>
+          <Lin id="circle-gold" stops={goldStops} />
+          <Lin id="circle-mint" stops={["#8FEBC5", "#23855F"]} />
+          <Lin id="circle-ivory" stops={["#FFFFFF", "#A9BDB6"]} />
+        </Defs>
+        {person(31, 43, 7, "url(#circle-mint)")}
+        {person(69, 43, 7, "url(#circle-ivory)")}
+        {person(50, 43, 9, "url(#circle-gold)")}
+      </Layer>
+    </>
+  );
+}
+
+function Focus() {
+  return (
+    <>
+      <Glass id="focus" />
+      <Move dim={0.6} period={3.8}>
+        <Layer>
+          <Defs>
+            <Glow id="focus-glow" color="#4FE3A6" opacity={0.5} />
+          </Defs>
+          <Circle cx="50" cy="48" r="38" fill="url(#focus-glow)" />
+        </Layer>
+      </Move>
+      <Layer>
+        <Defs>
+          <Lin id="focus-gold" to={[0.6, 1]} stops={goldStops} />
+          <Lin id="focus-shield" to={[0.6, 1]} stops={["#2FB886", "#0A4B35"]} />
+        </Defs>
+        <Path d="M50 14C59 22 69 25 80 26V50C80 68 67 80 50 88C33 80 20 68 20 50V26C31 25 41 22 50 14Z" fill="url(#focus-shield)" stroke="url(#focus-gold)" strokeWidth="3" />
+        <Path d="M50 14V88C33 80 20 68 20 50V26C31 25 41 22 50 14Z" fill="#FFFFFF" opacity="0.08" />
+      </Layer>
+      <Move turn={5} period={5} at={[50, 50]}>
+        <Layer>
+          <Path d={crescent(47, 51, 17)} fill="url(#focus-gold)" />
+          <Path d={star(60, 47, 6)} fill={C.goldLight} />
+        </Layer>
+      </Move>
+    </>
+  );
+}
+
+function Bell() {
+  return (
+    <>
+      <Glass id="bell" />
+      <Move turn={7} period={2.6} at={[50, 20]}>
+        <Layer>
+          <Defs>
+            <Lin id="bell-gold" to={[0.7, 1]} stops={goldStops} />
+          </Defs>
+          <Circle cx="50" cy="76" r="7" fill="url(#bell-gold)" />
+          <Path d="M50 18C52.500 18 54 20 54 22C66 25 71 35 71 46C71 59 74 63 79 69H21C26 63 29 59 29 46C29 35 34 25 46 22C46 20 47.500 18 50 18Z" fill="url(#bell-gold)" />
+          <Path d="M39 34C36 38 35 43 35 49" stroke="#FFFFFF" strokeOpacity="0.7" strokeWidth="3" strokeLinecap="round" fill="none" />
+          <Path d="M27 63H73" stroke="#7A5213" strokeOpacity="0.5" strokeWidth="1.6" />
+        </Layer>
+      </Move>
+      <Move dim={0.8} period={2.6}>
+        <Layer>
+          <Path d="M20 30C16 36 15 42 16 48M80 30C84 36 85 42 84 48" stroke={C.mintLight} strokeWidth="2.6" strokeLinecap="round" fill="none" />
+        </Layer>
+      </Move>
+    </>
+  );
+}
+
+function Hourglass() {
+  return (
+    <>
+      <Glass id="hour" />
+      <Layer>
+        <Defs>
+          <Lin id="hour-gold" to={[0.7, 1]} stops={goldStops} />
+          <Lin id="hour-glass" to={[1, 1]} stops={[["#C9FFE8", 0.5], ["#4FD3A0", 0.16]]} />
+        </Defs>
+        <Path d="M32 24H68V32C68 42 56 45 55 50C56 55 68 58 68 68V76H32V68C32 58 44 55 45 50C44 45 32 42 32 32Z" fill="url(#hour-glass)" stroke={C.mintLight} strokeOpacity="0.7" strokeWidth="1.4" />
+        <Path d="M38 36H62C59 42 53 45 50 48C47 45 41 42 38 36ZM36 74C37 66 45 64 50 61C55 64 63 66 64 74Z" fill="url(#hour-gold)" />
+        <Path d="M27 18H73V25H27ZM27 75H73V82H27Z" fill="url(#hour-gold)" />
+      </Layer>
+      <Move dim={0.8} period={1.8}>
+        <Layer>
+          <Path d="M50 48V62" stroke={C.goldLight} strokeWidth="1.6" strokeLinecap="round" />
+        </Layer>
+      </Move>
+    </>
+  );
+}
+
+/** A small mosque under the sky of one prayer: its colors, and where the sun or moon sits. */
+const HOUR = {
+  fajr: { sky: ["#1B1F5C", "#6A5394", "#E79C93"], sun: [50, 74, 0], glow: "#FFC9A8" },
+  dhuhr: { sky: ["#1F6FC0", "#5AA6DE", "#BDE3F2"], sun: [50, 25, 9], glow: "#FFF3BF" },
+  asr: { sky: ["#3E76B4", "#9DB4BE", "#F2CF8D"], sun: [74, 36, 9], glow: "#FFE09A" },
+  maghrib: { sky: ["#3C2C73", "#B5557A", "#F7A35E"], sun: [27, 64, 11], glow: "#FFB46A" },
+  isha: { sky: ["#050A26", "#101C4B", "#22417A"], sun: [72, 27, 0], glow: "#9FB8F0" },
+} as const;
+
+const prayerHour = (name: keyof typeof HOUR): Art =>
+  function PrayerHour() {
+    const { sky, sun, glow } = HOUR[name];
+    const [x, y, r] = sun;
+    return (
+      <>
+        <Layer>
+          <Defs>
+            <Lin id={`${name}-sky`} stops={[...sky]} />
+            <Glow id={`${name}-glow`} color={glow} opacity={0.9} />
+          </Defs>
+          <Rect width="100" height="100" fill={`url(#${name}-sky)`} />
+        </Layer>
+        <Move dim={0.45} period={5}>
+          <Layer>
+            <Circle cx={x} cy={y} r={name === "fajr" ? 42 : 26} fill={`url(#${name}-glow)`} />
+            {(name === "fajr" || name === "isha") && <Path d={star(24, 24, 6)} fill="#FFF6D8" />}
+          </Layer>
+        </Move>
+        <Layer>
+          {r > 0 && <Circle cx={x} cy={y} r={r} fill="#FFF1B8" />}
+          {name === "isha" && <Path d={crescent(72, 27, 12)} fill={C.goldLight} />}
+          <Mosque x={50} y={88} scale={1.02} fill={name === "isha" ? "#041713" : "#0B4031"} window={name === "dhuhr" || name === "asr" ? undefined : "#FFD67A"} />
+          <Rect y="87" width="100" height="13" fill={name === "isha" ? "#041713" : "#0B4031"} />
+        </Layer>
+      </>
+    );
+  };
+
 /** The app's own mark, shown larger than the tools. */
 export function LogoArt() {
   return (
@@ -651,6 +823,16 @@ export const ART = {
   premium: Premium,
   share: Share,
   support: Support,
+  proof: Proof,
+  circle: PrayerCircle,
+  focus: Focus,
+  bell: Bell,
+  hourglass: Hourglass,
+  fajr: prayerHour("fajr"),
+  dhuhr: prayerHour("dhuhr"),
+  asr: prayerHour("asr"),
+  maghrib: prayerHour("maghrib"),
+  isha: prayerHour("isha"),
 } satisfies Record<string, Art>;
 
 export type ToolId = keyof typeof ART;

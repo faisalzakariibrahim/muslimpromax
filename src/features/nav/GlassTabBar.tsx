@@ -10,11 +10,12 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { theme } from "@/lib/theme";
-import { Icon, IconName } from "@/lib/ui";
+import { Icon } from "@/lib/ui";
+import { TabGlyph, TabName } from "./TabGlyph";
 import { haptic, PressableScale, Pulse } from "@/lib/motion";
 import { PlusBadge } from "@/features/plus/PlusBadge";
 
-type Slot = { route: string; label: string; icon: IconName } | "proof";
+type Slot = { route: string; label: string; icon: TabName } | "proof";
 const SLOTS: Slot[] = [
   { route: "index", label: "Today", icon: "today" },
   { route: "circle", label: "Circle", icon: "circle" },
@@ -67,9 +68,9 @@ export function GlassTabBar({ state, emitter, navigateToTab }: BarProps) {
           {Platform.OS === "ios" ? (
             <BlurView intensity={70} tint="dark" style={StyleSheet.absoluteFill} />
           ) : (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(12,17,46,0.97)" }]} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(4,26,20,0.97)" }]} />
           )}
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(12,17,46,0.5)" }]} />
+          <LinearGradient colors={["rgba(30,62,56,0.7)", "rgba(5,30,23,0.6)", "rgba(15,104,71,0.6)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <LinearGradient colors={["rgba(255,255,255,0.12)", "rgba(255,255,255,0)"]} locations={[0, 0.6]} style={StyleSheet.absoluteFill} />
         </View>
         {!!slotW && (
@@ -89,8 +90,8 @@ export function GlassTabBar({ state, emitter, navigateToTab }: BarProps) {
               accessibilityLabel={slot.label}
               style={s.slot}
             >
-              <Icon name={slot.icon} size={22} color={i === activeSlot ? theme.colors.text : "rgba(245,247,255,0.5)"} strokeWidth={i === activeSlot ? 2 : 1.7} />
-              <Text style={[s.label, { color: i === activeSlot ? theme.colors.text : "rgba(245,247,255,0.5)" }]}>{slot.label}</Text>
+              <TabGlyph name={slot.icon} active={i === activeSlot} />
+              <Text style={[s.label, { color: i === activeSlot ? theme.colors.gold : "rgba(226,246,238,0.72)" }]}>{slot.label}</Text>
             </Pressable>
           )
         )}
@@ -112,7 +113,7 @@ export function GlassTabBar({ state, emitter, navigateToTab }: BarProps) {
           </LinearGradient>
         </PressableScale>
         <View pointerEvents="none" style={s.fabBadge}>
-          <PlusBadge small style={{ borderWidth: 1.5, borderColor: "#0B1030" }} />
+          <PlusBadge small style={{ borderWidth: 1.5, borderColor: "#06281E" }} />
         </View>
       </View>
     </View>
@@ -127,7 +128,7 @@ const s = StyleSheet.create({
     borderRadius: 34,
     flexDirection: "row",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
+    borderColor: "rgba(178,255,224,0.28)",
     shadowColor: "#000",
     shadowOpacity: 0.45,
     shadowRadius: 24,
@@ -136,8 +137,8 @@ const s = StyleSheet.create({
   },
   clip: { borderRadius: 34, overflow: "hidden" },
   pillWrap: { position: "absolute", top: 7, bottom: 7, paddingHorizontal: 5 },
-  pill: { flex: 1, borderRadius: 26, backgroundColor: "rgba(255,255,255,0.1)", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
-  slot: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3 },
+  pill: { flex: 1, borderRadius: 26, backgroundColor: "rgba(120,240,190,0.13)", borderWidth: 1, borderColor: "rgba(178,255,224,0.2)" },
+  slot: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
   label: { fontSize: 10.5, fontWeight: "600", letterSpacing: 0.2 },
   fabWrap: { position: "absolute", top: -22, alignSelf: "center", alignItems: "center", justifyContent: "center" },
   fabGlow: { position: "absolute", width: 86, height: 86, borderRadius: 43 },
@@ -150,6 +151,6 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 3,
-    borderColor: "#0B1030",
+    borderColor: "#06281E",
   },
 });

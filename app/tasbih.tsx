@@ -46,7 +46,8 @@ import {
   saveFeedbackPrefs,
   type FeedbackPrefs,
 } from "@/features/content/tasbihFeedback";
-import { NightSky } from "@/lib/NightSky";
+import { EmeraldSky } from "@/lib/EmeraldSky";
+import { BackButton } from "@/features/content/ContentHeader";
 
 const AREA_H = 440;
 const FADE = 62;
@@ -93,10 +94,10 @@ export default function Tasbih() {
   const [matId, setMatId] = useState<MaterialId>("olive");
   const [fb, setFb] = useState<FeedbackPrefs>({ sound: true, haptics: true });
   const [areaH, setAreaH] = useState(AREA_H);
-  const fadeTopId = useSvgId("tasbih-fade-top-");
+  const cordId = useSvgId("cord-");
   /** Extra room above/below the 440pt frame on taller screens; beads fill it too. */
   const margin = Math.max(0, (areaH - AREA_H) / 2);
-  const fadeBottomId = useSvgId("tasbih-fade-bottom-");
+  const areaSpan = AREA_H + 2 * margin;
   const [picker, setPicker] = useState(false);
   const [customText, setCustomText] = useState("");
   const [customTarget, setCustomTarget] = useState(33);
@@ -294,11 +295,9 @@ export default function Tasbih() {
 
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
+      <EmeraldSky />
       <View style={s.header}>
-        <Pressable onPress={() => router.back()} style={s.back} accessibilityRole="button" accessibilityLabel="Back">
-          <Text style={s.backText}>‹</Text>
-        </Pressable>
+        <BackButton />
         <View style={{ flex: 1 }}>
           <Text style={s.h1}>Tasbih</Text>
           <Text style={s.headSub}>
@@ -351,11 +350,24 @@ export default function Tasbih() {
         {/* The bead string is laid out in a fixed 440pt frame, centred in
             whatever height the screen leaves, so small phones keep the footer. */}
         <View style={[s.frame, { top: (areaH - AREA_H) / 2 }]} pointerEvents="box-none">
-        <View style={[s.cord, { backgroundColor: m.cord, top: -margin, bottom: -margin }]} />
+        {/* The string and its beads fade out at both ends. */}
+        <Svg width={2} height={areaSpan} style={[s.cord, { top: -margin }]} pointerEvents="none">
+          <Defs>
+            <LinearGradient id={cordId} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset={0} stopColor={m.cord} stopOpacity={0} />
+              <Stop offset={FADE / areaSpan} stopColor={m.cord} />
+              <Stop offset={1 - FADE / areaSpan} stopColor={m.cord} />
+              <Stop offset={1} stopColor={m.cord} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={2} height={areaSpan} fill={`url(#${cordId})`} />
+        </Svg>
         {items.map((it, k) => {
           const top = geo.tops[k];
           if (top < -margin - 80 || top > AREA_H + margin + 80) return null;
-          const [w] = BEAD_SIZE[it.k];
+          const [w, h] = BEAD_SIZE[it.k];
+          const start = -margin - top;
+          const end = AREA_H + margin - h - top;
           return (
             <Animated.View
               key={k}
@@ -366,6 +378,11 @@ export default function Tasbih() {
                   top,
                   marginLeft: -w / 2,
                   shadowColor: m.glow ? m.glow : "#000",
+                  opacity: off(k).interpolate({
+                    inputRange: [start, start + FADE, end - FADE, end],
+                    outputRange: [0, 1, 1, 0],
+                    extrapolate: "clamp",
+                  }),
                   transform: [{ translateY: off(k) }],
                 },
               ]}
@@ -375,23 +392,10 @@ export default function Tasbih() {
           );
         })}
 
-        {/* Fade the string into the background at both ends. */}
         <Svg
-          style={{ position: "absolute", left: 0, right: 0, top: -margin, height: AREA_H + 2 * margin }}
+          style={{ position: "absolute", left: 0, right: 0, top: -margin, height: areaSpan }}
           pointerEvents="none"
         >
-          <Defs>
-            <LinearGradient id={fadeTopId} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset={0} stopColor={theme.colors.bg} stopOpacity={1} />
-              <Stop offset={1} stopColor={theme.colors.bg} stopOpacity={0} />
-            </LinearGradient>
-            <LinearGradient id={fadeBottomId} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset={0} stopColor={theme.colors.bg} stopOpacity={0} />
-              <Stop offset={1} stopColor={theme.colors.bg} stopOpacity={1} />
-            </LinearGradient>
-          </Defs>
-          <Rect x={0} y={0} width="100%" height={FADE} fill={`url(#${fadeTopId})`} />
-          <Rect x={0} y={AREA_H + 2 * margin - FADE} width="100%" height={FADE} fill={`url(#${fadeBottomId})`} />
           <Line x1="38%" x2="62%" y1={GAP_TOP + margin} y2={GAP_TOP + margin} stroke="rgba(244,205,126,0.22)" strokeDasharray="3 3" />
           <Line x1="38%" x2="62%" y1={GAP_BOTTOM + margin} y2={GAP_BOTTOM + margin} stroke="rgba(244,205,126,0.22)" strokeDasharray="3 3" />
         </Svg>
@@ -544,31 +548,24 @@ export default function Tasbih() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  header: { paddingTop: 58, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 12 },
-  back: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.surface2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backText: { color: theme.colors.text, fontSize: 22, marginTop: -2 },
+  header: { ...theme.column, paddingTop: 58, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 12 },
   h1: { fontFamily: fonts.display, fontSize: 26, lineHeight: 30, color: theme.colors.text },
-  headSub: { fontSize: 13, color: "rgba(245,247,255,0.6)" },
+  headSub: { fontSize: 13, color: theme.colors.gold },
   mats: { flexDirection: "row", gap: 4 },
   matRing: { padding: 2, borderRadius: 15, borderWidth: 2, borderColor: "transparent" },
   matDot: { width: 20, height: 20, borderRadius: 10 },
 
   card: {
     marginTop: 14,
-    marginHorizontal: 20,
+    width: "90%",
+    maxWidth: 720,
+    alignSelf: "center",
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 22,
-    backgroundColor: "rgba(16,23,58,0.7)",
+    backgroundColor: "rgba(8,42,31,0.8)",
     borderWidth: 1,
-    borderColor: "rgba(245,247,255,0.08)",
+    borderColor: theme.colors.glassBorder,
     alignItems: "center",
     gap: 4,
   },
@@ -581,9 +578,9 @@ const s = StyleSheet.create({
   rule: { fontSize: 12, color: "rgba(245,247,255,0.6)" },
   change: { fontSize: 12, color: theme.colors.primary, fontWeight: "700" },
 
-  area: { flex: 1, minHeight: 260, overflow: "hidden" },
+  area: { ...theme.column, flex: 1, minHeight: 260, overflow: "hidden" },
   frame: { position: "absolute", left: 0, right: 0, height: AREA_H },
-  cord: { position: "absolute", left: "50%", marginLeft: -1, width: 2, top: 0, bottom: 0 },
+  cord: { position: "absolute", left: "50%", marginLeft: -1 },
   bead: {
     position: "absolute",
     left: "50%",
@@ -591,10 +588,10 @@ const s = StyleSheet.create({
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 3 },
   },
-  countBox: { position: "absolute", right: 18, top: 166, width: 110, alignItems: "flex-end" },
+  countBox: { position: "absolute", right: "5%", top: 166, width: 110, alignItems: "flex-end" },
   big: { fontFamily: fonts.display, fontSize: 56, lineHeight: 60, color: theme.colors.text, fontVariant: ["tabular-nums"] },
   of: { fontSize: 14, color: "rgba(245,247,255,0.55)", fontWeight: "600" },
-  phaseBox: { position: "absolute", left: 18, top: 178, width: 110, gap: 4 },
+  phaseBox: { position: "absolute", left: "5%", top: 178, width: 110, gap: 4 },
   phase: { fontSize: 11, letterSpacing: 1, textTransform: "uppercase", fontWeight: "700" },
   phaseSub: { fontSize: 13, lineHeight: 17, color: "rgba(245,247,255,0.65)" },
   hint: { position: "absolute", left: 0, right: 0, bottom: 14, textAlign: "center", fontSize: 12, color: "rgba(245,247,255,0.55)" },
@@ -604,7 +601,7 @@ const s = StyleSheet.create({
     left: 24,
     right: 24,
     top: 110,
-    backgroundColor: "rgba(16,23,58,0.96)",
+    backgroundColor: "rgba(8,42,31,0.96)",
     borderWidth: 1,
     borderColor: "rgba(244,205,126,0.35)",
     borderRadius: 26,
@@ -619,7 +616,7 @@ const s = StyleSheet.create({
   doneBtn: { flex: 1, borderRadius: 999, padding: 13, alignItems: "center" },
   doneBtnText: { fontWeight: "700", fontSize: 14, color: theme.colors.text },
 
-  footer: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingBottom: 34 },
+  footer: { ...theme.column, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingBottom: 34 },
   chip: { backgroundColor: theme.colors.surface2, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 12 },
   iconChip: { width: 42, alignItems: "center", paddingHorizontal: 0 },
   chipOff: { textDecorationLine: "line-through" },
@@ -630,7 +627,12 @@ const s = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)" },
   sheet: {
     maxHeight: "80%",
-    backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)",
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorder,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingTop: 12,

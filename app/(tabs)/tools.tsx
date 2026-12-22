@@ -4,7 +4,6 @@ import { router, useFocusEffect } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import * as Location from "expo-location";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg from "react-native-svg";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 import { theme } from "@/lib/theme";
 import { Icon, fonts } from "@/lib/ui";
@@ -18,7 +17,8 @@ import { getPrayerSettings, toConfig } from "@/features/prayer/prayerSettings";
 import { cardinal, norm } from "@/features/qibla/qibla";
 import { loadToday } from "@/features/content/tasbih";
 import { LogoArt } from "@/features/tools/art";
-import { Mosque } from "@/features/tools/art/kit";
+import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { Tool, ToolGrid } from "@/features/tools/ToolGrid";
 import { loadOrder, mergeOrder, resetOrder, saveOrder } from "@/features/tools/order";
 import ScreenTime from "@modules/screen-time";
@@ -43,7 +43,6 @@ export default function Tools() {
   const [counted, setCounted] = useState(0);
   const [order, setOrder] = useState<string[] | null>(null);
   const [editing, setEditing] = useState(false);
-  const [active, setActive] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -57,7 +56,6 @@ export default function Tools() {
   useFocusEffect(
     useCallback(() => {
       let here = true;
-      setActive(true);
       const refresh = async () => {
         loadToday().then((n) => here && setCounted(n));
         // Only if location is already allowed (no prompt from here).
@@ -75,7 +73,6 @@ export default function Tools() {
       return () => {
         here = false;
         clearInterval(timer);
-        setActive(false);
         setEditing(false);
       };
     }, [])
@@ -137,15 +134,9 @@ export default function Tools() {
 
   return (
     <View style={s.wrap}>
-      <LinearGradient colors={["#0B4A36", "#05261D", "#03130F"]} locations={[0, 0.45, 1]} start={{ x: 1, y: 0 }} end={{ x: 0.3, y: 1 }} style={StyleSheet.absoluteFill} />
-      <View style={s.skyline}>
-        <Svg width="100%" height="100%" viewBox="0 0 400 100" preserveAspectRatio="xMidYMax slice">
-          <Mosque x={70} y={100} scale={1.3} fill="#0A2C22" />
-          <Mosque x={205} y={100} scale={1.9} fill="#082219" />
-          <Mosque x={335} y={100} scale={1.4} fill="#0A2C22" />
-        </Svg>
-      </View>
+      <EmeraldSky />
 
+      <ArtClock>
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
           <View style={s.header}>
@@ -178,7 +169,7 @@ export default function Tools() {
         </Appear>
 
         <Appear i={1}>
-          {order && <ToolGrid {...{ tools, order, editing, active, art }} onReorder={reorder} onEdit={startEditing} />}
+          {order && <ToolGrid {...{ tools, order, editing, art }} onReorder={reorder} onEdit={startEditing} />}
         </Appear>
 
         {/* Salah Focus hero */}
@@ -186,16 +177,14 @@ export default function Tools() {
           <PressableScale onPress={() => router.navigate("/focus")} accessibilityRole="button" accessibilityLabel={`Salah Focus. ${focusSub}`}>
             <View style={s.hero}>
               <LinearGradient
-                colors={["#2B2470", "#1A3E66", "#155A5A"]}
+                colors={["#0F6B4A", "#0A3D2D", "#3B3A1E"]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
               <LinearGradient colors={["rgba(255,255,255,0.14)", "rgba(255,255,255,0)"]} locations={[0, 0.5]} style={StyleSheet.absoluteFill} />
               <Text style={s.heroAr}>تركيز</Text>
-              <View style={s.heroIcon}>
-                <Icon name="focus" size={26} color={theme.colors.primary} strokeWidth={2} />
-              </View>
+              <ArtIcon id="focus" size={56} />
               <View style={{ gap: 4 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <Text style={s.heroTitle}>Salah Focus</Text>
@@ -214,7 +203,7 @@ export default function Tools() {
         <Appear i={3}>
           <PressableScale onPress={go("/verify")} accessibilityRole="button" accessibilityLabel="Proof Mode. Verify a prayer with a photo">
             <GlassCard style={s.proof} radius={24}>
-              <Icon name="proof" size={26} color={theme.colors.gold} strokeWidth={1.9} />
+              <ArtIcon id="proof" size={48} />
               <View style={{ flex: 1, gap: 2 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <Text style={s.proofTitle}>Proof Mode</Text>
@@ -227,6 +216,7 @@ export default function Tools() {
           </PressableScale>
         </Appear>
       </ScrollView>
+      </ArtClock>
 
       {toast && (
         <Animated.View entering={FadeInDown.springify().damping(16)} exiting={FadeOutDown.duration(200)} style={s.toastWrap} pointerEvents="none">
@@ -243,7 +233,6 @@ export default function Tools() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: "#03130F" },
-  skyline: { position: "absolute", left: 0, right: 0, bottom: 0, height: 190, pointerEvents: "none" },
   content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 16, paddingTop: 60, paddingBottom: 130, gap: 18 },
   header: { flexDirection: "row", alignItems: "center", gap: 16 },
   logo: {
@@ -273,16 +262,6 @@ const s = StyleSheet.create({
     justifyContent: "flex-end",
   },
   heroAr: { position: "absolute", right: 18, top: 6, fontSize: 64, color: "rgba(255,255,255,0.08)" },
-  heroIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(61,220,151,0.16)",
-    borderWidth: 1,
-    borderColor: "rgba(61,220,151,0.45)",
-  },
   heroTitle: { fontFamily: fonts.display, fontSize: 26, color: theme.colors.text },
   heroSub: { fontSize: 14, color: "rgba(245,247,255,0.78)", marginRight: 92 },
   heroCta: {

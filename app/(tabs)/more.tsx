@@ -1,13 +1,14 @@
 import { useCallback, useState } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import { theme } from "@/lib/theme";
 import { supabase } from "@/lib/supabase";
 import { MARKS } from "@/lib/skin";
 import { Toggle, Eyebrow, Icon, fonts } from "@/lib/ui";
-import { NightSky } from "@/lib/NightSky";
+import { EmeraldSky } from "@/lib/EmeraldSky";
 import { GlassCard, GlassButton } from "@/lib/glass";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
+import type { ToolId } from "@/features/tools/art";
 import { PlanCompare, EarlyAccessNote } from "@/features/plus/PlusBadge";
 import { VoiceSettings } from "@/features/notifications/VoiceSettings";
 import { Appear, PressableScale, haptic } from "@/lib/motion";
@@ -87,7 +88,8 @@ export default function More() {
 
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
+      <EmeraldSky />
+      <ArtClock>
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
           <GlassCard style={s.profile} radius={28}>
@@ -116,17 +118,14 @@ export default function More() {
               accessibilityRole="button"
               accessibilityLabel="Try Plus free for 7 days"
             >
-              <View style={s.upsell}>
-                <LinearGradient colors={["#3A2C5E", "#4A3A3A", "#5C4426"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-                <View style={s.upsellIcon}>
-                  <Icon name="sparkle" size={22} color={theme.colors.gold} strokeWidth={1.8} />
-                </View>
+              <GlassCard style={s.upsell} radius={24} tint="rgba(244,205,126,0.14)">
+                <ArtIcon id="premium" size={48} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={s.upsellTitle}>Try Plus free for 7 days</Text>
                   <Text style={s.upsellSub}>Proof Mode, Brick Mode, unlimited circles</Text>
                 </View>
                 <Icon name="chevron" size={16} color={theme.colors.gold} strokeWidth={2.2} />
-              </View>
+              </GlassCard>
             </PressableScale>
           </Appear>
         )}
@@ -150,13 +149,13 @@ export default function More() {
         <Appear i={3}>
           <Eyebrow style={{ marginTop: 6, marginBottom: 8 }}>Reminders</Eyebrow>
           <GlassCard padded={false}>
-            <Row title="Prayer times & adhan" sub="Method, Asr time, adjustments, reciters" onPress={() => router.push("/prayer-settings")}>
+            <Row art="salat" title="Prayer times & adhan" sub="Method, Asr time, adjustments, reciters" onPress={() => router.push("/prayer-settings")}>
               <Icon name="chevron" size={14} color="rgba(245,247,255,0.5)" strokeWidth={2} />
             </Row>
-            <Row title="Prayer reminders" sub="Alerts with “I prayed” and “Verify now”">
+            <Row art="bell" title="Prayer reminders" sub="Alerts with “I prayed” and “Verify now”">
               <Toggle value={notify} onPress={toggleNotify} accessibilityLabel="Prayer reminders" />
             </Row>
-            <Row title="Heads-up before prayer" sub="A quiet alert before each salah" onPress={notify ? cycleReminder : undefined} dim={!notify} last>
+            <Row art="hourglass" title="Heads-up before prayer" sub="A quiet alert before each salah" onPress={notify ? cycleReminder : undefined} dim={!notify} last>
               <View style={s.valuePill}>
                 <Text style={s.value}>{reminder ? `${reminder} min` : "Off"}</Text>
               </View>
@@ -175,10 +174,10 @@ export default function More() {
         <Appear i={3}>
           <Eyebrow style={{ marginTop: 6, marginBottom: 8 }}>Modes</Eyebrow>
           <GlassCard padded={false}>
-            <Row title="Period Pause" sub="Hold your streak and silence reminders. No guilt.">
+            <Row art="evening" title="Period Pause" sub="Hold your streak and silence reminders. No guilt.">
               <Toggle value={paused} onPress={togglePause} activeColor={theme.colors.gold} accessibilityLabel="Period Pause" />
             </Row>
-            <Row title="Ramadan mode" sub="Iftar and suhoor countdowns on Today" last>
+            <Row art="fasting" title="Ramadan mode" sub="Iftar and suhoor countdowns on Today" last>
               <Toggle value={ramadan} onPress={toggleRamadan} accessibilityLabel="Ramadan mode" />
             </Row>
           </GlassCard>
@@ -193,11 +192,13 @@ export default function More() {
           </Pressable>
         </Appear>
       </ScrollView>
+      </ArtClock>
     </View>
   );
 }
 
 function Row({
+  art,
   title,
   sub,
   children,
@@ -205,6 +206,7 @@ function Row({
   dim,
   last,
 }: {
+  art: ToolId;
   title: string;
   sub: string;
   children: React.ReactNode;
@@ -219,6 +221,7 @@ function Row({
       accessibilityRole={onPress ? "button" : undefined}
       style={[s.row, !last && s.rowBorder, dim && { opacity: 0.5 }]}
     >
+      <ArtIcon id={art} size={42} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={s.rowTitle}>{title}</Text>
         <Text style={s.rowSub}>{sub}</Text>
@@ -230,13 +233,13 @@ function Row({
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  content: { paddingHorizontal: 18, paddingTop: 64, paddingBottom: 130, gap: 12 },
+  content: { ...theme.column, paddingHorizontal: 18, paddingTop: 64, paddingBottom: 130, gap: 12 },
   profile: { flexDirection: "row", alignItems: "center", gap: 14, padding: 18 },
   avatarRing: { width: 60, height: 60, borderRadius: 30, borderWidth: 1.5, padding: 3 },
   avatar: { flex: 1, borderRadius: 26, alignItems: "center", justifyContent: "center" },
   avatarText: { color: theme.colors.bg, fontWeight: "800", fontSize: 22 },
   name: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: theme.colors.text },
-  plan: { fontSize: 13, color: "rgba(245,247,255,0.6)" },
+  plan: { fontSize: 13, color: theme.colors.gold },
   planTitle: { fontFamily: fonts.display, fontSize: 20, color: theme.colors.text },
   streak: {
     alignItems: "center",
@@ -251,22 +254,10 @@ const s = StyleSheet.create({
   streakNum: { color: theme.colors.gold, fontWeight: "800", fontSize: 16, fontVariant: ["tabular-nums"] },
 
   upsell: {
-    overflow: "hidden",
-    borderRadius: 24,
-    padding: 16,
-    borderWidth: 1,
     borderColor: "rgba(244,205,126,0.4)",
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-  },
-  upsellIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(244,205,126,0.14)",
   },
   upsellTitle: { fontWeight: "800", color: theme.colors.gold, fontSize: 15 },
   upsellSub: { fontSize: 13, color: "rgba(245,247,255,0.75)" },

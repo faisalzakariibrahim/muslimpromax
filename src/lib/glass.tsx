@@ -1,6 +1,6 @@
 /**
- * Frosted glass surfaces and buttons for the night-sky design.
- * iOS gets a real blur; Android/web get a tinted translucent fill.
+ * Emerald glass surfaces and buttons, matching the Tools icons.
+ * iOS gets a real blur; Android/web get a more solid fill.
  */
 import { ReactNode } from "react";
 import { Platform, StyleSheet, Text, View, ViewStyle, StyleProp, TextStyle } from "react-native";
@@ -18,6 +18,7 @@ export function GlassCard({
   tint,
   radius = theme.radius.lg,
   padded = true,
+  solid,
 }: {
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -26,20 +27,30 @@ export function GlassCard({
   tint?: string;
   radius?: number;
   padded?: boolean;
+  /** Skips the blur. For rows in long lists. */
+  solid?: boolean;
 }) {
+  const blur = BLUR && !solid;
   return (
     <View style={[g.card, { borderRadius: radius }, padded && g.pad, style]}>
-      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: "hidden" }]} pointerEvents="none">
-        {BLUR ? (
-          <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />
-        ) : (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(16,23,58,0.72)" }]} />
-        )}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: tint ?? theme.colors.glass }]} />
-        {/* Light catching the top edge. */}
+      {/* zIndex keeps the glass behind icons placed straight in a card (web draws those underneath). */}
+      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: "hidden", zIndex: -1 }]} pointerEvents="none">
+        {blur && <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />}
+        {/* Dark glass with green light pooling in the bottom corner. */}
         <LinearGradient
-          colors={["rgba(255,255,255,0.10)", "rgba(255,255,255,0)"]}
-          locations={[0, 0.5]}
+          colors={["rgb(24,52,48)", "rgb(6,30,24)", "rgb(6,40,29)", "rgb(13,92,63)"]}
+          locations={[0, 0.4, 0.68, 1]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[StyleSheet.absoluteFill, { opacity: blur ? 0.72 : 0.94 }]}
+        />
+        {tint && <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />}
+        {/* Gloss from the top left. */}
+        <LinearGradient
+          colors={["rgba(255,255,255,0.15)", "rgba(255,255,255,0.03)", "rgba(255,255,255,0)"]}
+          locations={[0, 0.32, 0.5]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0.7, y: 1 }}
           style={StyleSheet.absoluteFill}
         />
       </View>
@@ -81,6 +92,7 @@ export function GradientButton({
       style={[g.btnShadow, { shadowColor: colors[1] }, style]}
     >
       <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={g.btn}>
+        <LinearGradient colors={["rgba(255,255,255,0.42)", "rgba(255,255,255,0)"]} style={g.shine} />
         {icon}
         <Text style={[g.btnText, textStyle]}>{label}</Text>
       </LinearGradient>
@@ -117,10 +129,11 @@ export function GlassButton({
 }
 
 const g = StyleSheet.create({
-  card: { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: theme.colors.glassBorder, overflow: "visible" },
+  card: { borderWidth: 1, borderColor: theme.colors.glassBorder, overflow: "visible" },
   pad: { padding: 16 },
   btnShadow: { borderRadius: 999, shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } },
-  btn: { borderRadius: 999, paddingVertical: 17, paddingHorizontal: 22, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
+  btn: { borderRadius: 999, paddingVertical: 17, paddingHorizontal: 22, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, overflow: "hidden" },
+  shine: { position: "absolute", left: 0, right: 0, top: 0, height: "55%", pointerEvents: "none" },
   btnText: { color: theme.colors.bg, fontWeight: "700", fontSize: 17, letterSpacing: 0.2 },
   glassBtn: { paddingVertical: 16, paddingHorizontal: 22, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
   glassText: { color: theme.colors.text, fontWeight: "600", fontSize: 16 },

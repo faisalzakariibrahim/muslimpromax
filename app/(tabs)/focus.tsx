@@ -7,7 +7,7 @@ import ScreenTime from "@modules/screen-time";
 import { prayerTimesFor, DEFAULT_CONFIG, PRAYERS, PrayerName, currentPrayer } from "@/lib/prayerTimes";
 import { getPrayerConfig } from "@/features/prayer/prayerSettings";
 import { PRAYER_LABEL } from "@/lib/skin";
-import { Icon, Toggle, fonts } from "@/lib/ui";
+import { Toggle, fonts } from "@/lib/ui";
 import {
   ensureAuthorized,
   chooseBlockedApps,
@@ -20,7 +20,9 @@ import {
   FocusMode,
 } from "@/features/blocking/salahFocus";
 import { usePlus, canUse } from "@/features/plus/plus";
-import { NightSky } from "@/lib/NightSky";
+import { EmeraldSky } from "@/lib/EmeraldSky";
+import { GlassCard, GradientButton } from "@/lib/glass";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { PlusBadge } from "@/features/plus/PlusBadge";
 
 const WINDOW_MIN = DEFAULT_CONFIG.focusMinutes;
@@ -117,28 +119,22 @@ export default function Focus() {
   if (!supported) {
     return (
       <View style={[s.wrap, s.center]}>
-        <NightSky mode="night" />
-        <View style={s.iconTile}>
-          <Icon name="focus" color={theme.colors.primary} size={26} />
-        </View>
+        <EmeraldSky />
+        <ArtClock>
+          <ArtIcon id="focus" size={84} />
+        </ArtClock>
         <Text style={s.title}>App blocking needs the installed app</Text>
         <Text style={[s.p, { textAlign: "center" }]}>
           Locking apps at salah uses Apple's Screen Time, which only works in the installed iPhone app, not in Expo Go,
           the Simulator or Android.
         </Text>
-        <View style={s.proofCard}>
+        <GlassCard style={s.proofCard}>
           <Text style={s.proofTitle}>Proof Mode works here</Text>
           <Text style={[s.p, { textAlign: "center" }]}>
             Prayed? Take a photo of your prayer spot and the current salah is logged as verified.
           </Text>
-          <Pressable
-            onPress={() => router.push("/verify")}
-            accessibilityRole="button"
-            style={({ pressed }) => [s.proofBtn, pressed && { opacity: 0.85 }]}
-          >
-            <Text style={s.proofBtnText}>Verify a prayer with a photo</Text>
-          </Pressable>
-        </View>
+          <GradientButton label="Verify a prayer with a photo" onPress={() => router.push("/verify")} style={{ marginTop: 4 }} textStyle={{ fontSize: 15 }} />
+        </GlassCard>
       </View>
     );
   }
@@ -164,10 +160,13 @@ export default function Focus() {
 
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
+      <EmeraldSky />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <ArtClock>
+              <ArtIcon id="focus" size={48} />
+            </ArtClock>
             <Text style={s.h1}>Salah Focus</Text>
             <PlusBadge />
           </View>
@@ -175,7 +174,7 @@ export default function Focus() {
         </View>
 
         {/* Status hero */}
-        <View style={[s.card, s.hero, locked && { borderColor: "rgba(244,205,126,0.4)" }]}>
+        <GlassCard style={[s.hero, locked && { borderColor: "rgba(244,205,126,0.5)" }]}>
           <View style={s.between}>
             <View style={s.heroTitleRow}>
               <View style={[s.heroDot, { backgroundColor: heroDot, borderColor: heroRing }]} />
@@ -220,22 +219,18 @@ export default function Focus() {
             <Stat n={`${Math.round(counters.blockedSeconds / 60)}m`} label="in blocked apps" />
           </View>
 
-          <Pressable
-            onPress={toggleArm}
-            accessibilityRole="button"
-            style={[s.arm, armed > 0 ? s.armOff : s.armOn]}
-          >
-            <Text style={[s.armText, { color: armed > 0 ? "rgba(245,247,255,0.7)" : theme.colors.bg }]}>
-              {armed > 0 ? "Turn off scheduled focus" : "Arm for today · 5 windows"}
-            </Text>
-          </Pressable>
-        </View>
+          {armed > 0 ? (
+            <Pressable onPress={toggleArm} accessibilityRole="button" style={s.armOff}>
+              <Text style={s.armText}>Turn off scheduled focus</Text>
+            </Pressable>
+          ) : (
+            <GradientButton label="Arm for today · 5 windows" onPress={toggleArm} textStyle={{ fontSize: 15 }} />
+          )}
+        </GlassCard>
 
         {/* Screen Time permission */}
-        <View style={[s.card, s.rowCard]}>
-          <View style={s.iconTile}>
-            <Icon name="focus" color={theme.colors.primary} size={20} />
-          </View>
+        <GlassCard style={s.rowCard}>
+          <ArtIcon id="hourglass" size={42} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={s.cardTitle}>Screen Time</Text>
             <Text style={s.sub}>{authorized ? "Allowed" : "Needed to lock apps"}</Text>
@@ -245,10 +240,11 @@ export default function Focus() {
               <Text style={s.smallBtnText}>Allow</Text>
             </Pressable>
           )}
-        </View>
+        </GlassCard>
 
         {/* Blocked selection — Apple's private picker; we only ever see counts. */}
-        <Pressable onPress={pick} accessibilityRole="button" style={[s.card, s.rowCard]}>
+        <Pressable onPress={pick} accessibilityRole="button">
+          <GlassCard style={s.rowCard}>
           <View style={s.iconTile}>
             <Text style={s.count}>{blocked}</Text>
           </View>
@@ -257,10 +253,11 @@ export default function Focus() {
             <Text style={s.sub}>{selText}</Text>
           </View>
           <Text style={s.edit}>Edit</Text>
+          </GlassCard>
         </Pressable>
 
         {/* Unlock method */}
-        <View style={[s.card, { gap: 12 }]}>
+        <GlassCard style={{ gap: 12 }}>
           <Text style={s.cardTitle}>Unlock with</Text>
           <View style={{ flexDirection: "row", gap: 10 }}>
             <ModeChip label="Honor" sub="Tap “I prayed”" active={mode === "honor"} onPress={() => toggleMode("honor")} />
@@ -271,16 +268,16 @@ export default function Focus() {
               <Text style={s.ghostText}>Try Proof Mode now</Text>
             </Pressable>
           )}
-        </View>
+        </GlassCard>
 
         {/* Brick Mode */}
-        <View style={[s.card, s.rowCard]}>
+        <GlassCard style={s.rowCard}>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={[s.cardTitle, { fontWeight: "700", fontSize: 16 }]}>Brick Mode{plusTag}</Text>
             <Text style={s.sub}>Block everything now for deep focus.</Text>
           </View>
           <Toggle value={brick} onPress={toggleBrick} accessibilityLabel="Brick Mode" />
-        </View>
+        </GlassCard>
       </ScrollView>
 
       {toast && (
@@ -330,28 +327,22 @@ const s = StyleSheet.create({
   proofCard: {
     marginTop: 18,
     alignSelf: "stretch",
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderRadius: 22,
+    maxWidth: 440,
     padding: 18,
     gap: 10,
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(61,220,151,0.3)",
   },
   proofTitle: { fontWeight: "700", fontSize: 16, color: theme.colors.text },
-  proofBtn: { backgroundColor: theme.colors.primary, borderRadius: 999, paddingVertical: 14, paddingHorizontal: 22, marginTop: 4 },
-  proofBtnText: { color: theme.colors.bg, fontWeight: "700", fontSize: 15 },
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   center: { justifyContent: "center", alignItems: "center", padding: 24, gap: 10 },
-  content: { paddingHorizontal: 20, paddingTop: 62, paddingBottom: 120, gap: 12 },
+  content: { ...theme.column, paddingHorizontal: 20, paddingTop: 62, paddingBottom: 120, gap: 12 },
   h1: { fontFamily: fonts.display, fontSize: 32, color: theme.colors.text },
   title: { color: theme.colors.text, fontSize: 20, fontWeight: "700", textAlign: "center" },
   p: { color: "rgba(245,247,255,0.7)", fontSize: 14, lineHeight: 20 },
   faint: { fontSize: 13, color: "rgba(245,247,255,0.5)" },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
 
-  card: { backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)", borderRadius: 24, padding: 16 },
-  hero: { padding: 18, gap: 16, borderWidth: 1, borderColor: "transparent" },
+  hero: { padding: 18, gap: 16 },
   heroTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   heroDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 4 },
   heroTitle: { fontWeight: "700", fontSize: 16, color: theme.colors.text },
@@ -366,10 +357,8 @@ const s = StyleSheet.create({
   statN: { fontSize: 20, fontWeight: "800", color: theme.colors.text },
   statLabel: { fontSize: 13, color: "rgba(245,247,255,0.7)" },
 
-  arm: { borderRadius: 999, padding: 14, alignItems: "center", borderWidth: 1 },
-  armOn: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
-  armOff: { backgroundColor: "transparent", borderColor: theme.colors.surface2 },
-  armText: { fontWeight: "700" },
+  armOff: { borderRadius: 999, padding: 14, alignItems: "center", borderWidth: 1, borderColor: theme.colors.glassBorder },
+  armText: { fontWeight: "700", color: "rgba(245,247,255,0.75)" },
 
   rowCard: { flexDirection: "row", alignItems: "center", gap: 14 },
   iconTile: {

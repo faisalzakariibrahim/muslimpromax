@@ -8,7 +8,10 @@ import { theme } from "@/lib/theme";
 import { fonts } from "@/lib/ui";
 import { qiblaDirection } from "@/lib/prayerTimes";
 import { distanceToKaabaKm, cardinal, guidance, formatCoords, norm } from "@/features/qibla/qibla";
-import { NightSky } from "@/lib/NightSky";
+import { EmeraldSky } from "@/lib/EmeraldSky";
+import { GlassCard } from "@/lib/glass";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
+import { BackButton } from "@/features/content/ContentHeader";
 
 const DIAL = 300;
 const C = DIAL / 2;
@@ -76,11 +79,12 @@ export default function Qibla() {
 
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
+      <EmeraldSky />
       <View style={s.header}>
-        <Pressable onPress={() => router.back()} style={s.back} accessibilityRole="button" accessibilityLabel="Back">
-          <Text style={s.backText}>‹</Text>
-        </Pressable>
+        <BackButton />
+        <ArtClock>
+          <ArtIcon id="qibla" size={44} />
+        </ArtClock>
         <View>
           <Text style={s.h1}>Qibla</Text>
           <Text style={s.headSub}>
@@ -95,65 +99,67 @@ export default function Qibla() {
         ) : (
           <>
             <View style={[s.pointer, { borderTopColor: color }]} />
-            <View
-              style={[
-                s.dial,
-                { shadowColor: color, transform: [{ rotate: `${-(heading ?? 0)}deg` }] },
-              ]}
-              accessibilityRole="image"
-              accessibilityLabel={g ? g.text : "Compass"}
-            >
-              <Svg width={DIAL} height={DIAL}>
-                <Circle cx={C} cy={C} r={C - 1} fill={theme.colors.surface} stroke="rgba(245,247,255,0.12)" />
-                {TICKS.map((d) => (
-                  <Line
-                    key={d}
-                    x1={C}
-                    y1={10}
-                    x2={C}
-                    y2={d % 30 === 0 ? 24 : 18}
-                    stroke="rgba(245,247,255,0.35)"
-                    strokeWidth={d % 90 === 0 ? 2 : 1}
-                    transform={`rotate(${d} ${C} ${C})`}
-                  />
-                ))}
-                {[
-                  ["N", 0, theme.colors.danger],
-                  ["E", 90, "rgba(245,247,255,0.6)"],
-                  ["S", 180, "rgba(245,247,255,0.6)"],
-                  ["W", 270, "rgba(245,247,255,0.6)"],
-                ].map(([l, d, c]) => (
-                  <SvgText
-                    key={l as string}
-                    x={C}
-                    y={46}
-                    fontSize={14}
-                    fontWeight="700"
-                    fill={c as string}
-                    textAnchor="middle"
-                    transform={`rotate(${d} ${C} ${C})`}
-                  >
-                    {l as string}
-                  </SvgText>
-                ))}
-                {/* Eight-point star from the brand tile. */}
-                <G stroke="rgba(244,205,126,0.4)" fill="none">
-                  <Rect x={C - 58} y={C - 58} width={116} height={116} />
-                  <Rect x={C - 58} y={C - 58} width={116} height={116} transform={`rotate(45 ${C} ${C})`} />
-                </G>
-                {/* Qibla needle, fixed to the dial at the bearing. */}
-                {bearing !== null && (
-                  <G transform={`rotate(${bearing} ${C} ${C})`}>
-                    <Rect x={C - 3} y={34} width={6} height={C - 34} rx={3} fill={color} />
-                    <Rect x={C - 11} y={14} width={22} height={22} rx={4} fill={theme.colors.bg} stroke={color} strokeWidth={2} />
-                    <Rect x={C - 6} y={20} width={12} height={10} fill="#1A1A1A" stroke={theme.colors.gold} strokeWidth={1} />
+            <View style={s.dialBox}>
+              <View
+                style={[
+                  s.dial,
+                  { shadowColor: color, transform: [{ rotate: `${-(heading ?? 0)}deg` }] },
+                ]}
+                accessibilityRole="image"
+                accessibilityLabel={g ? g.text : "Compass"}
+              >
+                <Svg width={DIAL} height={DIAL}>
+                  <Circle cx={C} cy={C} r={C - 1} fill={theme.colors.surface} stroke="rgba(244,205,126,0.55)" strokeWidth={2} />
+                  {TICKS.map((d) => (
+                    <Line
+                      key={d}
+                      x1={C}
+                      y1={10}
+                      x2={C}
+                      y2={d % 30 === 0 ? 24 : 18}
+                      stroke="rgba(245,247,255,0.35)"
+                      strokeWidth={d % 90 === 0 ? 2 : 1}
+                      transform={`rotate(${d} ${C} ${C})`}
+                    />
+                  ))}
+                  {[
+                    ["N", 0, theme.colors.danger],
+                    ["E", 90, "rgba(245,247,255,0.6)"],
+                    ["S", 180, "rgba(245,247,255,0.6)"],
+                    ["W", 270, "rgba(245,247,255,0.6)"],
+                  ].map(([l, d, c]) => (
+                    <SvgText
+                      key={l as string}
+                      x={C}
+                      y={46}
+                      fontSize={14}
+                      fontWeight="700"
+                      fill={c as string}
+                      textAnchor="middle"
+                      transform={`rotate(${d} ${C} ${C})`}
+                    >
+                      {l as string}
+                    </SvgText>
+                  ))}
+                  {/* Eight-point star from the brand tile. */}
+                  <G stroke="rgba(244,205,126,0.4)" fill="none">
+                    <Rect x={C - 58} y={C - 58} width={116} height={116} />
+                    <Rect x={C - 58} y={C - 58} width={116} height={116} transform={`rotate(45 ${C} ${C})`} />
                   </G>
-                )}
-              </Svg>
-            </View>
-            <View style={s.hub} pointerEvents="none">
-              <Text style={s.hubDeg}>{heading !== null ? `${Math.round(norm(heading))}°` : "—"}</Text>
-              <Text style={s.hubLabel}>heading</Text>
+                  {/* Qibla needle, fixed to the dial at the bearing. */}
+                  {bearing !== null && (
+                    <G transform={`rotate(${bearing} ${C} ${C})`}>
+                      <Rect x={C - 3} y={34} width={6} height={C - 34} rx={3} fill={color} />
+                      <Rect x={C - 11} y={14} width={22} height={22} rx={4} fill={theme.colors.bg} stroke={color} strokeWidth={2} />
+                      <Rect x={C - 6} y={20} width={12} height={10} fill="#1A1A1A" stroke={theme.colors.gold} strokeWidth={1} />
+                    </G>
+                  )}
+                </Svg>
+              </View>
+              <View style={s.hub} pointerEvents="none">
+                <Text style={s.hubDeg}>{heading !== null ? `${Math.round(norm(heading))}°` : "—"}</Text>
+                <Text style={s.hubLabel}>heading</Text>
+              </View>
             </View>
 
             <View
@@ -182,7 +188,7 @@ export default function Qibla() {
       </View>
 
       {fix && b !== null && (
-        <View style={s.info}>
+        <GlassCard style={s.info}>
           <View style={{ flex: 1.3, gap: 2 }}>
             <Text style={s.infoTitle} numberOfLines={1}>
               {fix.city ?? "Your location"}
@@ -199,7 +205,7 @@ export default function Qibla() {
               {b}° {cardinal(b)}
             </Text>
           </View>
-        </View>
+        </GlassCard>
       )}
     </View>
   );
@@ -207,18 +213,9 @@ export default function Qibla() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  header: { paddingTop: 58, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 12 },
-  back: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.surface2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backText: { color: theme.colors.text, fontSize: 22, marginTop: -2 },
+  header: { ...theme.column, paddingTop: 58, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 12 },
   h1: { fontFamily: fonts.display, fontSize: 26, color: theme.colors.text },
-  headSub: { fontSize: 13, color: "rgba(245,247,255,0.6)" },
+  headSub: { fontSize: 13, color: theme.colors.gold },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
   msg: { color: theme.colors.textDim, fontSize: 15, textAlign: "center", paddingHorizontal: 40, lineHeight: 21 },
   pointer: {
@@ -240,12 +237,13 @@ const s = StyleSheet.create({
     shadowRadius: 30,
     shadowOffset: { width: 0, height: 0 },
   },
+  dialBox: { alignItems: "center", justifyContent: "center" },
   hub: {
     position: "absolute",
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: "#10173A",
+    backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: "rgba(245,247,255,0.15)",
     alignItems: "center",
@@ -257,19 +255,17 @@ const s = StyleSheet.create({
   pillText: { fontWeight: "700" },
   tip: { fontSize: 12, color: "rgba(245,247,255,0.5)" },
   info: {
-    marginHorizontal: 20,
+    width: "90%",
+    maxWidth: 520,
+    alignSelf: "center",
     marginBottom: 34,
-    backgroundColor: "rgba(16,23,58,0.85)",
-    borderWidth: 1,
-    borderColor: "rgba(245,247,255,0.08)",
-    borderRadius: 22,
     paddingVertical: 12,
     paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  infoCol: { flex: 1, gap: 2, borderLeftWidth: 1, borderLeftColor: theme.colors.surface2, paddingLeft: 10 },
+  infoCol: { flex: 1, gap: 2, borderLeftWidth: 1, borderLeftColor: theme.colors.glassBorder, paddingLeft: 10 },
   infoTitle: { fontWeight: "700", fontSize: 14, color: theme.colors.text },
   infoSmall: { fontSize: 11, color: "rgba(245,247,255,0.6)" },
   infoBig: { fontFamily: fonts.display, fontSize: 16, color: theme.colors.text },

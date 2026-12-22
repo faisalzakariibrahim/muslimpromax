@@ -4,7 +4,8 @@ import { router } from "expo-router";
 import { ContentHeader } from "@/features/content/ContentHeader";
 import { listSurahs, searchSurahs } from "@/features/content/quran";
 import { theme } from "@/lib/theme";
-import { NightSky } from "@/lib/NightSky";
+import { EmeraldSky } from "@/lib/EmeraldSky";
+import { GlassCard } from "@/lib/glass";
 
 export default function QuranList() {
   const [q, setQ] = useState("");
@@ -12,8 +13,8 @@ export default function QuranList() {
 
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
-      <ContentHeader title="Qur'an" subtitle={`${listSurahs().length} surahs · offline`} />
+      <EmeraldSky />
+      <ContentHeader art="quran" title="Qur'an" subtitle={`${listSurahs().length} surahs · offline`} />
       <View style={s.searchWrap}>
         <TextInput
           style={s.search}
@@ -27,15 +28,17 @@ export default function QuranList() {
       <FlatList
         data={data}
         keyExtractor={(x) => String(x.id)}
-        contentContainerStyle={{ padding: 16, paddingTop: 4 }}
+        contentContainerStyle={{ ...theme.column, padding: 16, paddingTop: 0 }}
         renderItem={({ item }) => (
-          <Pressable style={s.row} onPress={() => router.push(`/quran/${item.id}`)}>
+          <Pressable style={{ marginBottom: 8 }} onPress={() => router.push(`/quran/${item.id}`)} accessibilityRole="button">
+            <GlassCard solid style={s.row} radius={theme.radius.md}>
             <View style={s.num}><Text style={s.numText}>{item.id}</Text></View>
             <View style={{ flex: 1 }}>
               <Text style={s.name}>{item.transliteration}</Text>
               <Text style={s.meta}>{item.translation} · {item.total} ayahs · {item.type}</Text>
             </View>
             <Text style={s.ar}>{item.name}</Text>
+            </GlassCard>
           </Pressable>
         )}
       />
@@ -45,11 +48,11 @@ export default function QuranList() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  searchWrap: { paddingHorizontal: 16, paddingTop: 12 },
-  search: { backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)", color: theme.colors.text, borderRadius: theme.radius.md, padding: 12, fontSize: 15 },
-  row: { flexDirection: "row", alignItems: "center", backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)", borderRadius: theme.radius.md, padding: 14, marginBottom: 8, gap: 12 },
-  num: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.colors.surface2, alignItems: "center", justifyContent: "center" },
-  numText: { color: theme.colors.primary, fontWeight: "700", fontSize: 13 },
+  searchWrap: { ...theme.column, paddingHorizontal: 16, paddingVertical: 12 },
+  search: { backgroundColor: "rgba(8,42,31,0.85)", borderWidth: 1, borderColor: theme.colors.glassBorder, color: theme.colors.text, borderRadius: theme.radius.md, padding: 12, fontSize: 15 },
+  row: { flexDirection: "row", alignItems: "center", padding: 14, gap: 12 },
+  num: { width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(244,205,126,0.1)", borderWidth: 1, borderColor: "rgba(244,205,126,0.4)", alignItems: "center", justifyContent: "center" },
+  numText: { color: theme.colors.gold, fontWeight: "700", fontSize: 13 },
   name: { color: theme.colors.text, fontSize: 16, fontWeight: "600" },
   meta: { color: theme.colors.textDim, fontSize: 12, marginTop: 2 },
   ar: { color: theme.colors.gold, fontSize: 20 },
