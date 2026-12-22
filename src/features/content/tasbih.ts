@@ -267,6 +267,7 @@ export const MATERIAL_IDS = Object.keys(MATERIALS) as MaterialId[];
 // ---------------------------------------------------------------------------
 
 const KEY = "mpm.tasbihTotals";
+const DAY_KEY = "mpm.tasbihToday";
 const MAT_KEY = "mpm.tasbihMaterial";
 
 export async function loadTotals(): Promise<Record<string, number>> {
@@ -278,12 +279,24 @@ export async function loadTotals(): Promise<Record<string, number>> {
   }
 }
 
+/** Every dhikr counted today, across all kinds. Starts again at midnight. */
+export async function loadToday(now = new Date()): Promise<number> {
+  try {
+    const raw = await AsyncStorage.getItem(DAY_KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    return saved?.day === now.toDateString() ? saved.count : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** Adds delta (may be negative for undo) and returns the new total, never below 0. */
-export async function addToTotal(id: string, delta = 1): Promise<number> {
-  const totals = await loadTotals();
+export async function addToTotal(id: string, delta = 1, now = new Date()): Promise<number> {
+  const [totals, today] = await Promise.all([loadTotals(), loadToday(now)]);
   totals[id] = Math.max(0, (totals[id] ?? 0) + delta);
   try {
     await AsyncStorage.setItem(KEY, JSON.stringify(totals));
+    await AsyncStorage.setItem(DAY_KEY, JSON.stringify({ day: now.toDateString(), count: Math.max(0, today + delta) }));
   } catch {
     /* non-fatal */
   }

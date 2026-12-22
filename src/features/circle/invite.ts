@@ -1,9 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { WEB_URL } from "../../lib/webUrl";
 
 /** Prayer Circle invites: the link, the message, and remembering an invite through sign-up. */
-
-/** Public website that invite links open. Set EXPO_PUBLIC_WEB_URL when the domain changes. */
-const WEB_URL = (process.env.EXPO_PUBLIC_WEB_URL || "https://muslimpromax.fslcbrscrt.workers.dev").replace(/\/+$/, "");
 
 /** Pulls the code out of whatever was typed or pasted: a code, a link, or the whole message. */
 export function parseInviteCode(input: string | null | undefined): string | null {
