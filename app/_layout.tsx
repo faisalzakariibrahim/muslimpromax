@@ -5,6 +5,8 @@ import { StatusBar } from "expo-status-bar";
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { useSession } from "@/features/auth/useSession";
 import { useAppStore } from "@/lib/store";
+import { routeTarget } from "@/lib/routeTarget";
+import { takePendingInvite } from "@/features/circle/invite";
 import { consumePrayedFromShield, armForToday } from "@/features/blocking/salahFocus";
 import { recomputeStreak } from "@/features/prayer/prayerLog";
 import {
@@ -51,16 +53,8 @@ export default function RootLayout() {
   }, [session, loadOnboarded]);
 
   const booting = loading || (!!session && onboarded === null);
-  const section = segments[0]; // "auth" | "onboarding" | "(tabs)" | undefined
-  const target: "/auth" | "/onboarding" | "/(tabs)" | null = booting
-    ? null
-    : !session && section !== "auth" && section !== "auth-callback"
-      ? "/auth"
-      : session && onboarded === false && section !== "onboarding"
-        ? "/onboarding"
-        : session && onboarded === true && (section === "auth" || section === "onboarding")
-          ? "/(tabs)"
-          : null;
+  const section: string | undefined = segments[0];
+  const target = routeTarget({ booting, signedIn: !!session, onboarded, section });
 
   // Navigate only once the root navigator exists. Returning <Redirect> before
   // the Stack mounts makes expo-router throw and leaves a blank screen (seen on
@@ -70,6 +64,15 @@ export default function RootLayout() {
     if (navReady && target) router.replace(target);
   }, [navReady, target]);
 
+  // An invite opened before sign-up waits until the person reaches the app.
+  const settled = navReady && !!session && onboarded === true && section === "(tabs)";
+  useEffect(() => {
+    if (!settled) return;
+    takePendingInvite().then((code) => {
+      if (code) router.push({ pathname: "/join/[code]", params: { code } });
+    });
+  }, [settled]);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style="light" />
@@ -78,6 +81,7 @@ export default function RootLayout() {
         <Stack.Screen name="auth" />
         <Stack.Screen name="auth-callback" options={{ animation: "fade" }} />
         <Stack.Screen name="onboarding" />
+        <Stack.Screen name="join/[code]" options={{ animation: "fade" }} />
         <Stack.Screen name="verify" options={{ presentation: "modal" }} />
         {/* Moments: no swipe-dismiss, so the Share choice is always made deliberately. */}
         <Stack.Screen name="celebrate" options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }} />
