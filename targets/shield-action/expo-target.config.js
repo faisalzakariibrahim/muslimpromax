@@ -8,5 +8,6 @@ module.exports = {
     ],
     "com.apple.developer.family-controls": true,
   },
+  deploymentTarget: "16.4",
   frameworks: ["ManagedSettings", "FamilyControls"],
 };

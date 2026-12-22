@@ -15,16 +15,18 @@ import { ExpoConfig, ConfigContext } from "expo/config";
  */
 const BUNDLE_ID = "com.flicktek.muslimpromax";
 const APP_GROUP = "group.com.flicktek.muslimpromax";
+/** EAS project (expo.dev/accounts/faisalzakariibrahim/projects/muslimpromax). Not a secret. */
+const EAS_PROJECT_ID = "bffb7177-6fae-4930-8a0a-1e7ad37debf8";
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "MuslimProMax",
   slug: "muslimpromax",
+  owner: "faisalzakariibrahim",
   version: "0.1.0",
   orientation: "portrait",
   scheme: "muslimpromax",
   userInterfaceStyle: "automatic",
-  newArchEnabled: true,
   ios: {
     bundleIdentifier: BUNDLE_ID,
     supportsTablet: true,
@@ -54,17 +56,31 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-secure-store",
     "expo-apple-authentication",
     "expo-location",
-    "expo-notifications",
+    [
+      "expo-notifications",
+      {
+        // Adhan alert sounds (29.5 s; iOS plays at most 30 s). The spoken
+        // name alerts are written to Library/Sounds at runtime instead.
+        sounds: [
+          "./assets/sounds/adhan-qatami.wav",
+          "./assets/sounds/adhan-imadi.wav",
+          "./assets/sounds/adhan-alafasy-fajr.wav",
+        ],
+      },
+    ],
     [
       "expo-build-properties",
-      { ios: { deploymentTarget: "16.0" } },
+      { ios: { deploymentTarget: "16.4" } },
     ],
+    // Builds the three Screen Time extensions from targets/ (monitor, shield
+    // config, shield action). Without it they never reach the Xcode project.
+    "@bacons/apple-targets",
     [
       "./plugins/withScreenTime",
       {
         appGroup: APP_GROUP,
         bundleId: BUNDLE_ID,
-        deploymentTarget: "16.0",
+        deploymentTarget: "16.4",
       },
     ],
   ],
@@ -75,6 +91,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
     router: { origin: false },
-    eas: { projectId: process.env.EAS_PROJECT_ID },
+    eas: { projectId: process.env.EAS_PROJECT_ID || EAS_PROJECT_ID },
   },
 });

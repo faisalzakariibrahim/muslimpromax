@@ -1,8 +1,8 @@
 import { useEffect } from "react";
-import { Redirect, Stack, useSegments } from "expo-router";
+import { Stack, router, useRootNavigationState, useSegments } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
-import { View, ActivityIndicator } from "react-native";
+import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { useSession } from "@/features/auth/useSession";
 import { useAppStore } from "@/lib/store";
 import { consumePrayedFromShield, armForToday } from "@/features/blocking/salahFocus";
@@ -13,6 +13,8 @@ import {
   schedulePrayerNotifications,
 } from "@/features/notifications/prayerNotifications";
 import { useNotificationRouting } from "@/features/notifications/useNotificationRouting";
+import { ensureVoiceClips } from "@/features/notifications/voice";
+import { getNotificationPrefs } from "@/features/notifications/prefs";
 import { theme } from "@/lib/theme";
 
 // Install the foreground-notification handler once, before any component mounts.
@@ -41,22 +43,32 @@ export default function RootLayout() {
     if (consumePrayedFromShield()) recomputeStreak().catch(() => {});
     armForToday().catch(() => {});
     schedulePrayerNotifications().catch(() => {});
+    // Fetch spoken alerts if missing (new phone, reinstall), then reschedule.
+    getNotificationPrefs()
+      .then((p) => (p.alertSound === "voice" ? ensureVoiceClips() : Promise.resolve(false)))
+      .then((made) => (made ? schedulePrayerNotifications() : 0))
+      .catch(() => {});
   }, [session, loadOnboarded]);
 
   const booting = loading || (!!session && onboarded === null);
-  if (booting) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.bg, justifyContent: "center" }}>
-        <ActivityIndicator color={theme.colors.primary} />
-      </View>
-    );
-  }
-
   const section = segments[0]; // "auth" | "onboarding" | "(tabs)" | undefined
-  if (!session && section !== "auth") return <Redirect href="/auth" />;
-  if (session && onboarded === false && section !== "onboarding") return <Redirect href="/onboarding" />;
-  if (session && onboarded === true && (section === "auth" || section === "onboarding"))
-    return <Redirect href="/(tabs)" />;
+  const target: "/auth" | "/onboarding" | "/(tabs)" | null = booting
+    ? null
+    : !session && section !== "auth" && section !== "auth-callback"
+      ? "/auth"
+      : session && onboarded === false && section !== "onboarding"
+        ? "/onboarding"
+        : session && onboarded === true && (section === "auth" || section === "onboarding")
+          ? "/(tabs)"
+          : null;
+
+  // Navigate only once the root navigator exists. Returning <Redirect> before
+  // the Stack mounts makes expo-router throw and leaves a blank screen (seen on
+  // a signed-out first launch).
+  const navReady = !!useRootNavigationState()?.key;
+  useEffect(() => {
+    if (navReady && target) router.replace(target);
+  }, [navReady, target]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -64,12 +76,23 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.bg } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="auth" />
+        <Stack.Screen name="auth-callback" options={{ animation: "fade" }} />
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="verify" options={{ presentation: "modal" }} />
         {/* Moments: no swipe-dismiss, so the Share choice is always made deliberately. */}
         <Stack.Screen name="celebrate" options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }} />
+        <Stack.Screen name="paywall" options={{ presentation: "modal" }} />
+        <Stack.Screen name="prayer-time" options={{ presentation: "fullScreenModal", animation: "fade" }} />
+        <Stack.Screen name="prayer-settings" options={{ presentation: "modal" }} />
+        <Stack.Screen name="credits" options={{ presentation: "modal" }} />
         <Stack.Screen name="milestone" options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }} />
       </Stack>
+      {/* Cover the screen while booting or mid-redirect so nothing flashes. */}
+      {(booting || target) && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.bg, justifyContent: "center" }]}>
+          <ActivityIndicator color={theme.colors.primary} />
+        </View>
+      )}
     </GestureHandlerRootView>
   );
 }

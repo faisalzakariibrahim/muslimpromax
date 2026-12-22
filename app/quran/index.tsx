@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { ContentHeader } from "@/features/content/ContentHeader";
 import { listSurahs, searchSurahs } from "@/features/content/quran";
 import { theme } from "@/lib/theme";
+import { NightSky } from "@/lib/NightSky";
 
 export default function QuranList() {
   const [q, setQ] = useState("");
@@ -11,6 +12,7 @@ export default function QuranList() {
 
   return (
     <View style={s.wrap}>
+      <NightSky mode="night" />
       <ContentHeader title="Qur'an" subtitle={`${listSurahs().length} surahs · offline`} />
       <View style={s.searchWrap}>
         <TextInput
@@ -44,8 +46,8 @@ export default function QuranList() {
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   searchWrap: { paddingHorizontal: 16, paddingTop: 12 },
-  search: { backgroundColor: theme.colors.surface, color: theme.colors.text, borderRadius: theme.radius.md, padding: 12, fontSize: 15 },
-  row: { flexDirection: "row", alignItems: "center", backgroundColor: theme.colors.surface, borderRadius: theme.radius.md, padding: 14, marginBottom: 8, gap: 12 },
+  search: { backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)", color: theme.colors.text, borderRadius: theme.radius.md, padding: 12, fontSize: 15 },
+  row: { flexDirection: "row", alignItems: "center", backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)", borderRadius: theme.radius.md, padding: 14, marginBottom: 8, gap: 12 },
   num: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.colors.surface2, alignItems: "center", justifyContent: "center" },
   numText: { color: theme.colors.primary, fontWeight: "700", fontSize: 13 },
   name: { color: theme.colors.text, fontSize: 16, fontWeight: "600" },

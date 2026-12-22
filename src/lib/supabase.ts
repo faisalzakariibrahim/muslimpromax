@@ -17,6 +17,9 @@ export const supabase = createClient(url ?? "", anon ?? "", {
     storage: SecureStorage, // Keychain/Keystore, not plaintext AsyncStorage
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false,
+    detectSessionInUrl: false, // app/auth-callback.tsx completes link sign-ins
+    // PKCE: an emailed sign-in link only works together with a secret kept
+    // on the device that asked for it, so an intercepted link is useless.
+    flowType: "pkce",
   },
 });

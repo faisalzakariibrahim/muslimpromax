@@ -1,0 +1,274 @@
+[
+ {
+  "city": "New York",
+  "lat": 40.7128,
+  "lng": -74.006,
+  "tz": "America/New_York",
+  "method": "NorthAmerica",
+  "madhab": "shafi",
+  "date": "16-12-2026",
+  "aladhanMethod": "Islamic Society of North America (ISNA)",
+  "times": {
+   "fajr": "05:51",
+   "dhuhr": "11:52",
+   "asr": "14:12",
+   "maghrib": "16:30",
+   "isha": "17:52"
+  }
+ },
+ {
+  "city": "New York",
+  "lat": 40.7128,
+  "lng": -74.006,
+  "tz": "America/New_York",
+  "method": "NorthAmerica",
+  "madhab": "shafi",
+  "date": "21-06-2026",
+  "aladhanMethod": "Islamic Society of North America (ISNA)",
+  "times": {
+   "fajr": "03:45",
+   "dhuhr": "12:58",
+   "asr": "16:58",
+   "maghrib": "20:31",
+   "isha": "22:11"
+  }
+ },
+ {
+  "city": "London",
+  "lat": 51.5074,
+  "lng": -0.1278,
+  "tz": "Europe/London",
+  "method": "MuslimWorldLeague",
+  "madhab": "shafi",
+  "date": "16-12-2026",
+  "aladhanMethod": "Muslim World League",
+  "times": {
+   "fajr": "05:56",
+   "dhuhr": "11:56",
+   "asr": "13:36",
+   "maghrib": "15:52",
+   "isha": "17:49"
+  }
+ },
+ {
+  "city": "London",
+  "lat": 51.5074,
+  "lng": -0.1278,
+  "tz": "Europe/London",
+  "method": "MuslimWorldLeague",
+  "madhab": "shafi",
+  "date": "21-06-2026",
+  "aladhanMethod": "Muslim World League",
+  "times": {
+   "fajr": "01:02",
+   "dhuhr": "13:02",
+   "asr": "17:25",
+   "maghrib": "21:22",
+   "isha": "01:02"
+  }
+ },
+ {
+  "city": "Cairo",
+  "lat": 30.0444,
+  "lng": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "Egyptian",
+  "madhab": "shafi",
+  "date": "16-12-2026",
+  "aladhanMethod": "Egyptian General Authority of Survey",
+  "times": {
+   "fajr": "05:11",
+   "dhuhr": "11:51",
+   "asr": "14:39",
+   "maghrib": "16:57",
+   "isha": "18:20"
+  }
+ },
+ {
+  "city": "Cairo",
+  "lat": 30.0444,
+  "lng": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "Egyptian",
+  "madhab": "shafi",
+  "date": "21-06-2026",
+  "aladhanMethod": "Egyptian General Authority of Survey",
+  "times": {
+   "fajr": "04:08",
+   "dhuhr": "12:57",
+   "asr": "16:32",
+   "maghrib": "19:59",
+   "isha": "21:33"
+  }
+ },
+ {
+  "city": "Makkah",
+  "lat": 21.4225,
+  "lng": 39.8262,
+  "tz": "Asia/Riyadh",
+  "method": "UmmAlQura",
+  "madhab": "shafi",
+  "date": "16-12-2026",
+  "aladhanMethod": "Umm Al-Qura University, Makkah",
+  "times": {
+   "fajr": "05:29",
+   "dhuhr": "12:16",
+   "asr": "15:21",
+   "maghrib": "17:41",
+   "isha": "19:11"
+  }
+ },
+ {
+  "city": "Makkah",
+  "lat": 21.4225,
+  "lng": 39.8262,
+  "tz": "Asia/Riyadh",
+  "method": "UmmAlQura",
+  "madhab": "shafi",
+  "date": "21-06-2026",
+  "aladhanMethod": "Umm Al-Qura University, Makkah",
+  "times": {
+   "fajr": "04:11",
+   "dhuhr": "12:22",
+   "asr": "15:42",
+   "maghrib": "19:06",
+   "isha": "20:36"
+  }
+ },
+ {
+  "city": "Karachi",
+  "lat": 24.8607,
+  "lng": 67.0011,
+  "tz": "Asia/Karachi",
+  "method": "Karachi",
+  "madhab": "hanafi",
+  "date": "16-12-2026",
+  "aladhanMethod": "University of Islamic Sciences, Karachi",
+  "times": {
+   "fajr": "05:48",
+   "dhuhr": "12:28",
+   "asr": "16:10",
+   "maghrib": "17:46",
+   "isha": "19:07"
+  }
+ },
+ {
+  "city": "Karachi",
+  "lat": 24.8607,
+  "lng": 67.0011,
+  "tz": "Asia/Karachi",
+  "method": "Karachi",
+  "madhab": "hanafi",
+  "date": "21-06-2026",
+  "aladhanMethod": "University of Islamic Sciences, Karachi",
+  "times": {
+   "fajr": "04:14",
+   "dhuhr": "12:34",
+   "asr": "17:16",
+   "maghrib": "19:24",
+   "isha": "20:53"
+  }
+ },
+ {
+  "city": "Istanbul",
+  "lat": 41.0082,
+  "lng": 28.9784,
+  "tz": "Europe/Istanbul",
+  "method": "Turkey",
+  "madhab": "shafi",
+  "date": "16-12-2026",
+  "aladhanMethod": "Diyanet \u0130\u015fleri Ba\u015fkanl\u0131\u011f\u0131, Turkey (experimental)",
+  "times": {
+   "fajr": "06:43",
+   "dhuhr": "13:05",
+   "asr": "15:23",
+   "maghrib": "17:44",
+   "isha": "19:11"
+  }
+ },
+ {
+  "city": "Istanbul",
+  "lat": 41.0082,
+  "lng": 28.9784,
+  "tz": "Europe/Istanbul",
+  "method": "Turkey",
+  "madhab": "shafi",
+  "date": "21-06-2026",
+  "aladhanMethod": "Diyanet \u0130\u015fleri Ba\u015fkanl\u0131\u011f\u0131, Turkey (experimental)",
+  "times": {
+   "fajr": "03:24",
+   "dhuhr": "13:11",
+   "asr": "17:11",
+   "maghrib": "20:47",
+   "isha": "22:38"
+  }
+ },
+ {
+  "city": "Dubai",
+  "lat": 25.2048,
+  "lng": 55.2708,
+  "tz": "Asia/Dubai",
+  "method": "Dubai",
+  "madhab": "shafi",
+  "date": "16-12-2026",
+  "aladhanMethod": "Dubai (experimental)",
+  "times": {
+   "fajr": "05:34",
+   "dhuhr": "12:17",
+   "asr": "15:12",
+   "maghrib": "17:35",
+   "isha": "18:54"
+  }
+ },
+ {
+  "city": "Dubai",
+  "lat": 25.2048,
+  "lng": 55.2708,
+  "tz": "Asia/Dubai",
+  "method": "Dubai",
+  "madhab": "shafi",
+  "date": "21-06-2026",
+  "aladhanMethod": "Dubai (experimental)",
+  "times": {
+   "fajr": "03:59",
+   "dhuhr": "12:24",
+   "asr": "15:43",
+   "maghrib": "19:15",
+   "isha": "20:43"
+  }
+ },
+ {
+  "city": "Bayonne NJ",
+  "lat": 40.6687,
+  "lng": -74.1143,
+  "tz": "America/New_York",
+  "method": "NorthAmerica",
+  "madhab": "hanafi",
+  "date": "16-12-2026",
+  "aladhanMethod": "Islamic Society of North America (ISNA)",
+  "times": {
+   "fajr": "05:52",
+   "dhuhr": "11:52",
+   "asr": "14:50",
+   "maghrib": "16:30",
+   "isha": "17:52"
+  }
+ },
+ {
+  "city": "Bayonne NJ",
+  "lat": 40.6687,
+  "lng": -74.1143,
+  "tz": "America/New_York",
+  "method": "NorthAmerica",
+  "madhab": "hanafi",
+  "date": "21-06-2026",
+  "aladhanMethod": "Islamic Society of North America (ISNA)",
+  "times": {
+   "fajr": "03:46",
+   "dhuhr": "12:58",
+   "asr": "18:13",
+   "maghrib": "20:31",
+   "isha": "22:11"
+  }
+ }
+]

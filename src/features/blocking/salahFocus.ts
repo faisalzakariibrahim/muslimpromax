@@ -1,9 +1,9 @@
 import * as Location from "expo-location";
+import { getPrayerConfig } from "../prayer/prayerSettings";
 import ScreenTime, { SelectionSummary } from "../../../modules/screen-time";
 import {
   computeSalahWindows,
   PrayerConfig,
-  DEFAULT_CONFIG,
 } from "../../lib/prayerTimes";
 
 /**
@@ -45,8 +45,9 @@ async function currentCoords() {
 }
 
 /** Arm the five prayer windows for today. Returns how many were scheduled. */
-export async function armForToday(cfg: PrayerConfig = DEFAULT_CONFIG): Promise<number> {
+export async function armForToday(cfg?: PrayerConfig): Promise<number> {
   if (!(await ensureAuthorized())) return 0;
+  cfg = cfg ?? (await getPrayerConfig());
   const { lat, lng } = await currentCoords();
   const windows = computeSalahWindows(lat, lng, new Date(), cfg);
   return ScreenTime.startSalahFocus(windows);

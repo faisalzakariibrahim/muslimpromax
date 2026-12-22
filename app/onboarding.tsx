@@ -17,13 +17,20 @@ import { theme } from "@/lib/theme";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
 import { MARKS } from "@/lib/skin";
-import { Icon, IconName, SkyGradient, TilePattern, fonts } from "@/lib/ui";
+import { Icon, IconName, fonts } from "@/lib/ui";
+import { NightSky } from "@/lib/NightSky";
+import { GlassCard, GradientButton } from "@/lib/glass";
+import { Appear, Breathe, PressableScale, haptic } from "@/lib/motion";
+import Animated, { FadeInRight, FadeOutLeft, ZoomIn, LinearTransition } from "react-native-reanimated";
 import { ensureAuthorized } from "@/features/blocking/salahFocus";
 import { NoorLantern } from "@/features/companion/NoorLantern";
 import ScreenTime from "@modules/screen-time";
+import { VoicePicker } from "@/features/notifications/VoiceSettings";
+import { ensureVoiceClips } from "@/features/notifications/voice";
+import { schedulePrayerNotifications } from "@/features/notifications/prayerNotifications";
 
 type PermKey = "st" | "notif" | "loc";
-type PermState = "idle" | "granted" | "declined";
+type PermState = "idle" | "granted" | "declined" | "unavailable";
 
 const PERMS: { key: PermKey; title: string; why: string; icon: IconName; tint: string }[] = [
   {
@@ -49,12 +56,6 @@ const PERMS: { key: PermKey; title: string; why: string; icon: IconName; tint: s
   },
 ];
 
-const DONE_SKY = [
-  { offset: 0, color: "#2A3B2A" },
-  { offset: 0.7, color: theme.colors.bg },
-  { offset: 1, color: theme.colors.bg },
-];
-
 export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
@@ -71,7 +72,12 @@ export default function Onboarding() {
         Location.getForegroundPermissionsAsync().catch(() => null),
       ]);
       setPerms((p) => ({
-        st: ScreenTime.authorizationStatus() === "approved" ? "granted" : p.st,
+        // Expo Go, simulators and Android have no Screen Time; say so instead of failing.
+        st: !ScreenTime.isSupported()
+          ? "unavailable"
+          : ScreenTime.authorizationStatus() === "approved"
+            ? "granted"
+            : p.st,
         notif: n?.granted ? "granted" : p.notif,
         loc: l?.granted ? "granted" : p.loc,
       }));
@@ -87,11 +93,15 @@ export default function Onboarding() {
     } catch {
       ok = false;
     }
+    haptic(ok ? "success" : "warning");
     setPerms((p) => ({ ...p, [key]: ok ? "granted" : "declined" }));
   };
 
   const goPerms = () => {
-    if (!name.trim()) return Alert.alert("Add your name", "Add a name your circle will see.");
+    if (!name.trim()) {
+      haptic("warning");
+      return Alert.alert("Add your name", "Add a name your circle will see.");
+    }
     setStep(1);
   };
 
@@ -113,6 +123,10 @@ export default function Onboarding() {
       }
       setOnboarded(true);
       router.replace("/(tabs)");
+      // Prepare the spoken alerts in the background, then reschedule with them.
+      ensureVoiceClips()
+        .then((ok) => (ok ? schedulePrayerNotifications() : 0))
+        .catch(() => {});
     } catch (e: any) {
       Alert.alert("Could not save", e.message);
     } finally {
@@ -126,43 +140,50 @@ export default function Onboarding() {
   if (step === 2) {
     return (
       <View style={[s.wrap, s.doneWrap]}>
-        <SkyGradient stops={DONE_SKY} style={StyleSheet.absoluteFill} />
-        <TilePattern opacity={0.08} />
-        <NoorLantern state={{ glow: 1 }} size={200} rays />
-        <Text style={s.doneTitle}>You're set, {name.trim()}</Text>
-        <Text style={s.doneSub}>
-          Keep your Noor bright: pray on time, scroll less. Start a Prayer Circle with family to stay
-          accountable together.
-        </Text>
-        <Pressable
-          style={({ pressed }) => [s.btn, s.doneBtn, busy && s.disabled, pressed && s.pressed]}
-          onPress={finish}
-          disabled={busy}
-          accessibilityRole="button"
-        >
-          <Text style={s.btnText}>{busy ? "Saving…" : "Enter MuslimProMax"}</Text>
-        </Pressable>
+        <NightSky mode="night" />
+        <Animated.View entering={ZoomIn.springify().damping(14)}>
+          <Breathe amount={0.05} period={3600}>
+            <NoorLantern state={{ glow: 1 }} size={220} rays />
+          </Breathe>
+        </Animated.View>
+        <Appear i={2}>
+          <Text style={s.doneTitle}>
+            You're set, <Text style={{ color: theme.colors.gold }}>{name.trim()}</Text>
+          </Text>
+        </Appear>
+        <Appear i={3}>
+          <Text style={s.doneSub}>
+            Keep your Noor bright: pray on time, scroll less. Start a Prayer Circle with family to stay accountable together.
+          </Text>
+        </Appear>
+        <Appear i={4} style={{ alignSelf: "stretch", marginTop: 24 }}>
+          <GradientButton tone="gold" label={busy ? "Saving…" : "Enter MuslimProMax"} onPress={finish} disabled={busy} feedback="success" />
+        </Appear>
       </View>
     );
   }
 
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <NightSky mode="welcome" />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <View style={s.dots} accessibilityLabel={`Step ${step + 1} of 3`}>
           {[0, 1, 2].map((i) => (
-            <View key={i} style={[s.dot, i === step && s.dotActive]} />
+            <Animated.View layout={LinearTransition.springify().damping(16)} key={i} style={[s.dot, i === step && s.dotActive, i < step && s.dotDone]} />
           ))}
         </View>
 
         {step === 0 && (
-          <View style={s.body}>
+          <Animated.View key="name" entering={FadeInRight.duration(380)} exiting={FadeOutLeft.duration(220)} style={s.body}>
             <Text style={s.salam}>السلام عليكم</Text>
+            <Animated.View key={mark} entering={ZoomIn.springify().damping(12)} style={[s.preview, { backgroundColor: MARKS[mark], shadowColor: MARKS[mark] }]}>
+              <Text style={s.previewText}>{initial}</Text>
+            </Animated.View>
             <Text style={s.h1}>What should your circle call you?</Text>
             <TextInput
               style={s.input}
               placeholder="Your name"
-              placeholderTextColor="rgba(242,246,244,0.4)"
+              placeholderTextColor="rgba(245,247,255,0.4)"
               value={name}
               onChangeText={(t) => setName(t.slice(0, 18))}
               autoComplete="given-name"
@@ -174,62 +195,77 @@ export default function Onboarding() {
             <Text style={s.label}>Pick your mark</Text>
             <View style={s.marks}>
               {MARKS.map((c, i) => (
-                <Pressable
+                <PressableScale
                   key={c}
                   onPress={() => setMark(i)}
+                  scaleTo={0.88}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: i === mark }}
                   accessibilityLabel={`Mark color ${i + 1}`}
-                  style={[s.mark, { backgroundColor: c }, i === mark && s.markOn]}
+                  style={[s.markRing, i === mark && { borderColor: c }]}
                 >
-                  <Text style={s.markText}>{initial}</Text>
-                </Pressable>
+                  <View style={[s.mark, { backgroundColor: c }]} />
+                </PressableScale>
               ))}
             </View>
-          </View>
+            <Text style={s.label}>Who should call you to prayer?</Text>
+            <VoicePicker />
+            <Text style={s.fine}>Your alerts will say: “As-salamu alaykum, {name.trim() || "…"}. It's time for Dhuhr.”</Text>
+          </Animated.View>
         )}
 
         {step === 1 && (
-          <View style={[s.body, { gap: 12 }]}>
+          <Animated.View key="perms" entering={FadeInRight.duration(380)} style={[s.body, { gap: 12 }]}>
             <Text style={s.h1}>Three quick permissions</Text>
             <Text style={s.p}>We ask only for what each feature needs, and explain why first.</Text>
-            {PERMS.map((p) => {
+            {PERMS.map((p, idx) => {
               const st = perms[p.key];
               const granted = st === "granted";
+              const unavailable = st === "unavailable";
               return (
-                <View key={p.key} style={s.perm}>
-                  <View style={s.permIcon}>
+                <Appear key={p.key} i={idx + 1}>
+                <GlassCard style={[s.perm, granted && { borderColor: "rgba(61,220,151,0.45)" }]} radius={22}>
+                  <View style={[s.permIcon, { backgroundColor: String(p.tint) + "1F" }]}>
                     <Icon name={p.icon} color={p.tint} size={20} />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={s.permTitle}>{p.title}</Text>
-                    <Text style={s.permWhy}>{p.why}</Text>
-                  </View>
-                  <Pressable
-                    onPress={() => request(p.key)}
-                    disabled={granted}
-                    accessibilityRole="button"
-                    accessibilityLabel={granted ? `${p.title} allowed` : `Allow ${p.title}`}
-                    style={[s.allow, { backgroundColor: granted ? theme.colors.primary : theme.colors.surface2 }]}
-                  >
-                    <Text style={[s.allowText, { color: granted ? theme.colors.bg : theme.colors.text }]}>
-                      {granted ? "✓" : st === "declined" ? "Retry" : "Allow"}
+                    <Text style={s.permWhy}>
+                      {unavailable ? "Turns on in the installed iPhone app. Everything else works now." : p.why}
                     </Text>
-                  </Pressable>
-                </View>
+                  </View>
+                  <PressableScale
+                    onPress={() => request(p.key)}
+                    disabled={granted || unavailable}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      granted ? `${p.title} allowed` : unavailable ? `${p.title} available later` : `Allow ${p.title}`
+                    }
+                    style={[
+                      s.allow,
+                      { backgroundColor: granted ? theme.colors.primary : theme.colors.surface2 },
+                      unavailable && { opacity: 0.55 },
+                    ]}
+                  >
+                    {granted ? (
+                      <Animated.Text entering={ZoomIn.springify().damping(10)} style={[s.allowText, { color: theme.colors.bg }]}>
+                        ✓
+                      </Animated.Text>
+                    ) : (
+                      <Text style={[s.allowText, { color: theme.colors.text }]}>
+                        {unavailable ? "Later" : st === "declined" ? "Retry" : "Allow"}
+                      </Text>
+                    )}
+                  </PressableScale>
+                </GlassCard>
+                </Appear>
               );
             })}
             <Text style={s.fine}>You can change any of these later in Settings.</Text>
-          </View>
+          </Animated.View>
         )}
 
-        <Pressable
-          style={({ pressed }) => [s.btn, pressed && s.pressed]}
-          onPress={step === 0 ? goPerms : () => setStep(2)}
-          accessibilityRole="button"
-        >
-          <Text style={s.btnText}>Continue</Text>
-        </Pressable>
+        <GradientButton label="Continue" onPress={step === 0 ? goPerms : () => setStep(2)} style={{ marginTop: 24 }} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -241,47 +277,57 @@ const s = StyleSheet.create({
   body: { flex: 1, gap: 14, marginTop: 30 },
   dots: { flexDirection: "row", gap: 8, justifyContent: "center" },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.surface2 },
-  dotActive: { width: 22, backgroundColor: theme.colors.primary },
+  dotActive: { width: 26, backgroundColor: theme.colors.primary },
+  dotDone: { backgroundColor: "rgba(61,220,151,0.5)" },
+  preview: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    alignSelf: "center",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowOpacity: 0.7,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  previewText: { color: theme.colors.bg, fontWeight: "800", fontSize: 34 },
+  markRing: { width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: "transparent", padding: 4 },
 
   salam: { fontSize: 30, color: theme.colors.gold, textAlign: "center" },
   h1: { fontFamily: fonts.display, fontSize: 32, lineHeight: 36, color: theme.colors.text, textAlign: "center" },
-  p: { fontSize: 15, lineHeight: 21, color: "rgba(242,246,244,0.7)", textAlign: "center" },
-  label: { fontSize: 14, color: "rgba(242,246,244,0.7)", textAlign: "center", marginTop: 12 },
-  fine: { fontSize: 12, color: "rgba(242,246,244,0.55)", textAlign: "center", marginTop: 4 },
+  p: { fontSize: 15, lineHeight: 21, color: "rgba(245,247,255,0.7)", textAlign: "center" },
+  label: { fontSize: 14, color: "rgba(245,247,255,0.7)", textAlign: "center", marginTop: 12 },
+  fine: { fontSize: 12, color: "rgba(245,247,255,0.55)", textAlign: "center", marginTop: 4 },
   input: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.07)",
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: theme.colors.surface2,
-    padding: 16,
-    fontSize: 17,
+    borderColor: "rgba(255,255,255,0.16)",
+    padding: 17,
+    fontSize: 18,
+    textAlign: "center",
     color: theme.colors.text,
     marginTop: 10,
   },
 
-  marks: { flexDirection: "row", flexWrap: "wrap", gap: 12, justifyContent: "center" },
-  mark: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  markOn: { borderWidth: 3, borderColor: theme.colors.primary },
-  markText: { color: theme.colors.bg, fontWeight: "800", fontSize: 18 },
+  marks: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" },
+  mark: { flex: 1, borderRadius: 21 },
 
   perm: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 20,
     padding: 14,
   },
   permIcon: {
     width: 40,
     height: 40,
-    borderRadius: 12,
-    backgroundColor: theme.colors.surface2,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
   permTitle: { fontWeight: "700", color: theme.colors.text, fontSize: 15 },
-  permWhy: { fontSize: 12, lineHeight: 16, color: "rgba(242,246,244,0.68)" },
+  permWhy: { fontSize: 12, lineHeight: 16, color: "rgba(245,247,255,0.68)" },
   allow: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, minWidth: 44, alignItems: "center" },
   allowText: { fontWeight: "700", fontSize: 14 },
 
@@ -292,6 +338,6 @@ const s = StyleSheet.create({
 
   doneWrap: { alignItems: "center", justifyContent: "center", paddingHorizontal: 28, paddingBottom: 40, gap: 10 },
   doneTitle: { fontFamily: fonts.display, fontSize: 34, color: theme.colors.text, textAlign: "center", marginTop: 10 },
-  doneSub: { fontSize: 15, lineHeight: 22, color: "rgba(242,246,244,0.75)", textAlign: "center", maxWidth: 300 },
+  doneSub: { fontSize: 15, lineHeight: 22, color: "rgba(245,247,255,0.75)", textAlign: "center", maxWidth: 300 },
   doneBtn: { paddingHorizontal: 40, marginTop: 24 },
 });

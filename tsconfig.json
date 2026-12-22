@@ -4,14 +4,28 @@
     "strict": true,
     "isolatedModules": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@modules/*": ["./modules/*"]
-    }
+      "@/*": [
+        "./src/*"
+      ],
+      "@modules/*": [
+        "./modules/*"
+      ]
+    },
+    "types": [
+      "jest",
+      "node"
+    ],
+    "rootDir": "."
   },
   "include": [
     "**/*.ts",
     "**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "supabase/functions",
+    "waitlist"
   ]
 }

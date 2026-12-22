@@ -1,13 +1,13 @@
 import { supabase } from "../../lib/supabase";
 import { postToFeed, myCircles } from "../circle/circle";
 import type { PrayerName } from "../../lib/prayerTimes";
-import { streakFromDays, type DayCounts, type Pause } from "./streak";
+import { isoDay, streakFromDays, type DayCounts, type Pause } from "./streak";
 
 export type PrayerStatus = "on_time" | "late" | "qada" | "missed";
 export type VerifyMethod = "honor" | "proof_ai" | "manual";
 
 function localDate(d = new Date()): string {
-  return d.toISOString().slice(0, 10);
+  return isoDay(d);
 }
 
 /** Record a prayer. Upserts on (user, name, day) so logging twice is safe. */
