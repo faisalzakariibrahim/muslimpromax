@@ -1,12 +1,16 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
-import * as Location from "expo-location";
+import { setAlertChannels } from "../../../modules/alert-sounds";
+import { whereAmI } from "../../lib/whereAmI";
 import { prayerTimesFor } from "../../lib/prayerTimes";
 import { oneAtATime } from "../../lib/oneAtATime";
-import { planDays, PlannedNote, renewAt } from "./plan";
+import { MAX_ALERTS, planDays, PlannedNote, renewAt } from "./plan";
 import { getNotificationPrefs, NotificationPrefs, setNotificationPrefs } from "./prefs";
 import { isPaused } from "../prayer/prayerLog";
-import { voiceSounds } from "./voice";
+import { clipUri } from "./clipStore";
+import { announcesItself } from "./usePrayerMoment";
+import { profileName, voiceAlerts } from "./voice";
+import { savePushAlerts, turnPushOff } from "./webPush";
 import { getPrayerSettings, PrayerSettings, toConfig } from "../prayer/prayerSettings";
 import { adhanAlertFor, RECITERS } from "../prayer/adhanAudio";
 import { ALERT_FILE } from "./soundFiles";
@@ -23,13 +27,28 @@ function startSound(
   voice: Record<PrayerName, string> | null,
   prayer: PrayerName
 ): string {
-  if (prefs.alertSound === "voice") return voice?.[prayer] ?? "default";
+  // Without a greeting (still being made, or an older Android), the adhan is closest to what they chose.
+  if (prefs.alertSound === "voice") return voice?.[prayer] ?? adhanAlertFor(prayer, settings) ?? "default";
   if (prefs.alertSound === "adhan") return adhanAlertFor(prayer, settings) ?? "default";
   return "default";
 }
 
+const voiceChannelId = (file: string) => "voice_" + file.replace(/^mpm-voice-|\.wav$/g, "").replace(/-/g, "_");
+
+/** Android: gives each greeting its own channel. Falls back to the adhan or chime where that isn't possible. */
+async function withChannels(voice: Record<PrayerName, string>): Promise<Record<PrayerName, string> | null> {
+  if (Platform.OS !== "android") return voice;
+  const names = Object.keys(voice) as PrayerName[];
+  const channels = await Promise.all(
+    names.map(async (p) => ({ id: voiceChannelId(voice[p]), name: `${cap(p)} · your greeting`, file: (await clipUri(voice[p])) ?? "" }))
+  );
+  const ready = await setAlertChannels(channels);
+  return channels.every((c) => ready.includes(c.id)) ? voice : null;
+}
+
 /** Android plays a channel's sound, not the notification's: one channel per sound. */
 function androidChannel(sound: string): string {
+  if (sound.startsWith("mpm-voice-")) return voiceChannelId(sound);
   if (sound.startsWith("adhan_")) return sound.replace(/\.wav$/, "");
   return "prayer";
 }
@@ -61,12 +80,11 @@ function content(n: PlannedNote, reminderMinutes: number, sound = "default"): No
 // ---------------------------------------------------------------------------
 export function configureNotificationHandler() {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async (n) => {
+      // The open app speaks on its prayer page; don't talk over it.
+      const speaks = n.request.content.data?.kind === "adhan" && (await announcesItself().catch(() => false));
+      return { shouldShowBanner: !speaks, shouldShowList: true, shouldPlaySound: !speaks, shouldSetBadge: false };
+    },
   });
 }
 
@@ -106,27 +124,36 @@ export async function ensurePermission(): Promise<boolean> {
 // ---------------------------------------------------------------------------
 // Scheduling: several days ahead, topped up on launch and on return to the app
 // ---------------------------------------------------------------------------
+/** The website: tell the server when to wake this browser. A month ahead, renewed on every visit. */
+async function scheduleWeb(prefs: NotificationPrefs, cfg: ReturnType<typeof toConfig>): Promise<number> {
+  const at = await whereAmI({ ask: false });
+  if (!at && prefs.enabled && !prefs.paused) return 0;
+  const plan = at && prefs.enabled && !prefs.paused ? planDays((d) => prayerTimesFor(at.lat, at.lng, d, cfg), new Date(), prefs.reminderMinutes, WEB_ALERTS) : [];
+  lastSet = Date.now();
+  return savePushAlerts(plan, (await profileName()) ?? "", prefs.reminderMinutes);
+}
+const WEB_ALERTS = 5 * MAX_ALERTS;
+
 async function schedule(): Promise<number> {
   const prefs = await getNotificationPrefs();
   const settings = await getPrayerSettings();
   const cfg = toConfig(settings);
+  if (Platform.OS === "web") return scheduleWeb(prefs, cfg);
   if (!prefs.enabled || prefs.paused) {
     await Notifications.cancelAllScheduledNotificationsAsync();
     return 0;
   }
   if (!(await ensurePermission())) return 0;
 
-  const { status } = await Location.getForegroundPermissionsAsync();
-  if (status !== "granted") return 0;
-  const pos =
-    (await Location.getLastKnownPositionAsync()) ??
-    (await Location.getCurrentPositionAsync({}));
-  const { latitude: lat, longitude: lng } = pos.coords;
-  const voice = prefs.alertSound === "voice" ? await voiceSounds().catch(() => null) : null;
+  const at = await whereAmI({ ask: false });
+  if (!at) return 0;
+  const { lat, lng } = at;
+  const made = prefs.alertSound === "voice" ? await voiceAlerts(settings).catch(() => null) : null;
+  const voice = made && (await withChannels(made).catch(() => null));
   const plan = planDays((day) => prayerTimesFor(lat, lng, day, cfg), new Date(), prefs.reminderMinutes);
 
   await Notifications.cancelAllScheduledNotificationsAsync();
-  const at = (date: Date, sound: string) => ({
+  const when = (date: Date, sound: string) => ({
     type: Notifications.SchedulableTriggerInputTypes.DATE as const,
     date,
     ...(Platform.OS === "android" ? { channelId: androidChannel(sound) } : {}),
@@ -135,7 +162,7 @@ async function schedule(): Promise<number> {
     const sound = note.kind === "reminder" ? "default" : startSound(prefs, settings, voice, note.name);
     await Notifications.scheduleNotificationAsync({
       content: content(note, prefs.reminderMinutes, sound),
-      trigger: at(note.at, sound),
+      trigger: when(note.at, sound),
     });
   }
   const renew = renewAt(plan);
@@ -146,7 +173,7 @@ async function schedule(): Promise<number> {
         body: "Open MuslimProMax once to set the next days of prayer alerts.",
         sound: "default",
       },
-      trigger: at(renew, "default"),
+      trigger: when(renew, "default"),
     });
   }
   lastSet = Date.now();
@@ -172,6 +199,9 @@ export async function syncPause(): Promise<boolean> {
   return paused;
 }
 
+/** Stops every alert on this device, for signing out. */
 export async function cancelPrayerNotifications() {
+  if (Platform.OS === "web") return turnPushOff();
+  await setAlertChannels([]);
   await Notifications.cancelAllScheduledNotificationsAsync();
 }

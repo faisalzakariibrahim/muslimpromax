@@ -3,15 +3,17 @@
 //
 // The name comes from the caller's own profile (never from the request), so
 // this endpoint can't be used to speak arbitrary text. Clips are returned to the
-// device as WAV (iOS notification sounds must be WAV/CAF/AIFF, <= 30 s) and are
-// not stored on the server.
+// device as WAV (iOS notification sounds must be WAV/CAF/AIFF, <= 30 s). Nothing
+// with a name in it is stored here; only the shared half ("It's time for
+// Dhuhr…") is kept, so each person costs one short greeting, not five clips.
 //
 // Secrets (Dashboard -> Edge Functions -> Secrets):
 //   ELEVENLABS_API_KEY  - never shipped to the device
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY - injected automatically
 
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
+import { cleanName, greeting, joinPcm, Prayer, PRAYERS, shared } from "./lines.ts";
 
 // ElevenLabs built-in ("premade") voices: usable over the API on every plan.
 // Library voices (e.g. Matt, Chantel) need a paid ElevenLabs plan.
@@ -21,11 +23,12 @@ const VOICES = {
 } as const;
 const MODEL = "eleven_multilingual_v2";
 const SAMPLE_RATE = 22050;
-/** Each set costs ~375 characters; this caps a user's daily spend. */
+/** Each greeting costs ~30 characters; this caps a user's daily spend. */
 const MAX_PER_DAY = 8;
 
-const PRAYERS = { fajr: "Fajr", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha" } as const;
-type Prayer = keyof typeof PRAYERS;
+/** Private bucket for the shared half. Change the folder when its words or settings change. */
+const BUCKET = "voice-lines";
+const FOLDER = "v1";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -33,22 +36,6 @@ const cors = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-
-/** Letters, spaces, hyphens and apostrophes only; at most 24 characters. */
-export function cleanName(raw: unknown): string {
-  if (typeof raw !== "string") return "";
-  return raw
-    .normalize("NFC")
-    .replace(/[^\p{L}\p{M}\s'\-]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 24);
-}
-
-export function line(name: string, prayer: Prayer): string {
-  const hello = name ? `As-salamu alaykum, ${name}.` : "As-salamu alaykum.";
-  return `${hello} It's time for ${PRAYERS[prayer]}. Your prayer is waiting.`;
-}
 
 /** 16-bit mono PCM -> WAV. */
 function wav(pcm: Uint8Array, rate = SAMPLE_RATE): Uint8Array {
@@ -91,24 +78,27 @@ async function speak(key: string, voiceId: string, text: string): Promise<Uint8A
 
 const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
-/**
- * One clip at a time (ElevenLabs plans cap parallel requests; the free plan
- * allows 2), retrying with backoff when the account is busy (429).
- */
-async function speakAll(key: string, voiceId: string, texts: string[]): Promise<Uint8Array[]> {
-  const out: Uint8Array[] = [];
-  for (const text of texts) {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        out.push(await speak(key, voiceId, text));
-        break;
-      } catch (e: any) {
-        if (e?.status !== 429 || attempt >= 4) throw e;
-        await sleep(800 * 2 ** attempt + Math.random() * 400);
-      }
+/** Tries again, waiting longer each time, when the account is busy (429). */
+async function speakRetry(key: string, voiceId: string, text: string): Promise<Uint8Array> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await speak(key, voiceId, text);
+    } catch (e: any) {
+      if (e?.status !== 429 || attempt >= 4) throw e;
+      await sleep(800 * 2 ** attempt + Math.random() * 400);
     }
   }
-  return out;
+}
+
+/** The shared half for one prayer: from storage, or recorded now and kept. */
+async function sharedLine(admin: SupabaseClient, key: string, gender: keyof typeof VOICES, p: Prayer): Promise<Uint8Array> {
+  const path = `${FOLDER}/${gender}/${p}.pcm`;
+  const { data } = await admin.storage.from(BUCKET).download(path);
+  if (data) return new Uint8Array(await data.arrayBuffer());
+  const pcm = await speakRetry(key, VOICES[gender], shared(p));
+  const { error } = await admin.storage.from(BUCKET).upload(path, pcm, { contentType: "application/octet-stream", upsert: true });
+  if (error) console.error("prayer-voice: couldn't keep a shared line", error.message);
+  return pcm;
 }
 
 Deno.serve(async (req) => {
@@ -147,9 +137,11 @@ Deno.serve(async (req) => {
     const name = cleanName(profile?.display_name);
 
     const names = Object.keys(PRAYERS) as Prayer[];
-    let audio: Uint8Array[];
+    const audio: Uint8Array[] = [];
     try {
-      audio = await speakAll(key, VOICES[gender], names.map((p) => line(name, p)));
+      const hello = await speakRetry(key, VOICES[gender], greeting(name));
+      // One at a time: ElevenLabs plans cap parallel requests.
+      for (const p of names) audio.push(joinPcm([hello, await sharedLine(admin, key, gender, p)], 0.3, SAMPLE_RATE));
     } catch (e: any) {
       console.error("prayer-voice: tts error", e?.status, e?.detail);
       // 402: the ElevenLabs plan doesn't allow this voice over the API.

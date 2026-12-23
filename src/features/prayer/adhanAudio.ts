@@ -8,7 +8,7 @@
  * reciters. CONFIRM RIGHTS WITH THE RECITERS OR REPLACE BEFORE APP STORE RELEASE.
  * See CREDITS.md.
  */
-import { createAudioPlayer, setAudioModeAsync, AudioPlayer } from "expo-audio";
+import { speak, stopSpeaking } from "../../lib/speaker";
 import type { PrayerName } from "../../lib/prayerTimes";
 import type { PrayerSettings, ReciterId } from "./prayerSettings";
 import { ALERT_FILE } from "../notifications/soundFiles";
@@ -36,27 +36,12 @@ export function adhanAlertFor(prayer: PrayerName, s: PrayerSettings): string | n
   return s.adhan[prayer] ? ALERT_FILE[reciterFor(prayer, s)] : null;
 }
 
-let player: AudioPlayer | null = null;
+/** The full adhan for a prayer. */
+export const fullAdhan = (id: ReciterId): number => FULL[id];
 
 /** Play a full adhan. Respects the silent switch (adhan is not an alarm). */
 export async function playAdhan(id: ReciterId, onEnd?: () => void): Promise<void> {
-  await setAudioModeAsync({ playsInSilentMode: false, interruptionMode: "doNotMix" }).catch(() => {});
-  stopAdhan();
-  const p = createAudioPlayer(FULL[id]);
-  player = p;
-  const sub = p.addListener("playbackStatusUpdate", (st) => {
-    if (st.didJustFinish) {
-      sub.remove();
-      if (player === p) player = null;
-      p.remove();
-      onEnd?.();
-    }
-  });
-  p.play();
+  if (await speak([FULL[id]])) onEnd?.();
 }
 
-export function stopAdhan() {
-  player?.pause();
-  player?.remove();
-  player = null;
-}
+export const stopAdhan = stopSpeaking;

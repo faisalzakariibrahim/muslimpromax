@@ -152,7 +152,7 @@ export default function More() {
             <Row art="salat" title="Prayer times & adhan" sub="Method, Asr time, adjustments, reciters" onPress={() => router.push("/prayer-settings")}>
               <Icon name="chevron" size={14} color="rgba(245,247,255,0.5)" strokeWidth={2} />
             </Row>
-            <Row art="bell" title="Prayer reminders" sub={Platform.OS === "web" ? "Alerts come from the phone app. A website can't send them." : "Alerts with “I prayed” and “Verify now”"}>
+            <Row art="bell" title="Prayer reminders" sub={Platform.OS === "web" ? "Your greeting and the adhan when each prayer begins" : "Alerts with “I prayed” and “Verify now”"}>
               <Toggle value={notify} onPress={toggleNotify} accessibilityLabel="Prayer reminders" />
             </Row>
             <Row art="hourglass" title="Heads-up before prayer" sub="A quiet alert before each salah" onPress={notify ? cycleReminder : undefined} dim={!notify} last>

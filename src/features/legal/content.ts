@@ -32,7 +32,8 @@ export const PRIVACY: Section[] = [
     body: [
       "Your location. The app uses it to work out prayer times and the direction of the Qibla, and we never save it. Your phone's own map service turns it into a city name.",
       "In rare cases your phone can't work out the times itself, or you ask to compare them. Then your coordinates go to AlAdhan, a prayer times service, without your name or account.",
-      "Your tasbih counts, reminder settings and spoken alerts are also kept only on your phone.",
+      "Your tasbih counts, reminder settings and spoken alerts are also kept only on your phone. On Android 10 and later your spoken alerts are added to your phone's notification sounds, so it can play them. Signing out removes them.",
+      "If you turn on notifications on the website, we save the address your browser gives us for sending them and the times of your next prayers, up to 35 days ahead. We don't save your location or which prayer each time is for. Turning notifications off or signing out deletes them.",
     ],
   },
   {
@@ -48,6 +49,7 @@ export const PRIVACY: Section[] = [
       "Supabase stores your account and app data. Hostinger and Cloudflare serve the website. Google delivers our sign-in emails.",
       "Anthropic checks Proof Mode photos with Claude, its AI. A photo is sent only when you take one in Proof Mode. We don't save it. Anthropic may hold it for a short time under its own rules.",
       "ElevenLabs makes the spoken prayer alerts. It receives your name and the words of the alert, so the voice can greet you.",
+      "Apple, Google, Mozilla or Microsoft, whichever makes your browser, delivers the website's notifications. We send them empty: your browser fills in your name and the prayer.",
       "These companies may handle information in countries other than yours. They get only what their part needs.",
     ],
   },

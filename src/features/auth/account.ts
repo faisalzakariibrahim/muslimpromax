@@ -6,6 +6,7 @@ import { deleteVoiceClips } from "../notifications/voice";
 /** Sign out, and stop alerts that carry this person's name and settings. */
 export async function signOut() {
   await cancelPrayerNotifications().catch(() => {});
+  await deleteVoiceClips().catch(() => {});
   const { error } = await supabase.auth.signOut();
   // Offline, or already signed out elsewhere: still sign this device out.
   if (error) await supabase.auth.signOut({ scope: "local" });

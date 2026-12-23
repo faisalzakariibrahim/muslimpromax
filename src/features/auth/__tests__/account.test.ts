@@ -40,9 +40,9 @@ describe("deleteAccount", () => {
 });
 
 describe("signOut", () => {
-  it("stops this person's alerts on the phone", async () => {
+  it("stops this person's alerts and removes their spoken name, so the next person never hears it", async () => {
     await signOut();
-    expect(log).toEqual(["cancelAlerts", "signOut:all"]);
+    expect(log).toEqual(["cancelAlerts", "deleteClips", "signOut:all"]);
   });
   it("still signs this device out when the server can't be reached", async () => {
     signOutErrors = [{ message: "offline" }];

@@ -16,7 +16,7 @@ const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".png": "image/png",
   ".jpg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".m4a": "audio/mp4", ".wav": "audio/wav",
-  ".ttf": "font/ttf", ".woff2": "font/woff2",
+  ".ttf": "font/ttf", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json",
 };
 
 const SECURITY = {

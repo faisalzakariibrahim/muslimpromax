@@ -17,6 +17,7 @@ import {
   schedulePrayerNotifications,
 } from "@/features/notifications/prayerNotifications";
 import { useNotificationRouting } from "@/features/notifications/useNotificationRouting";
+import { usePrayerMoment } from "@/features/notifications/usePrayerMoment";
 import { ensureVoiceClips } from "@/features/notifications/voice";
 import { getNotificationPrefs } from "@/features/notifications/prefs";
 import { theme } from "@/lib/theme";
@@ -75,6 +76,9 @@ export default function RootLayout() {
   useEffect(() => {
     if (navReady && target) router.replace(target);
   }, [navReady, target]);
+
+  // The greeting and adhan while the app is open.
+  usePrayerMoment(section, !!session && onboarded === true);
 
   // An invite opened before sign-up waits until the person reaches the app.
   const settled = navReady && !!session && onboarded === true && section === "(tabs)";

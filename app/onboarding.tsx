@@ -214,8 +214,8 @@ export default function Onboarding() {
               ))}
             </View>
             <Text style={s.label}>Who should call you to prayer?</Text>
-            <VoicePicker />
-            <Text style={s.fine}>Your alerts will say: “As-salamu alaykum, {name.trim() || "…"}. It's time for Dhuhr.” ElevenLabs, a voice service, uses your name to make them.</Text>
+            <VoicePicker sample />
+            <Text style={s.fine}>▶ plays a sample. Your own alerts will say: “As-salamu alaykum, {name.trim() || "…"}. It's time for Dhuhr.” Then the adhan plays. ElevenLabs, a voice service, uses your name to make them.</Text>
           </Animated.View>
         )}
 

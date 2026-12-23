@@ -19,7 +19,7 @@ it("names every company the app sends something to", () => {
 });
 
 it("covers every server function there is", () => {
-  const known = ["prayer-voice", "verify-prayer"];
+  const known = ["prayer-push", "prayer-voice", "verify-prayer"];
   expect(readdirSync(join(root, "supabase/functions"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()).toEqual(known);
 });
 

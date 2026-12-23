@@ -1,11 +1,12 @@
 /**
- * Full-screen prayer moment, opened by tapping a prayer-time alert (or from
- * Today). Plays the full adhan for that prayer, then offers "I prayed" or
+ * Full-screen prayer moment, opened by tapping a prayer-time alert (or by
+ * itself when a prayer begins while the app is open). Greets the person by
+ * name and plays the full adhan for that prayer, then offers "I prayed" or
  * Proof Mode. iOS doesn't let apps take over the lock screen, so the alert
  * itself is a time-sensitive notification and this page is the full-screen part.
  */
 import { leave } from "@/lib/leave";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
@@ -18,7 +19,10 @@ import { PRAYER_AR, PRAYER_LABEL } from "@/lib/skin";
 import { PrayerName, PRAYERS } from "@/lib/prayerTimes";
 import { NoorLantern } from "@/features/companion/NoorLantern";
 import { getPrayerSettings } from "@/features/prayer/prayerSettings";
-import { playAdhan, reciterFor, RECITERS, stopAdhan } from "@/features/prayer/adhanAudio";
+import { fullAdhan, reciterFor, RECITERS, stopAdhan } from "@/features/prayer/adhanAudio";
+import { getNotificationPrefs } from "@/features/notifications/prefs";
+import { greetingFor } from "@/features/notifications/voice";
+import { Sound, speak } from "@/lib/speaker";
 import { creditPrayer } from "@/features/notifications/useNotificationRouting";
 import type { ReciterId } from "@/features/prayer/prayerSettings";
 
@@ -26,36 +30,43 @@ export default function PrayerTime() {
   const params = useLocalSearchParams<{ prayer?: string }>();
   const prayer = (PRAYERS as string[]).includes(params.prayer ?? "") ? (params.prayer as PrayerName) : "dhuhr";
   const [reciter, setReciter] = useState<ReciterId | null>(null);
-  const [playing, setPlaying] = useState(false);
+  /** "waiting": the browser wants a tap before it plays anything. */
+  const [sound, setSound] = useState<"off" | "playing" | "waiting">("off");
   const [busy, setBusy] = useState(false);
+  const playing = sound === "playing";
+
+  /** The person's own greeting, then the adhan if it is on for this prayer. */
+  const play = useCallback(
+    async (asked: boolean) => {
+      const [settings, prefs] = await Promise.all([getPrayerSettings(), getNotificationPrefs()]);
+      const r = reciterFor(prayer, settings);
+      setReciter(r);
+      const sounds: Sound[] = [];
+      const hello = prefs.alertSound === "voice" ? await greetingFor(prayer).catch(() => null) : null;
+      if (hello) sounds.push(hello);
+      if (settings.adhan[prayer] || asked) sounds.push(fullAdhan(r));
+      if (!sounds.length) return;
+      setSound("playing");
+      try {
+        if (await speak(sounds)) setSound("off");
+      } catch {
+        setSound("waiting");
+      }
+    },
+    [prayer]
+  );
 
   useEffect(() => {
-    let alive = true;
-    getPrayerSettings().then((s) => {
-      if (!alive) return;
-      const r = reciterFor(prayer, s);
-      setReciter(r);
-      if (s.adhan[prayer]) {
-        setPlaying(true);
-        playAdhan(r, () => alive && setPlaying(false)).catch(() => setPlaying(false));
-      }
-    });
-    return () => {
-      alive = false;
-      stopAdhan();
-    };
-  }, [prayer]);
+    play(false).catch(() => {});
+    return stopAdhan;
+  }, [play]);
 
   const toggle = () => {
-    if (!reciter) return;
     haptic("light");
     if (playing) {
       stopAdhan();
-      setPlaying(false);
-    } else {
-      setPlaying(true);
-      playAdhan(reciter, () => setPlaying(false)).catch(() => setPlaying(false));
-    }
+      setSound("off");
+    } else play(true).catch(() => setSound("off"));
   };
 
   const prayed = async () => {
@@ -94,7 +105,7 @@ export default function PrayerTime() {
             onPress={toggle}
             accessibilityRole="button"
             accessibilityLabel={playing ? "Stop the adhan" : "Play the adhan"}
-            style={s.player}
+            style={[s.player, sound === "waiting" && { borderColor: theme.colors.gold }]}
           >
             {playing ? (
               <Pulse from={0.5} period={1400}>
@@ -103,7 +114,7 @@ export default function PrayerTime() {
             ) : (
               <Icon name="bell" size={16} color={theme.colors.gold} strokeWidth={2} />
             )}
-            <Text style={s.playerText}>{playing ? `Adhan · ${name}` : "Play the adhan"}</Text>
+            <Text style={s.playerText}>{playing ? `Adhan · ${name}` : sound === "waiting" ? "Tap to hear the adhan" : "Play the adhan"}</Text>
             <Text style={s.playerAction}>{playing ? "Stop" : "▶"}</Text>
           </Pressable>
         </Animated.View>

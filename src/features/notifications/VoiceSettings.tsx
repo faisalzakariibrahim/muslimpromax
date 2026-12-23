@@ -5,7 +5,8 @@ import { theme } from "@/lib/theme";
 import { AccentText, Icon } from "@/lib/ui";
 import { PressableScale, haptic } from "@/lib/motion";
 import { AlertSound, VoiceGender, getNotificationPrefs, setNotificationPrefs } from "./prefs";
-import { VOICE_INFO, ensureVoiceClips, previewVoice, voiceStatus, VoiceStatus } from "./voice";
+import { VOICE_INFO, ensureVoiceClips, previewSample, previewVoice, voiceStatus, VoiceStatus } from "./voice";
+import { WebAlerts } from "./WebAlerts";
 import { schedulePrayerNotifications } from "./prayerNotifications";
 
 /** Expo Go can't play custom notification sounds. */
@@ -45,8 +46,21 @@ export function Segmented<T extends string>({
   );
 }
 
-/** Male/female voice choice with a play button. Used in onboarding and settings. */
-export function VoicePicker({ onChange }: { onChange?: (v: VoiceGender) => void }) {
+/**
+ * Male/female voice choice with a play button. In settings, ▶ says the
+ * person's own name. During setup (`sample`) there is no name saved yet, so it
+ * plays the voice's general sample.
+ */
+export function VoicePicker({ onChange, sample }: { onChange?: (v: VoiceGender) => Promise<void>; sample?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const hear = async (v: VoiceGender) => {
+    if (sample) return void previewSample(v).catch(() => {});
+    setBusy(true);
+    setFailed(null);
+    await previewVoice().catch((e: any) => setFailed(e?.message ?? "Couldn't play your voice. Try again."));
+    setBusy(false);
+  };
   const [voice, setVoice] = useState<VoiceGender>("male");
   useEffect(() => {
     getNotificationPrefs().then((p) => setVoice(p.voice));
@@ -54,10 +68,11 @@ export function VoicePicker({ onChange }: { onChange?: (v: VoiceGender) => void 
   const pick = async (v: VoiceGender) => {
     setVoice(v);
     await setNotificationPrefs({ voice: v });
-    onChange?.(v);
-    previewVoice(v).catch(() => {});
+    await onChange?.(v);
+    await hear(v);
   };
   return (
+    <View style={{ gap: 8 }}>
     <View style={s.pickRow}>
       <View style={{ flex: 1 }}>
         <Segmented
@@ -70,15 +85,18 @@ export function VoicePicker({ onChange }: { onChange?: (v: VoiceGender) => void 
         />
       </View>
       <PressableScale
-        onPress={() => previewVoice(voice).catch(() => {})}
+        onPress={() => hear(voice)}
+        disabled={busy}
         feedback="light"
         scaleTo={0.88}
         accessibilityRole="button"
-        accessibilityLabel={`Play ${VOICE_INFO[voice].name}'s voice`}
+        accessibilityLabel={sample ? `Play ${VOICE_INFO[voice].name}'s voice` : "Hear your greeting"}
         style={s.play}
       >
-        <Text style={s.playText}>▶</Text>
+        {busy ? <ActivityIndicator size="small" color={theme.colors.gold} /> : <Text style={s.playText}>▶</Text>}
       </PressableScale>
+    </View>
+    {failed && <Text style={[s.note, { flex: 0, color: theme.colors.danger }]}>{failed}</Text>}
     </View>
   );
 }
@@ -89,27 +107,29 @@ export function VoiceSettings() {
   const [status, setStatus] = useState<VoiceStatus | "working">("missing");
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    const p = await getNotificationPrefs();
-    setSound(p.alertSound);
-    setStatus(await voiceStatus().catch(() => "missing" as const));
-  }, []);
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  const prepare = async () => {
+  const prepare = useCallback(async () => {
     setError(null);
     setStatus("working");
     try {
-      await ensureVoiceClips(true);
+      await ensureVoiceClips();
       haptic("success");
       await schedulePrayerNotifications().catch(() => {});
     } catch (e: any) {
       setError(e?.message ?? "Couldn't prepare your prayer voice.");
     }
     setStatus(await voiceStatus().catch(() => "missing" as const));
-  };
+  }, []);
+
+  // Someone who chose their name shouldn't have to press anything to get it.
+  useEffect(() => {
+    (async () => {
+      const p = await getNotificationPrefs();
+      setSound(p.alertSound);
+      const now = await voiceStatus().catch(() => "missing" as const);
+      setStatus(now);
+      if (p.alertSound === "voice" && now === "missing") await prepare();
+    })();
+  }, [prepare]);
 
   const pickSound = async (v: AlertSound) => {
     setSound(v);
@@ -120,16 +140,20 @@ export function VoiceSettings() {
 
   let note = "";
   if (sound === "voice") {
-    if (status === "unsupported") note = "Spoken alerts are available on iPhone.";
+    if (status === "unsupported") note = "This browser can't keep your spoken greeting.";
     else if (status === "working") note = "Preparing your voice…";
     else if (status === "ready")
       note = inExpoGo
-        ? "Ready. Expo Go plays a chime for alerts; your voice plays in the installed app. Tap ▶ to hear it."
-        : "Ready. Your alerts will greet you by name.";
+        ? "Ready. While the app is open it greets you by name, then plays the adhan. When it's closed, Expo Go can only chime."
+        : Platform.OS === "web"
+          ? "Ready. While the app is open it greets you by name, then plays the adhan."
+          : "Ready. Your alerts greet you by name, then play the adhan.";
     else note = "Not prepared yet.";
-  } else if (sound === "chime") note = "The standard iPhone alert sound.";
+  } else if (sound === "chime") note = "Your phone's usual alert sound.";
   else if (sound === "adhan")
-    note = inExpoGo
+    note = Platform.OS === "web"
+      ? "While the app is open it plays the full adhan. Choose reciters in Prayer times & adhan."
+      : inExpoGo
       ? "The adhan plays in the installed app (Expo Go uses a chime). Choose reciters and prayers in Prayer times & adhan."
       : "Plays the opening of the adhan; tap the alert for the full adhan. Choose reciters in Prayer times & adhan.";
 
@@ -139,12 +163,12 @@ export function VoiceSettings() {
         value={sound}
         onChange={pickSound}
         options={[
-          { value: "voice", label: "Voice" },
+          { value: "voice", label: "Name + adhan" },
           { value: "adhan", label: "Adhan" },
           { value: "chime", label: "Chime" },
         ]}
       />
-      {sound === "voice" && Platform.OS !== "web" && <VoicePicker onChange={() => prepare()} />}
+      {sound === "voice" && status !== "unsupported" && <VoicePicker onChange={() => prepare()} />}
       <View style={s.statusRow}>
         {status === "working" && <ActivityIndicator size="small" color={theme.colors.gold} />}
         {status === "ready" && sound === "voice" && <Icon name="sparkle" size={14} color={theme.colors.primary} strokeWidth={2} />}
@@ -155,6 +179,7 @@ export function VoiceSettings() {
           <AccentText style={s.retryText}>{error ? "Try again" : "Prepare my voice"}</AccentText>
         </PressableScale>
       )}
+      <WebAlerts />
     </View>
   );
 }

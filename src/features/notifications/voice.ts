@@ -1,22 +1,27 @@
 /**
  * Prayer voice: personal spoken alerts ("As-salamu alaykum, Faisal. It's time
- * for Dhuhr. Your prayer is waiting.").
+ * for Dhuhr. Your prayer is waiting."), followed by the adhan.
  *
- * The prayer-voice Edge Function makes five WAV clips from the user's profile
- * name with the chosen voice. They're saved in Library/Sounds, the folder iOS
- * notification sounds can play from, under names that change whenever the
- * name or voice changes (iOS caches sounds by file name).
+ * The prayer-voice Edge Function makes five clips from the signed-in person's
+ * own profile name, in the voice they picked. They are kept on this device
+ * only, under names that change whenever the name or voice changes (phones
+ * remember alert sounds by file name).
  *
- * Expo Go can't play custom notification sounds (it uses its own bundle), so
- * there the alert falls back to the default chime; in-app previews still work.
+ *  - App open: the prayer page plays the clip, then the full adhan.
+ *  - iPhone and Android alerts: one file, the clip plus the adhan's opening.
+ *  - Website alerts and Expo Go can't choose their sound; tapping them opens
+ *    the prayer page, which speaks.
  */
-import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as FileSystem from "expo-file-system/legacy";
-import { createAudioPlayer, setAudioModeAsync, AudioPlayer } from "expo-audio";
 import { supabase } from "../../lib/supabase";
 import type { PrayerName } from "../../lib/prayerTimes";
+import { oneAtATime } from "../../lib/oneAtATime";
+import { speak, stopSpeaking } from "../../lib/speaker";
+import { adhanAlertFor } from "../prayer/adhanAudio";
+import type { PrayerSettings } from "../prayer/prayerSettings";
+import { clipsSupported, clipUri, hasClip, mixClip, pruneClips, saveClip } from "./clipStore";
 import { getNotificationPrefs, VoiceGender } from "./prefs";
+import { nameThenAdhan } from "./wav";
 
 const STATE_KEY = "mpm.voiceClips";
 const PRAYERS: PrayerName[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
@@ -35,11 +40,11 @@ export const VOICE_INFO: Record<VoiceGender, { name: string; sample: string }> =
 
 type ClipState = { key: string; files: Record<PrayerName, string> };
 
-/** iOS reads notification sounds from <app>/Library/Sounds. */
-function soundsDir(): string | null {
-  const doc = FileSystem.documentDirectory;
-  if (!doc || Platform.OS !== "ios") return null;
-  return doc.replace(/Documents\/?$/, "Library/Sounds/");
+/** djb2, short and stable: changes the file names when name or voice change. */
+function hash(s: string): string {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
 }
 
 async function readState(): Promise<ClipState | null> {
@@ -51,14 +56,8 @@ async function readState(): Promise<ClipState | null> {
   }
 }
 
-/** djb2, short and stable: changes the file names when name/voice change. */
-function hash(s: string): string {
-  let h = 5381;
-  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
-  return (h >>> 0).toString(36);
-}
-
-async function profileName(): Promise<string | null> {
+/** The signed-in person's own name; "" if they have none, null if signed out. */
+export async function profileName(): Promise<string | null> {
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) return null;
   const { data } = await supabase.from("profiles").select("display_name").eq("id", u.user.id).single();
@@ -67,13 +66,12 @@ async function profileName(): Promise<string | null> {
 
 export type VoiceStatus = "ready" | "missing" | "unsupported";
 
-/** Whether this phone has clips for the current name + voice. */
+/** Whether this device has clips for the signed-in person's name and voice. */
 export async function voiceStatus(): Promise<VoiceStatus> {
-  if (!soundsDir()) return "unsupported";
+  if (!clipsSupported()) return "unsupported";
   const [state, prefs, name] = await Promise.all([readState(), getNotificationPrefs(), profileName()]);
   if (!state || name === null || state.key !== `${prefs.voice}|${name}`) return "missing";
-  const info = await FileSystem.getInfoAsync(soundsDir()! + state.files.fajr).catch(() => null);
-  return info?.exists ? "ready" : "missing";
+  return (await hasClip(state.files.fajr)) ? "ready" : "missing";
 }
 
 const ERRORS: Record<string, string> = {
@@ -85,26 +83,12 @@ const ERRORS: Record<string, string> = {
   unauthorized: "Please sign in again.",
 };
 
-/**
- * Make sure clips exist for the current name + voice; fetch them if not.
- * Returns true when clips are ready. Throws with friendly copy on failure.
- */
-let inFlight: Promise<boolean> | null = null;
-
-export function ensureVoiceClips(force = false): Promise<boolean> {
-  // One request at a time: launch, onboarding and the settings screen can all
-  // ask at once, and each request costs five voice generations.
-  if (!inFlight) inFlight = makeClips(force).finally(() => (inFlight = null));
-  return inFlight;
-}
-
-async function makeClips(force: boolean): Promise<boolean> {
-  const dir = soundsDir();
-  if (!dir) return false;
+async function makeClips(): Promise<boolean> {
+  if (!clipsSupported()) return false;
   const [state, prefs, name] = await Promise.all([readState(), getNotificationPrefs(), profileName()]);
   if (name === null) return false;
   const key = `${prefs.voice}|${name}`;
-  if (!force && state?.key === key && (await voiceStatus()) === "ready") return true;
+  if (state?.key === key && (await voiceStatus()) === "ready") return true;
 
   const { data, error } = await supabase.functions.invoke("prayer-voice", { body: { voice: prefs.voice } });
   if (error) {
@@ -116,55 +100,69 @@ async function makeClips(force: boolean): Promise<boolean> {
   }
   const clips = (data as { clips: Record<PrayerName, string> }).clips;
 
-  await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
   const tag = hash(key);
   const files = {} as Record<PrayerName, string>;
   for (const p of PRAYERS) {
     files[p] = `mpm-voice-${tag}-${p}.wav`;
-    await FileSystem.writeAsStringAsync(dir + files[p], clips[p], { encoding: FileSystem.EncodingType.Base64 });
+    await saveClip(files[p], clips[p]);
   }
-  // Remove clips from an earlier name/voice.
-  const keep = new Set(Object.values(files));
-  for (const f of await FileSystem.readDirectoryAsync(dir).catch(() => [] as string[])) {
-    if (f.startsWith("mpm-voice-") && !keep.has(f)) await FileSystem.deleteAsync(dir + f, { idempotent: true });
-  }
+  // Remove clips from an earlier name or voice.
+  await pruneClips(Object.values(files));
   await AsyncStorage.setItem(STATE_KEY, JSON.stringify({ key, files } satisfies ClipState));
   return true;
 }
 
-/** Remove every spoken alert from this phone (they say the person's name). */
+/**
+ * Make sure clips exist for the current name + voice; fetch them if not.
+ * Returns true when clips are ready. Throws with friendly copy on failure.
+ *
+ * One at a time: launch, setup and settings can all ask at once, and each
+ * request uses the voice service. A change made meanwhile gets one more run.
+ */
+export const ensureVoiceClips = oneAtATime(makeClips);
+
+/** Remove every spoken alert from this device (they say the person's name). */
 export async function deleteVoiceClips(): Promise<void> {
-  const dir = soundsDir();
-  if (!dir) return;
-  for (const f of await FileSystem.readDirectoryAsync(dir).catch(() => [] as string[])) {
-    if (f.startsWith("mpm-voice-")) await FileSystem.deleteAsync(dir + f, { idempotent: true });
-  }
+  await pruneClips();
+  await AsyncStorage.removeItem(STATE_KEY).catch(() => {});
 }
 
-/** The saved clip file name per prayer, or null if this phone has none ready. */
-export async function voiceSounds(): Promise<Record<PrayerName, string> | null> {
+/**
+ * Alert sound per prayer for the installed app: the greeting, then the opening
+ * of the adhan if it is on for that prayer. Null if no clips are ready.
+ */
+export async function voiceAlerts(settings: PrayerSettings): Promise<Record<PrayerName, string> | null> {
   if ((await voiceStatus()) !== "ready") return null;
-  return (await readState())?.files ?? null;
-}
-
-let player: AudioPlayer | null = null;
-
-/** Play the user's own clip for a prayer if it exists, else the voice sample. */
-export async function previewVoice(gender: VoiceGender, prayer: PrayerName = "dhuhr"): Promise<void> {
-  await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
-  let src = VOICE_INFO[gender].sample;
-  const prefs = await getNotificationPrefs();
-  const dir = soundsDir();
-  if (dir && prefs.voice === gender && (await voiceStatus()) === "ready") {
-    const f = (await readState())?.files[prayer];
-    if (f) src = dir + f;
+  const files = (await readState())?.files;
+  if (!files) return null;
+  const out = { ...files };
+  for (const p of PRAYERS) {
+    const adhan = adhanAlertFor(p, settings);
+    if (!adhan) continue;
+    const both = files[p].replace(/\.wav$/, `-${adhan.replace(/^adhan_/, "")}`);
+    if (!(await hasClip(both))) await mixClip(files[p], adhan, both, nameThenAdhan).catch(() => {});
+    if (await hasClip(both)) out[p] = both;
   }
-  player?.remove();
-  player = createAudioPlayer({ uri: src });
-  player.play();
+  await pruneClips([...Object.values(files), ...Object.values(out)]);
+  return out;
 }
 
-export function stopPreview() {
-  player?.remove();
-  player = null;
+/** The person's own greeting for a prayer, ready to play, or null. */
+export async function greetingFor(prayer: PrayerName): Promise<string | null> {
+  if ((await voiceStatus()) !== "ready") return null;
+  const f = (await readState())?.files[prayer];
+  return f ? clipUri(f) : null;
 }
+
+/** The voice's general sample, for before the person has given a name. */
+export const previewSample = (gender: VoiceGender) => speak([VOICE_INFO[gender].sample], { inSilentMode: true });
+
+/** Plays the person's own greeting, making it first if needed. */
+export async function previewVoice(): Promise<void> {
+  await ensureVoiceClips();
+  const clip = await greetingFor("dhuhr");
+  const { voice } = await getNotificationPrefs();
+  await speak([clip ?? VOICE_INFO[voice].sample], { inSilentMode: true });
+}
+
+export const stopPreview = stopSpeaking;
