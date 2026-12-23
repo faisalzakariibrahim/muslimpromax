@@ -3,10 +3,12 @@
  * minute adjustments, adhan per prayer, reciters, and a comparison with the
  * AlAdhan API. Everything is stored on the device.
  */
+import { leave } from "@/lib/leave";
 import { useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
-import * as Location from "expo-location";
+import { whereAmI } from "@/lib/whereAmI";
+import { placeAt } from "@/features/prayer/country";
 import { theme } from "@/lib/theme";
 import { useTone } from "@/lib/tone";
 import { AccentText, fonts, Eyebrow, Toggle, Icon } from "@/lib/ui";
@@ -49,19 +51,14 @@ export default function PrayerSettingsScreen() {
   useEffect(() => {
     // Find where the user is (asks once if needed); the country drives the automatic settings.
     (async () => {
-      const { granted } = await Location.requestForegroundPermissionsAsync();
-      if (!granted) return;
-      const p =
-        (await Location.getLastKnownPositionAsync()) ??
-        (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
-      if (!p) return;
-      const { latitude, longitude } = p.coords;
-      setCoords({ lat: latitude, lng: longitude });
-      const [g] = await Location.reverseGeocodeAsync({ latitude, longitude }).catch(() => []);
+      const at = await whereAmI();
+      if (!at) return;
+      setCoords(at);
+      const g = await placeAt(at);
       if (g) {
-        setPlace([g.city ?? g.subregion ?? g.region, g.country].filter(Boolean).join(", "));
-        if (g.isoCountryCode && (await getPrayerSettings()).country !== g.isoCountryCode) {
-          setPrayerSettings({ country: g.isoCountryCode });
+        if (g.city) setPlace([g.city, g.countryName].filter(Boolean).join(", "));
+        if (g.country && (await getPrayerSettings()).country !== g.country) {
+          setPrayerSettings({ country: g.country });
         }
       }
     })().catch(() => {});
@@ -121,7 +118,7 @@ export default function PrayerSettingsScreen() {
         <View style={st.header}>
           <ArtIcon id="salat" size={44} />
           <Text style={st.title}>Prayer times & adhan</Text>
-          <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
+          <Pressable onPress={() => leave()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
             <AccentText style={st.close}>Done</AccentText>
           </Pressable>
         </View>

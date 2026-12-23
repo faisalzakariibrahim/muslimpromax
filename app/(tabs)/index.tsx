@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { View, Text, StyleSheet, Alert, LayoutChangeEvent } from "react-native";
+import { View, Text, StyleSheet, LayoutChangeEvent } from "react-native";
 import Animated, {
   FadeInDown,
   FadeOutDown,
@@ -11,7 +11,9 @@ import Animated, {
   Extrapolation,
 } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
-import * as Location from "expo-location";
+import { locationHelp, notice } from "@/lib/notice";
+import { whereAmI } from "@/lib/whereAmI";
+import { placeAt } from "@/features/prayer/country";
 import { router, useFocusEffect } from "expo-router";
 import Svg, { G, Path, Line, Circle as SvgCircle, Text as SvgText, Defs, LinearGradient as SvgLinear, RadialGradient, Stop } from "react-native-svg";
 import { theme } from "@/lib/theme";
@@ -40,7 +42,7 @@ import { ArtButton, ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import type { ToolId } from "@/features/tools/art";
 import { KaabaSky } from "@/lib/KaabaSky";
 import { PlusBadge } from "@/features/plus/PlusBadge";
-import { GlassCard } from "@/lib/glass";
+import { GlassCard, GradientButton } from "@/lib/glass";
 import { Appear, Breathe, PressableScale, Pulse, haptic } from "@/lib/motion";
 import { computeNoor } from "@/features/companion/noor";
 import { NoorLantern } from "@/features/companion/NoorLantern";
@@ -82,21 +84,19 @@ export default function Today() {
   };
 
   const load = useCallback(async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status === "granted") {
-      const pos =
-        (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({}));
-      const { latitude: lat, longitude: lng } = pos.coords;
-      setCoords({ lat, lng });
+    const at = await whereAmI();
+    if (at) {
+      const { lat, lng } = at;
+      setCoords(at);
       // City + country (on-device geocoder); the country picks the "automatic" method.
-      Location.reverseGeocodeAsync({ latitude: lat, longitude: lng })
-        .then(async ([g]) => {
+      placeAt(at)
+        .then(async (g) => {
           if (!g) return;
-          setPlace([g.city ?? g.subregion ?? g.region, g.isoCountryCode].filter(Boolean).join(", "));
+          if (g.city) setPlace([g.city, g.country].filter(Boolean).join(", "));
           const cur = await getPrayerSettings();
-          if (g.isoCountryCode && cur.country !== g.isoCountryCode) {
+          if (g.country && cur.country !== g.country) {
             // New country (first run or travel): automatic rules change, so re-plan alerts.
-            await setPrayerSettings({ country: g.isoCountryCode });
+            await setPrayerSettings({ country: g.country });
             schedulePrayerNotifications().catch(() => {});
           }
         })
@@ -131,6 +131,14 @@ export default function Today() {
     setCircleName(circles[0]?.name ?? null);
     setRamadan((await getAppPrefs()).ramadan);
   }, []);
+
+  const [locating, setLocating] = useState(false);
+  const allowLocation = async () => {
+    setLocating(true);
+    if (await whereAmI()) await load();
+    else locationHelp();
+    setLocating(false);
+  };
 
   // Reload whenever Today regains focus (e.g. back from a celebration or Proof Mode).
   useFocusEffect(
@@ -206,7 +214,7 @@ export default function Today() {
         },
       });
     } catch (e: any) {
-      Alert.alert("Could not log prayer", e.message);
+      notice("Could not log prayer", e.message);
     }
   };
 
@@ -431,6 +439,7 @@ export default function Today() {
           {!times && (
             <GlassCard>
               <Text style={s.hint}>Allow location for accurate prayer times. Your location is used only for prayer times and the Qibla.</Text>
+              <GradientButton label={locating ? "Finding you…" : "Allow location"} disabled={locating} onPress={allowLocation} style={{ marginTop: 12 }} />
             </GlassCard>
           )}
           {times && (

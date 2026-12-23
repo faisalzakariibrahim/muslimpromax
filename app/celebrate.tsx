@@ -1,3 +1,5 @@
+import { FEATURES } from "@/lib/features";
+import { leave } from "@/lib/leave";
 import { useEffect, useState } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -66,7 +68,7 @@ export default function Celebrate() {
     if (badge) return router.replace({ pathname: "/milestone", params: { days: String(badge.days) } });
 
     if (then) then();
-    else router.back();
+    else leave();
   };
 
   const title = `${PRAYER_LABEL[prayer]}, ${verified ? "verified" : status === "on_time" ? "on time" : "logged"}`;
@@ -93,7 +95,7 @@ export default function Celebrate() {
               {gain > 0 ? `+${gain} Noor` : "Noor at full light"}
             </Text>
           </View>
-          {verified && (
+          {verified && FEATURES.appLocking && (
             <View style={[s.pill, s.greenPill]}>
               <Text style={[s.pillText, { color: theme.colors.primary, fontWeight: "700" }]}>Apps unlocked</Text>
             </View>

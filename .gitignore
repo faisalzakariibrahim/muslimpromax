@@ -5,6 +5,7 @@ node_modules/
 ios/
 android/
 dist/
+dist-website/
 web-build/
 # env & secrets
 .env

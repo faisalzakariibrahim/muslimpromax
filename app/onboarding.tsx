@@ -1,3 +1,4 @@
+import { notice } from "@/lib/notice";
 import { useEffect, useState } from "react";
 import {
   View,
@@ -5,7 +6,6 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -56,7 +56,8 @@ const ALL_PERMS: { key: PermKey; title: string; why: string; art: ToolId }[] = [
     art: "mosques",
   },
 ];
-const PERMS = ALL_PERMS.filter((p) => FEATURES.appLocking || p.key !== "st");
+// A website can't send prayer alerts, so it doesn't ask to.
+const PERMS = ALL_PERMS.filter((p) => (FEATURES.appLocking || p.key !== "st") && (Platform.OS !== "web" || p.key !== "notif"));
 
 export default function Onboarding() {
   const tone = useTone();
@@ -103,7 +104,7 @@ export default function Onboarding() {
   const goPerms = () => {
     if (!name.trim()) {
       haptic("warning");
-      return Alert.alert("Add your name", "Add a name your circle will see.");
+      return notice("Add your name", "Add a name your circle will see.");
     }
     setStep(1);
   };
@@ -132,7 +133,7 @@ export default function Onboarding() {
         .then((ok) => (ok ? schedulePrayerNotifications() : 0))
         .catch(() => {});
     } catch (e: any) {
-      Alert.alert("Could not save", e.message);
+      notice("Could not save", e.message);
     } finally {
       setBusy(false);
     }
@@ -220,7 +221,7 @@ export default function Onboarding() {
 
         {step === 1 && (
           <Animated.View key="perms" entering={FadeInRight.duration(380)} style={[s.body, { gap: 12 }]}>
-            <Text style={s.h1}>{FEATURES.appLocking ? "Three" : "Two"} quick permissions</Text>
+            <Text style={s.h1}>{["One quick permission", "Two quick permissions", "Three quick permissions"][PERMS.length - 1]}</Text>
             <Text style={s.p}>We ask only for what each feature needs, and explain why first.</Text>
             {PERMS.map((p, idx) => {
               const st = perms[p.key];

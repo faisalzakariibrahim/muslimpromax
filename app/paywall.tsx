@@ -1,3 +1,4 @@
+import { leave } from "@/lib/leave";
 import { useState } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
@@ -36,7 +37,7 @@ function Paywall() {
     setBusy(true);
     try {
       const ok = await fn();
-      if (ok) router.back();
+      if (ok) leave();
     } catch (e: any) {
       if (e instanceof PurchasesUnavailable) {
         Alert.alert("Plus isn't available yet", "Purchases aren't set up in this build. Every feature is unlocked for now.");
@@ -55,7 +56,7 @@ function Paywall() {
       <ScreenSky />
 
       <View style={s.closeRow}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
+        <Pressable onPress={() => leave()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
           <Text style={s.close}>×</Text>
         </Pressable>
       </View>

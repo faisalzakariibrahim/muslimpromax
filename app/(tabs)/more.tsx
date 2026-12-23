@@ -1,5 +1,6 @@
+import { notice } from "@/lib/notice";
 import { useCallback, useState } from "react";
-import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-native";
+import { View, Text, Platform, Pressable, StyleSheet, ScrollView } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { theme } from "@/lib/theme";
 import { supabase } from "@/lib/supabase";
@@ -72,7 +73,7 @@ export default function More() {
       paused ? await endPeriodPause() : await startPeriodPause();
       setPaused(await syncPause());
     } catch (e: any) {
-      Alert.alert("Couldn't update Period Pause", e.message);
+      notice("Couldn't update Period Pause", e.message);
     }
   };
   const toggleRamadan = async () => {
@@ -151,7 +152,7 @@ export default function More() {
             <Row art="salat" title="Prayer times & adhan" sub="Method, Asr time, adjustments, reciters" onPress={() => router.push("/prayer-settings")}>
               <Icon name="chevron" size={14} color="rgba(245,247,255,0.5)" strokeWidth={2} />
             </Row>
-            <Row art="bell" title="Prayer reminders" sub="Alerts with “I prayed” and “Verify now”">
+            <Row art="bell" title="Prayer reminders" sub={Platform.OS === "web" ? "Alerts come from the phone app. A website can't send them." : "Alerts with “I prayed” and “Verify now”"}>
               <Toggle value={notify} onPress={toggleNotify} accessibilityLabel="Prayer reminders" />
             </Row>
             <Row art="hourglass" title="Heads-up before prayer" sub="A quiet alert before each salah" onPress={notify ? cycleReminder : undefined} dim={!notify} last>
@@ -237,19 +238,22 @@ function Row({
   dim?: boolean;
   last?: boolean;
 }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? "button" : undefined}
-      style={[s.row, !last && s.rowBorder, dim && { opacity: 0.5 }]}
-    >
+  const style = [s.row, !last && s.rowBorder, dim && { opacity: 0.5 }];
+  const inside = (
+    <>
       <ArtIcon id={art} size={42} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={s.rowTitle}>{title}</Text>
         <Text style={s.rowSub}>{sub}</Text>
       </View>
       {children}
+    </>
+  );
+  // A row that only holds a switch isn't a button; a disabled one would make the switch read as disabled too.
+  if (!onPress) return <View style={style}>{inside}</View>;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={style}>
+      {inside}
     </Pressable>
   );
 }

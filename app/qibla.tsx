@@ -10,8 +10,12 @@ import { fonts } from "@/lib/ui";
 import { qiblaDirection } from "@/lib/prayerTimes";
 import { distanceToKaabaKm, cardinal, guidance, formatCoords, norm } from "@/features/qibla/qibla";
 import { ScreenSky } from "@/lib/KaabaSky";
-import { GlassCard } from "@/lib/glass";
+import { GlassCard, GradientButton } from "@/lib/glass";
 import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
+import { placeAt } from "@/features/prayer/country";
+import { allowWebCompass, watchWebCompass, webCompassNeedsTap } from "@/features/qibla/webCompass";
+import { locationHelp } from "@/lib/notice";
+import { whereAmI } from "@/lib/whereAmI";
 import { BackButton } from "@/features/content/ContentHeader";
 
 const DIAL = 300;
@@ -28,28 +32,36 @@ export default function Qibla() {
   const [noCompass, setNoCompass] = useState(false);
   const wasAligned = useRef(false);
   const gotHeading = useRef(false);
+  const [tries, setTries] = useState(0);
+  const [tapFirst, setTapFirst] = useState(() => Platform.OS === "web" && webCompassNeedsTap());
 
   useEffect(() => {
-    let sub: Location.LocationSubscription | null = null;
+    let sub: { remove: () => void } | null = null;
     let alive = true;
+    const turn = (v: number) => {
+      gotHeading.current = true;
+      setNoCompass(false);
+      setHeading(v);
+    };
     (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") return alive && setDenied(true);
-      const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({}));
-      const { latitude: lat, longitude: lng } = pos.coords;
+      const at = await whereAmI();
       if (!alive) return;
+      setDenied(!at);
+      if (!at) return tries > 0 && locationHelp();
+      const { lat, lng } = at;
       setFix({ lat, lng, city: null });
       // Best-effort city name for the info card.
-      Location.reverseGeocodeAsync({ latitude: lat, longitude: lng })
-        .then(([g]) => alive && g && setFix({ lat, lng, city: [g.city, g.region].filter(Boolean).join(", ") || null }))
+      placeAt(at)
+        .then((g) => alive && g && setFix({ lat, lng, city: [g.city, g.region].filter(Boolean).join(", ") || null }))
         .catch(() => {});
+      if (Platform.OS === "web") {
+        sub = { remove: watchWebCompass(turn) };
+        return;
+      }
       try {
         sub = await Location.watchHeadingAsync((h) => {
           const v = h.trueHeading >= 0 ? h.trueHeading : h.magHeading;
-          if (v >= 0) {
-            gotHeading.current = true;
-            setHeading(v);
-          }
+          if (v >= 0) turn(v);
         });
       } catch {
         alive && setNoCompass(true);
@@ -64,7 +76,7 @@ export default function Qibla() {
       clearTimeout(t);
       sub?.remove();
     };
-  }, []);
+  }, [tries]);
 
   const bearing = fix ? norm(qiblaDirection(fix.lat, fix.lng)) : null;
   const g = bearing !== null && heading !== null ? guidance(bearing, heading) : null;
@@ -97,7 +109,10 @@ export default function Qibla() {
 
       <View style={s.center}>
         {denied ? (
-          <Text style={s.msg}>Allow location in Settings to find the Qibla from where you are. Your circle never sees it.</Text>
+          <View style={{ alignItems: "center", gap: 16 }}>
+            <Text style={s.msg}>Allow location to find the Qibla from where you are. Your circle never sees it.</Text>
+            <GradientButton label="Allow location" onPress={() => setTries((n) => n + 1)} style={{ minWidth: 220 }} />
+          </View>
         ) : (
           <>
             <View style={[s.pointer, { borderTopColor: color }]} />
@@ -182,6 +197,16 @@ export default function Qibla() {
                     : "Hold your phone flat"}
               </Text>
             </View>
+            {tapFirst && heading === null && (
+              <GradientButton
+                label="Use my compass"
+                onPress={async () => {
+                  setTapFirst(false);
+                  if (!(await allowWebCompass())) setNoCompass(true);
+                }}
+                style={{ marginTop: 16, minWidth: 220 }}
+              />
+            )}
             {Platform.OS === "ios" && !aligned && heading !== null && (
               <Text style={s.tip}>Hold the phone flat, away from metal and magnets.</Text>
             )}

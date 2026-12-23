@@ -5,7 +5,7 @@
 
 /** Public contact address, shown on both pages. Must be set before a store release. */
 export const CONTACT_EMAIL: string | null = null;
-export const UPDATED = "22 December 2026";
+export const UPDATED = "23 December 2026";
 
 export type Section = { title: string; body: string[] };
 
@@ -45,7 +45,7 @@ export const PRIVACY: Section[] = [
   {
     title: "Companies that help us run the app",
     body: [
-      "Supabase stores your account and app data. Cloudflare serves the website. Google delivers our sign-in emails.",
+      "Supabase stores your account and app data. Hostinger and Cloudflare serve the website. Google delivers our sign-in emails.",
       "Anthropic checks Proof Mode photos with Claude, its AI. A photo is sent only when you take one in Proof Mode. We don't save it. Anthropic may hold it for a short time under its own rules.",
       "ElevenLabs makes the spoken prayer alerts. It receives your name and the words of the alert, so the voice can greet you.",
       "These companies may handle information in countries other than yours. They get only what their part needs.",

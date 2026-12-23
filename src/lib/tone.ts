@@ -1,7 +1,7 @@
 /** The current prayer's colours, shared by every screen. */
 import { useEffect } from "react";
 import { AppState } from "react-native";
-import * as Location from "expo-location";
+import { whereAmI } from "./whereAmI";
 import { create } from "zustand";
 import { getPrayerConfig, usePrayerSettings } from "@/features/prayer/prayerSettings";
 import { PrayerName, prayerTimesFor } from "./prayerTimes";
@@ -36,12 +36,10 @@ export function useToneClock() {
       refresh();
       const today = new Date().toDateString();
       if (day === today) return;
-      const { status } = await Location.getForegroundPermissionsAsync();
-      if (status !== "granted") return;
-      const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({}));
-      if (!alive) return;
+      const at = await whereAmI({ ask: false });
+      if (!at || !alive) return;
       day = today;
-      setToneTimes(prayerTimesFor(pos.coords.latitude, pos.coords.longitude, new Date(), await getPrayerConfig()));
+      setToneTimes(prayerTimesFor(at.lat, at.lng, new Date(), await getPrayerConfig()));
     };
     const run = () => void tick().catch(() => {});
     run();

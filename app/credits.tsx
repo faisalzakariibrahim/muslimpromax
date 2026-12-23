@@ -1,5 +1,5 @@
+import { leave } from "@/lib/leave";
 import { View, Text, StyleSheet, ScrollView, Pressable, Linking } from "react-native";
-import { router } from "expo-router";
 import { theme } from "@/lib/theme";
 import { AccentText, Eyebrow, fonts } from "@/lib/ui";
 import { ScreenSky } from "@/lib/KaabaSky";
@@ -49,7 +49,7 @@ export default function Credits() {
             <ArtIcon id="notes" size={44} />
           </ArtClock>
           <Text style={s.title}>Credits & licenses</Text>
-          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
+          <Pressable onPress={() => leave()} hitSlop={12} accessibilityRole="button">
             <AccentText style={s.done}>Done</AccentText>
           </Pressable>
         </View>

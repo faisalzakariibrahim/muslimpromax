@@ -1,0 +1,180 @@
+{
+ "AE": [
+  "Asia/Dubai"
+ ],
+ "AF": [
+  "Asia/Kabul"
+ ],
+ "AL": [
+  "Europe/Tirane"
+ ],
+ "AZ": [
+  "Asia/Baku"
+ ],
+ "BA": [
+  "Europe/Sarajevo"
+ ],
+ "BD": [
+  "Asia/Dhaka",
+  "Asia/Dacca"
+ ],
+ "CA": [
+  "America/St_Johns",
+  "America/Halifax",
+  "America/Glace_Bay",
+  "America/Moncton",
+  "America/Goose_Bay",
+  "America/Blanc-Sablon",
+  "America/Toronto",
+  "America/Iqaluit",
+  "America/Atikokan",
+  "America/Winnipeg",
+  "America/Resolute",
+  "America/Rankin_Inlet",
+  "America/Regina",
+  "America/Swift_Current",
+  "America/Edmonton",
+  "America/Cambridge_Bay",
+  "America/Inuvik",
+  "America/Vancouver",
+  "America/Creston",
+  "America/Dawson_Creek",
+  "America/Fort_Nelson",
+  "America/Whitehorse",
+  "America/Dawson",
+  "America/Montreal",
+  "America/Thunder_Bay",
+  "America/Yellowknife",
+  "America/Pangnirtung",
+  "America/Nipigon",
+  "America/Rainy_River"
+ ],
+ "EG": [
+  "Africa/Cairo"
+ ],
+ "GB": [
+  "Europe/London",
+  "Europe/Belfast"
+ ],
+ "IE": [
+  "Europe/Dublin"
+ ],
+ "IN": [
+  "Asia/Kolkata",
+  "Asia/Calcutta"
+ ],
+ "IQ": [
+  "Asia/Baghdad"
+ ],
+ "IR": [
+  "Asia/Tehran"
+ ],
+ "JO": [
+  "Asia/Amman"
+ ],
+ "KG": [
+  "Asia/Bishkek"
+ ],
+ "KW": [
+  "Asia/Kuwait"
+ ],
+ "KZ": [
+  "Asia/Almaty",
+  "Asia/Qyzylorda",
+  "Asia/Qostanay",
+  "Asia/Aqtobe",
+  "Asia/Aqtau",
+  "Asia/Atyrau",
+  "Asia/Oral"
+ ],
+ "LB": [
+  "Asia/Beirut"
+ ],
+ "LY": [
+  "Africa/Tripoli"
+ ],
+ "MK": [
+  "Europe/Skopje"
+ ],
+ "MY": [
+  "Asia/Kuala_Lumpur",
+  "Asia/Kuching"
+ ],
+ "PK": [
+  "Asia/Karachi"
+ ],
+ "PS": [
+  "Asia/Gaza",
+  "Asia/Hebron"
+ ],
+ "QA": [
+  "Asia/Qatar"
+ ],
+ "SA": [
+  "Asia/Riyadh"
+ ],
+ "SD": [
+  "Africa/Khartoum"
+ ],
+ "SG": [
+  "Asia/Singapore"
+ ],
+ "SY": [
+  "Asia/Damascus"
+ ],
+ "TJ": [
+  "Asia/Dushanbe"
+ ],
+ "TM": [
+  "Asia/Ashgabat"
+ ],
+ "TR": [
+  "Europe/Istanbul",
+  "Asia/Istanbul"
+ ],
+ "US": [
+  "America/New_York",
+  "America/Detroit",
+  "America/Kentucky/Louisville",
+  "America/Kentucky/Monticello",
+  "America/Indiana/Indianapolis",
+  "America/Indiana/Vincennes",
+  "America/Indiana/Winamac",
+  "America/Indiana/Marengo",
+  "America/Indiana/Petersburg",
+  "America/Indiana/Vevay",
+  "America/Chicago",
+  "America/Indiana/Tell_City",
+  "America/Indiana/Knox",
+  "America/Menominee",
+  "America/North_Dakota/Center",
+  "America/North_Dakota/New_Salem",
+  "America/North_Dakota/Beulah",
+  "America/Denver",
+  "America/Boise",
+  "America/Phoenix",
+  "America/Los_Angeles",
+  "America/Anchorage",
+  "America/Juneau",
+  "America/Sitka",
+  "America/Metlakatla",
+  "America/Yakutat",
+  "America/Nome",
+  "America/Adak",
+  "Pacific/Honolulu",
+  "America/Indianapolis",
+  "America/Louisville",
+  "America/Fort_Wayne",
+  "US/Eastern",
+  "US/Central",
+  "US/Mountain",
+  "US/Pacific"
+ ],
+ "UZ": [
+  "Asia/Samarkand",
+  "Asia/Tashkent"
+ ],
+ "YE": [
+  "Asia/Aden"
+ ]
+}

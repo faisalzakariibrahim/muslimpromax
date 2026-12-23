@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as Clipboard from "expo-clipboard";
-import * as Location from "expo-location";
+import { whereAmI } from "@/lib/whereAmI";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 import { theme } from "@/lib/theme";
@@ -62,10 +62,9 @@ export default function Tools() {
       const refresh = async () => {
         loadToday().then((n) => here && setCounted(n));
         // Only if location is already allowed (no prompt from here).
-        const { granted } = await Location.getForegroundPermissionsAsync();
-        if (!granted) return;
-        const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({}));
-        const { latitude, longitude } = pos.coords;
+        const at = await whereAmI({ ask: false });
+        if (!at) return;
+        const { lat: latitude, lng: longitude } = at;
         const line = await upcoming(latitude, longitude);
         if (!here) return;
         setBearing(Math.round(norm(qiblaDirection(latitude, longitude))));

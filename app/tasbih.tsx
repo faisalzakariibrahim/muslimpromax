@@ -1,3 +1,4 @@
+import { leave } from "@/lib/leave";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   View,
@@ -14,7 +15,6 @@ import {
   TextInput,
   AccessibilityActionEvent,
 } from "react-native";
-import { router } from "expo-router";
 import { useReducedMotion } from "react-native-reanimated";
 import { theme } from "@/lib/theme";
 import { useTone } from "@/lib/tone";
@@ -498,7 +498,7 @@ export default function Tasbih() {
             <View style={s.doneRow}>
               <Pressable
                 style={[s.doneBtn, { backgroundColor: theme.colors.surface2 }]}
-                onPress={() => (isSet ? router.back() : restart())}
+                onPress={() => (isSet ? leave() : restart())}
                 accessibilityRole="button"
               >
                 <Text style={s.doneBtnText}>{isSet ? "Close" : "Start over"}</Text>

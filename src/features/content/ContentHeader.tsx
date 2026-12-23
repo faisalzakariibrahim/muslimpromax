@@ -1,6 +1,6 @@
+import { leave } from "@/lib/leave";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
 import { ArtClock, ArtIcon } from "../tools/ArtTile";
 import type { ToolId } from "../tools/art";
 import { theme } from "../../lib/theme";
@@ -9,7 +9,7 @@ import { fonts, Icon } from "../../lib/ui";
 /** Round glass back button. */
 export function BackButton() {
   return (
-    <Pressable style={s.back} onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
+    <Pressable style={s.back} onPress={() => leave()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
       <View style={s.chevron}>
         <Icon name="chevron" size={18} color={theme.colors.text} strokeWidth={2.2} />
       </View>

@@ -1,3 +1,4 @@
+import { NoticeHost } from "@/lib/notice";
 import { useEffect } from "react";
 import { Stack, router, useRootNavigationState, useSegments } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -111,6 +112,7 @@ export default function RootLayout() {
           <Spinner />
         </View>
       )}
+      <NoticeHost />
     </GestureHandlerRootView>
   );
 }

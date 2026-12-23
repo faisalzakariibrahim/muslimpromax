@@ -1,6 +1,6 @@
+import { leave } from "@/lib/leave";
 import { ReactNode } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
 import { theme } from "@/lib/theme";
 import { AccentText, fonts } from "@/lib/ui";
 import { ScreenSky } from "@/lib/KaabaSky";
@@ -8,7 +8,7 @@ import { GlassCard } from "@/lib/glass";
 import { CONTACT_EMAIL, Section, UPDATED } from "./content";
 
 /** Back, or home when the page was opened from a link and there is nothing behind it. */
-export const leavePage = () => (router.canGoBack() ? router.back() : router.replace("/"));
+export const leavePage = () => leave();
 
 /** Title bar and scrolling body for pages anyone can open. */
 export function OpenPage({ title, children }: { title: string; children: ReactNode }) {

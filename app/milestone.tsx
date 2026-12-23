@@ -1,5 +1,6 @@
+import { notice } from "@/lib/notice";
 import { useEffect, useState } from "react";
-import { View, Text, ScrollView, StyleSheet, Alert } from "react-native";
+import { View, Text, ScrollView, StyleSheet } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Svg, { Defs, LinearGradient, RadialGradient, Stop, Rect, Circle } from "react-native-svg";
@@ -35,13 +36,13 @@ export default function Milestone() {
     try {
       const circles = await myCircles();
       if (!circles.length) {
-        Alert.alert("No circle yet", "Start or join a Prayer Circle to share your milestones.");
+        notice("No circle yet", "Start or join a Prayer Circle to share your milestones.");
         return;
       }
       await Promise.all(circles.map((c) => postToFeed(c.id, "streak_milestone", { days: badge.days })));
       router.replace("/circle");
     } catch (e: any) {
-      Alert.alert("Couldn't post", e.message);
+      notice("Couldn't post", e.message);
     } finally {
       setPosting(false);
     }

@@ -4,6 +4,7 @@
  * Proof Mode. iOS doesn't let apps take over the lock screen, so the alert
  * itself is a time-sensitive notification and this page is the full-screen part.
  */
+import { leave } from "@/lib/leave";
 import { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -120,7 +121,7 @@ export default function PrayerTime() {
         <Pressable
           onPress={() => {
             stopAdhan();
-            router.back();
+            leave();
           }}
           accessibilityRole="button"
           style={s.later}
