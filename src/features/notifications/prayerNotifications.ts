@@ -1,15 +1,15 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as Location from "expo-location";
-import {
-  prayerTimesFor,
-  PrayerConfig,
-} from "../../lib/prayerTimes";
-import { planDay, PlannedNote } from "./plan";
-import { getNotificationPrefs, NotificationPrefs } from "./prefs";
+import { prayerTimesFor } from "../../lib/prayerTimes";
+import { oneAtATime } from "../../lib/oneAtATime";
+import { planDays, PlannedNote, renewAt } from "./plan";
+import { getNotificationPrefs, NotificationPrefs, setNotificationPrefs } from "./prefs";
+import { isPaused } from "../prayer/prayerLog";
 import { voiceSounds } from "./voice";
 import { getPrayerSettings, PrayerSettings, toConfig } from "../prayer/prayerSettings";
-import { adhanAlertFor, ALERT_FILE, RECITERS } from "../prayer/adhanAudio";
+import { adhanAlertFor, RECITERS } from "../prayer/adhanAudio";
+import { ALERT_FILE } from "./soundFiles";
 import type { PrayerName } from "../../lib/prayerTimes";
 
 export const PRAYER_CATEGORY = "prayer";
@@ -30,7 +30,7 @@ function startSound(
 
 /** Android plays a channel's sound, not the notification's: one channel per sound. */
 function androidChannel(sound: string): string {
-  if (sound.startsWith("adhan-")) return sound.replace(/\.wav$/, "");
+  if (sound.startsWith("adhan_")) return sound.replace(/\.wav$/, "");
   return "prayer";
 }
 
@@ -104,16 +104,13 @@ export async function ensurePermission(): Promise<boolean> {
 }
 
 // ---------------------------------------------------------------------------
-// Scheduling — re-run daily (prayer times drift) on launch/foreground
+// Scheduling: several days ahead, topped up on launch and on return to the app
 // ---------------------------------------------------------------------------
-export async function schedulePrayerNotifications(
-  cfgIn?: PrayerConfig,
-  horizonDays = 2
-): Promise<number> {
+async function schedule(): Promise<number> {
   const prefs = await getNotificationPrefs();
   const settings = await getPrayerSettings();
-  const cfg = cfgIn ?? toConfig(settings);
-  if (!prefs.enabled) {
+  const cfg = toConfig(settings);
+  if (!prefs.enabled || prefs.paused) {
     await Notifications.cancelAllScheduledNotificationsAsync();
     return 0;
   }
@@ -125,32 +122,54 @@ export async function schedulePrayerNotifications(
     (await Location.getLastKnownPositionAsync()) ??
     (await Location.getCurrentPositionAsync({}));
   const { latitude: lat, longitude: lng } = pos.coords;
+  const voice = prefs.alertSound === "voice" ? await voiceSounds().catch(() => null) : null;
+  const plan = planDays((day) => prayerTimesFor(lat, lng, day, cfg), new Date(), prefs.reminderMinutes);
 
   await Notifications.cancelAllScheduledNotificationsAsync();
-  const voice = prefs.alertSound === "voice" ? await voiceSounds().catch(() => null) : null;
-
-  const now = new Date();
-  let scheduled = 0;
-  for (let d = 0; d < horizonDays; d++) {
-    const day = new Date(now);
-    day.setDate(day.getDate() + d);
-    const times = prayerTimesFor(lat, lng, day, cfg);
-    // For future days nothing is in the past, so use epoch 0 as the floor.
-    const plan = planDay(times, d === 0 ? now : new Date(0), prefs.reminderMinutes);
-    for (const note of plan) {
-      const sound = note.kind === "reminder" ? "default" : startSound(prefs, settings, voice, note.name);
-      await Notifications.scheduleNotificationAsync({
-        content: content(note, prefs.reminderMinutes, sound),
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: note.at,
-          ...(Platform.OS === "android" ? { channelId: androidChannel(sound) } : {}),
-        },
-      });
-      scheduled++;
-    }
+  const at = (date: Date, sound: string) => ({
+    type: Notifications.SchedulableTriggerInputTypes.DATE as const,
+    date,
+    ...(Platform.OS === "android" ? { channelId: androidChannel(sound) } : {}),
+  });
+  for (const note of plan) {
+    const sound = note.kind === "reminder" ? "default" : startSound(prefs, settings, voice, note.name);
+    await Notifications.scheduleNotificationAsync({
+      content: content(note, prefs.reminderMinutes, sound),
+      trigger: at(note.at, sound),
+    });
   }
-  return scheduled;
+  const renew = renewAt(plan);
+  if (renew) {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Keep your prayer alerts coming",
+        body: "Open MuslimProMax once to set the next days of prayer alerts.",
+        sound: "default",
+      },
+      trigger: at(renew, "default"),
+    });
+  }
+  lastSet = Date.now();
+  return plan.length;
+}
+
+let lastSet = 0;
+/** Set the coming days of alerts. Calls that arrive together never overlap. */
+export const schedulePrayerNotifications = oneAtATime(schedule);
+
+/** On return to the app: top up if it has been a while (an open app can sit for days). */
+export async function refreshPrayerNotifications(): Promise<void> {
+  if (Date.now() - lastSet > 3 * 3_600_000) await schedulePrayerNotifications();
+}
+
+/** Learn whether Period Pause is on, and silence or restore the alerts if that changed. */
+export async function syncPause(): Promise<boolean> {
+  const paused = await isPaused();
+  if (paused !== !!(await getNotificationPrefs()).paused) {
+    await setNotificationPrefs({ paused });
+    schedulePrayerNotifications().catch(() => {});
+  }
+  return paused;
 }
 
 export async function cancelPrayerNotifications() {

@@ -132,6 +132,15 @@ async function makeClips(force: boolean): Promise<boolean> {
   return true;
 }
 
+/** Remove every spoken alert from this phone (they say the person's name). */
+export async function deleteVoiceClips(): Promise<void> {
+  const dir = soundsDir();
+  if (!dir) return;
+  for (const f of await FileSystem.readDirectoryAsync(dir).catch(() => [] as string[])) {
+    if (f.startsWith("mpm-voice-")) await FileSystem.deleteAsync(dir + f, { idempotent: true });
+  }
+}
+
 /** The saved clip file name per prayer, or null if this phone has none ready. */
 export async function voiceSounds(): Promise<Record<PrayerName, string> | null> {
   if ((await voiceStatus()) !== "ready") return null;

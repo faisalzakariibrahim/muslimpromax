@@ -19,7 +19,7 @@ import { setToneTimes, useTone } from "@/lib/tone";
 import { PRAYERS, PrayerName, currentPrayer, qiblaDirection } from "@/lib/prayerTimes";
 import { norm } from "@/features/qibla/qibla";
 import { prayerTimesWithFallback } from "@/lib/aladhan";
-import { schedulePrayerNotifications } from "@/features/notifications/prayerNotifications";
+import { schedulePrayerNotifications, syncPause } from "@/features/notifications/prayerNotifications";
 import { getPrayerSettings, setPrayerSettings, toConfig, usePrayerSettings } from "@/features/prayer/prayerSettings";
 import {
   PRAYER_LABEL,
@@ -47,6 +47,7 @@ import { NoorLantern } from "@/features/companion/NoorLantern";
 import { readShieldCounters } from "@/features/blocking/salahFocus";
 import { logPrayer, todaysPrayers, recomputeStreak } from "@/features/prayer/prayerLog";
 import { myCircles } from "@/features/circle/circle";
+import { FEATURES } from "@/lib/features";
 import { supabase } from "@/lib/supabase";
 import ScreenTime from "@modules/screen-time";
 import { getAppPrefs } from "@/features/settings/appPrefs";
@@ -121,9 +122,11 @@ export default function Today() {
         .eq("id", u.user.id)
         .single();
       setName(prof?.display_name ?? "");
-      setPaused(!!prof?.period_pause);
       if (prof?.mark_color) setMarkColor(prof.mark_color);
     }
+    await syncPause()
+      .then(setPaused)
+      .catch(() => {});
     const circles = await myCircles().catch(() => []);
     setCircleName(circles[0]?.name ?? null);
     setRamadan((await getAppPrefs()).ramadan);
@@ -390,6 +393,7 @@ export default function Today() {
               />
             </View>
             <DayArc logged={logged} sun={sun} />
+            {FEATURES.appLocking && (
             <PressableScale
               onPress={() => router.navigate("/focus")}
               accessibilityRole="button"
@@ -400,6 +404,7 @@ export default function Today() {
               <Text style={[s.focusNote, { color: blocked && !paused ? theme.colors.primary : theme.colors.gold }]}>{focusNote}</Text>
               <Icon name="chevron" size={12} color="rgba(245,247,255,0.5)" strokeWidth={2} />
             </PressableScale>
+            )}
           </GlassCard>
         </Appear>
 
@@ -425,7 +430,7 @@ export default function Today() {
           <Eyebrow style={{ marginTop: 8, marginBottom: 8 }}>Today's prayers</Eyebrow>
           {!times && (
             <GlassCard>
-              <Text style={s.hint}>Allow location for accurate prayer times. They never leave your phone.</Text>
+              <Text style={s.hint}>Allow location for accurate prayer times. Your location is used only for prayer times and the Qibla.</Text>
             </GlassCard>
           )}
           {times && (

@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { View, Text, Pressable, StyleSheet, ScrollView, Alert, Linking } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-native";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { theme } from "@/lib/theme";
+import { FEATURES } from "@/lib/features";
 import { AccentText, fonts } from "@/lib/ui";
 import { ScreenSky } from "@/lib/KaabaSky";
 import { GradientButton } from "@/lib/glass";
@@ -19,10 +20,14 @@ import {
 } from "@/features/plus/plus";
 
 // Apple requires working Terms and Privacy links on subscription screens.
-const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL;
-const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL;
+const LINKS = [["Terms", "/terms"], ["Privacy", "/privacy"]] as const;
 
-export default function Paywall() {
+/** Hidden in this release (see src/lib/features.ts); old links go to Tools. */
+export default function PaywallRoute() {
+  return FEATURES.plus ? <Paywall /> : <Redirect href="/tools" />;
+}
+
+function Paywall() {
   const { reason } = useLocalSearchParams<{ reason?: string }>();
   const [plan, setPlan] = useState<PlanId>("year");
   const [busy, setBusy] = useState(false);
@@ -103,16 +108,11 @@ export default function Paywall() {
           <Pressable onPress={() => run(restorePurchases)} accessibilityRole="button">
             <Text style={s.link}>Restore</Text>
           </Pressable>
-          {TERMS_URL && (
-            <Pressable onPress={() => Linking.openURL(TERMS_URL)} accessibilityRole="link">
-              <Text style={s.link}>Terms</Text>
+          {LINKS.map(([label, href]) => (
+            <Pressable key={href} onPress={() => router.push(href)} accessibilityRole="link">
+              <Text style={s.link}>{label}</Text>
             </Pressable>
-          )}
-          {PRIVACY_URL && (
-            <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} accessibilityRole="link">
-              <Text style={s.link}>Privacy</Text>
-            </Pressable>
-          )}
+          ))}
         </View>
       </View>
     </View>

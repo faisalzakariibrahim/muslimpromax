@@ -104,7 +104,3 @@ export async function verifyOtp(email: string, token: string) {
   const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
   if (error) throw error;
 }
-
-export async function signOut() {
-  await supabase.auth.signOut();
-}

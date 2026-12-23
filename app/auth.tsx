@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
+import { router } from "expo-router";
 import * as AppleAuthentication from "expo-apple-authentication";
 import {
   signInWithApple,
@@ -16,6 +17,7 @@ import {
   verifyOtp,
 } from "@/features/auth/useSession";
 import { theme } from "@/lib/theme";
+import { FEATURES } from "@/lib/features";
 import { useTone } from "@/lib/tone";
 import { fonts } from "@/lib/ui";
 import { ScreenSky } from "@/lib/KaabaSky";
@@ -109,12 +111,12 @@ export default function Auth() {
           <>
             <Appear i={1}>
               <Text style={s.tagline}>
-                Pray on time.{"\n"}Scroll less.{"\n"}
+                Pray on time.{"\n"}{FEATURES.appLocking ? "Scroll less." : "Stay close."}{"\n"}
                 <Text style={{ color: theme.colors.gold }}>Keep your light.</Text>
               </Text>
             </Appear>
             <Appear i={2}>
-              <Text style={s.sub}>Apps pause when it's time for salah. Your circle keeps you going.</Text>
+              <Text style={s.sub}>{FEATURES.appLocking ? "Apps pause when it's time for salah. Your circle keeps you going." : "Prayer times where you are, gentle reminders, and a circle that keeps you going."}</Text>
             </Appear>
           </>
         )}
@@ -210,7 +212,17 @@ export default function Auth() {
           )}
         </View>
 
-        <Text style={s.legal}>Passwordless. Your blocked apps stay private, even from us.</Text>
+        <Text style={s.legal}>
+          By continuing you agree to our{" "}
+          <Text style={s.legalLink} onPress={() => router.push("/terms")} accessibilityRole="link">
+            Terms
+          </Text>{" "}
+          and{" "}
+          <Text style={s.legalLink} onPress={() => router.push("/privacy")} accessibilityRole="link">
+            Privacy policy
+          </Text>
+          .
+        </Text>
       </View>
     </KeyboardAvoidingView>
   );
@@ -293,5 +305,6 @@ const s = StyleSheet.create({
   boxText: { fontSize: 24, fontWeight: "700", color: theme.colors.text, fontVariant: ["tabular-nums"] },
   hiddenInput: { position: "absolute", width: 1, height: 1, opacity: 0.01 },
   error: { color: "#F4A08C", fontSize: 14, lineHeight: 19, textAlign: "center" },
+  legalLink: { textDecorationLine: "underline", color: "rgba(245,247,255,0.85)" },
   legal: { fontSize: 12, textAlign: "center", color: "rgba(245,247,255,0.6)" },
 });

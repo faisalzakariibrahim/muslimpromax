@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
-import { View, Text, StyleSheet, ScrollView } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { theme } from "@/lib/theme";
 import { useTone } from "@/lib/tone";
@@ -31,6 +31,9 @@ import {
 import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { AddCircle } from "@/features/circle/AddCircle";
 import { InviteSheet } from "@/features/circle/InviteSheet";
+import { MemberSheet, Member } from "@/features/circle/MemberSheet";
+import { CircleOptions } from "@/features/circle/CircleOptions";
+import { myHidden } from "@/features/circle/safety";
 
 /** Days the whole circle needs to pray on time for this week's challenge. */
 const CHALLENGE_NEED = 5;
@@ -93,6 +96,9 @@ export default function CircleTab() {
   const [loaded, setLoaded] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [options, setOptions] = useState(false);
+  const [member, setMember] = useState<Member | null>(null);
+  const [hidden, setHidden] = useState<string[]>([]);
   const { id: openId } = useLocalSearchParams<{ id?: string }>();
   const [reactions, setReactions] = useState<ReactionRow[]>([]);
   const [nudged, setNudged] = useState<Record<string, boolean>>({});
@@ -108,12 +114,13 @@ export default function CircleTab() {
   const refresh = useCallback(async () => {
     const cs = await myCircles().catch(() => []);
     setCircles(cs);
-    setActive((a) => cs.find((c) => c.id === openId) ?? a ?? cs[0] ?? null);
+    setActive((a) => cs.find((c) => c.id === openId) ?? cs.find((c) => c.id === a?.id) ?? cs[0] ?? null);
     setLoaded(true);
   }, [openId]);
 
   useEffect(() => {
     refresh();
+    myHidden().then(setHidden);
     supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
     return () => clearTimeout(toastTimer.current);
   }, [refresh]);
@@ -166,6 +173,18 @@ export default function CircleTab() {
     setActive(c);
     flash(`You're in ${c.name}`);
   };
+
+  const left = () => {
+    const rest = circles.filter((c) => c.id !== active?.id);
+    setOptions(false);
+    flash(`You left ${active?.name}`);
+    setCircles(rest);
+    setActive(rest[0] ?? null);
+    setBoard([]);
+    setFeed([]);
+  };
+  const people = board.filter((r) => !hidden.includes(r.user_id));
+  const posts = feed.filter((f) => !hidden.includes(f.user_id));
 
   const sendNudge = async (row: LeaderRow) => {
     if (!active || nudged[row.user_id]) return;
@@ -268,8 +287,11 @@ export default function CircleTab() {
               </PressableScale>
             );
           })}
+          <PressableScale onPress={() => setOptions(true)} accessibilityRole="button" style={[s.tab, s.tabOff]}>
+            <Text style={[s.tabText, { color: theme.colors.text }]}>Circle options</Text>
+          </PressableScale>
           <PressableScale onPress={() => setAdding(true)} accessibilityRole="button" style={[s.tab, s.tabOff]}>
-            <Text style={[s.tabText, { color: tone.accent }]}>+ Join or create another circle</Text>
+            <Text style={[s.tabText, { color: tone.accent }]}>+ Join or create another</Text>
           </PressableScale>
         </ScrollView>
 
@@ -328,11 +350,11 @@ export default function CircleTab() {
           </Text>
         </View>
         <GlassCard padded={false} style={s.board}>
-          {board.map((r, i) => {
+          {people.map((r, i) => {
             const isMe = r.user_id === me;
             const first = i === 0;
             return (
-              <View key={r.user_id} style={[s.boardRow, i === board.length - 1 && { borderBottomWidth: 0 }]}>
+              <View key={r.user_id} style={[s.boardRow, i === people.length - 1 && { borderBottomWidth: 0 }]}>
                 <View style={[s.medal, { backgroundColor: first ? theme.colors.gold : i === 1 ? "#C9D3E6" : i === 2 ? "#D9A47A" : "rgba(255,255,255,0.1)" }]}>
                   <Text style={[s.medalText, { color: i < 3 ? theme.colors.bg : theme.colors.text }]}>{i + 1}</Text>
                 </View>
@@ -361,6 +383,21 @@ export default function CircleTab() {
                   </PressableScale>
                 )}
                 <Text style={s.pts}>{r.noor_score}</Text>
+                {isMe ? (
+                  <View style={s.dots} />
+                ) : (
+                  <Pressable
+                    onPress={() => setMember({ id: r.user_id, name: r.display_name ?? r.username })}
+                    hitSlop={{ top: 12, bottom: 12, left: 4, right: 12 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Hide or report ${r.display_name ?? r.username}`}
+                    style={s.dots}
+                  >
+                    {[0, 1, 2].map((d) => (
+                      <View key={d} style={s.dot} />
+                    ))}
+                  </Pressable>
+                )}
               </View>
             );
           })}
@@ -369,8 +406,8 @@ export default function CircleTab() {
         {/* Activity */}
         <Eyebrow>Activity</Eyebrow>
         <View style={{ gap: 10 }}>
-          {feed.length === 0 && <Text style={s.faint}>Quiet so far. Log a prayer and your circle will see it.</Text>}
-          {feed.slice(0, FEED_SHOWN).map((f, idx) => {
+          {posts.length === 0 && <Text style={s.faint}>Quiet so far. Log a prayer and your circle will see it.</Text>}
+          {posts.slice(0, FEED_SHOWN).map((f, idx) => {
             const who = f.user_id === me ? "You" : f.profiles?.display_name ?? f.profiles?.username ?? "Someone";
             const r = reactionFor(f.kind);
             const t = tally[f.id];
@@ -424,6 +461,30 @@ export default function CircleTab() {
       </ScrollView>
 
       {active && <InviteSheet circle={active} visible={inviting} onClose={() => setInviting(false)} />}
+      {active && (
+        <MemberSheet
+          circleId={active.id}
+          member={member}
+          onClose={() => setMember(null)}
+          onDone={(message, nowHidden) => {
+            if (nowHidden && member) setHidden((h) => [...h, member.id]);
+            setMember(null);
+            flash(message);
+          }}
+        />
+      )}
+      {active && (
+        <CircleOptions
+          circle={active}
+          mine={active.owner_id === me}
+          others={board.filter((r) => r.user_id !== me).length}
+          hidden={board.filter((r) => hidden.includes(r.user_id)).map((r) => ({ id: r.user_id, name: r.display_name ?? r.username }))}
+          visible={options}
+          onClose={() => setOptions(false)}
+          onUnhide={(id) => setHidden((h) => h.filter((x) => x !== id))}
+          onLeft={left}
+        />
+      )}
       <Sheet visible={adding} title="Add a circle" onClose={() => setAdding(false)}>
         <AddCircle onAdded={added} />
       </Sheet>
@@ -484,7 +545,9 @@ const s = StyleSheet.create({
   medalText: { fontWeight: "800", fontSize: 13 },
   boardName: { fontSize: 15 },
   boardStreak: { fontSize: 12, color: "rgba(245,247,255,0.55)" },
-  pts: { fontFamily: fonts.display, fontSize: 18, width: 44, textAlign: "right", color: theme.colors.text },
+  dots: { width: 14, height: 28, alignItems: "center", justifyContent: "center", gap: 3 },
+  dot: { width: 3.5, height: 3.5, borderRadius: 2, backgroundColor: "rgba(245,247,255,0.6)" },
+  pts: { fontFamily: fonts.display, fontSize: 18, width: 34, textAlign: "right", color: theme.colors.text },
   nudge: { backgroundColor: theme.colors.surface2, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
   nudgeText: { fontSize: 13, fontWeight: "600", color: theme.colors.text },
 

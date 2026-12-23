@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Stack, router, useRootNavigationState, useSegments } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
-import { View, StyleSheet } from "react-native";
+import { AppState, View, StyleSheet } from "react-native";
 import { useSession } from "@/features/auth/useSession";
 import { useAppStore } from "@/lib/store";
 import { routeTarget } from "@/lib/routeTarget";
@@ -11,6 +11,7 @@ import { consumePrayedFromShield, armForToday } from "@/features/blocking/salahF
 import { recomputeStreak } from "@/features/prayer/prayerLog";
 import {
   configureNotificationHandler,
+  refreshPrayerNotifications,
   registerPrayerCategory,
   schedulePrayerNotifications,
 } from "@/features/notifications/prayerNotifications";
@@ -55,6 +56,11 @@ export default function RootLayout() {
       .then((p) => (p.alertSound === "voice" ? ensureVoiceClips() : Promise.resolve(false)))
       .then((made) => (made ? schedulePrayerNotifications() : 0))
       .catch(() => {});
+    // An app left open for days must keep its alerts topped up too.
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") refreshPrayerNotifications().catch(() => {});
+    });
+    return () => sub.remove();
   }, [session, loadOnboarded]);
 
   const booting = loading || (!!session && onboarded === null);
@@ -94,6 +100,9 @@ export default function RootLayout() {
         <Stack.Screen name="prayer-time" options={{ presentation: "fullScreenModal", animation: "fade" }} />
         <Stack.Screen name="prayer-settings" options={{ presentation: "modal" }} />
         <Stack.Screen name="credits" options={{ presentation: "modal" }} />
+        <Stack.Screen name="privacy" options={{ presentation: "modal" }} />
+        <Stack.Screen name="terms" options={{ presentation: "modal" }} />
+        <Stack.Screen name="delete-account" options={{ presentation: "modal" }} />
         <Stack.Screen name="milestone" options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }} />
       </Stack>
       {/* Cover the screen while booting or mid-redirect so nothing flashes. */}

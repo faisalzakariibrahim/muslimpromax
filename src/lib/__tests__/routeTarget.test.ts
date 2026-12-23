@@ -29,4 +29,10 @@ describe("routeTarget", () => {
     expect(routeTarget({ ...ready, section: "onboarding" })).toBe("/(tabs)");
     for (const section of ["(tabs)", "join", "quran"]) expect(routeTarget({ ...ready, section })).toBeNull();
   });
+
+  it("keeps privacy, terms and account deletion open to everyone, as the app stores need", () => {
+    for (const section of ["privacy", "terms", "delete-account"]) {
+      for (const who of [out, fresh, ready]) expect(routeTarget({ ...who, section })).toBeNull();
+    }
+  });
 });

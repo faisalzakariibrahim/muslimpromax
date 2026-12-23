@@ -15,6 +15,7 @@ import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { theme } from "@/lib/theme";
 import { useTone } from "@/lib/tone";
+import { FEATURES } from "@/lib/features";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
 import { MARKS } from "@/lib/skin";
@@ -35,7 +36,7 @@ import { schedulePrayerNotifications } from "@/features/notifications/prayerNoti
 type PermKey = "st" | "notif" | "loc";
 type PermState = "idle" | "granted" | "declined" | "unavailable";
 
-const PERMS: { key: PermKey; title: string; why: string; art: ToolId }[] = [
+const ALL_PERMS: { key: PermKey; title: string; why: string; art: ToolId }[] = [
   {
     key: "st",
     title: "Screen Time",
@@ -51,10 +52,11 @@ const PERMS: { key: PermKey; title: string; why: string; art: ToolId }[] = [
   {
     key: "loc",
     title: "Location",
-    why: "Accurate prayer times and Qibla. Never shared.",
+    why: "Accurate prayer times and Qibla. Your circle never sees it.",
     art: "mosques",
   },
 ];
+const PERMS = ALL_PERMS.filter((p) => FEATURES.appLocking || p.key !== "st");
 
 export default function Onboarding() {
   const tone = useTone();
@@ -124,7 +126,8 @@ export default function Onboarding() {
       }
       setOnboarded(true);
       router.replace("/(tabs)");
-      // Prepare the spoken alerts in the background, then reschedule with them.
+      // Set the alerts now; once the spoken ones are ready, set them again with those.
+      schedulePrayerNotifications().catch(() => {});
       ensureVoiceClips()
         .then((ok) => (ok ? schedulePrayerNotifications() : 0))
         .catch(() => {});
@@ -154,7 +157,7 @@ export default function Onboarding() {
         </Appear>
         <Appear i={3}>
           <Text style={s.doneSub}>
-            Keep your Noor bright: pray on time, scroll less. Start a Prayer Circle with family to stay accountable together.
+            Keep your Noor bright: {FEATURES.appLocking ? "pray on time, scroll less" : "pray on time"}. Start a Prayer Circle with family to stay accountable together.
           </Text>
         </Appear>
         <Appear i={4} style={{ alignSelf: "stretch", marginTop: 24 }}>
@@ -211,13 +214,13 @@ export default function Onboarding() {
             </View>
             <Text style={s.label}>Who should call you to prayer?</Text>
             <VoicePicker />
-            <Text style={s.fine}>Your alerts will say: “As-salamu alaykum, {name.trim() || "…"}. It's time for Dhuhr.”</Text>
+            <Text style={s.fine}>Your alerts will say: “As-salamu alaykum, {name.trim() || "…"}. It's time for Dhuhr.” ElevenLabs, a voice service, uses your name to make them.</Text>
           </Animated.View>
         )}
 
         {step === 1 && (
           <Animated.View key="perms" entering={FadeInRight.duration(380)} style={[s.body, { gap: 12 }]}>
-            <Text style={s.h1}>Three quick permissions</Text>
+            <Text style={s.h1}>{FEATURES.appLocking ? "Three" : "Two"} quick permissions</Text>
             <Text style={s.p}>We ask only for what each feature needs, and explain why first.</Text>
             {PERMS.map((p, idx) => {
               const st = perms[p.key];

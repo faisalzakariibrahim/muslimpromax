@@ -1,10 +1,12 @@
 import { StyleSheet, Text, View, ViewStyle, StyleProp } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { theme } from "@/lib/theme";
+import { FEATURES } from "@/lib/features";
 import { PLAN_FEATURES, EARLY_ACCESS, usePlus } from "./plus";
 
 /** Small gold "PLUS" tag for features that belong to MuslimProMax Plus. */
 export function PlusBadge({ style, small }: { style?: StyleProp<ViewStyle>; small?: boolean }) {
+  if (!FEATURES.plus) return null;
   return (
     <LinearGradient
       colors={["#FBE3A6", "#F4CD7E", "#E3A85A"]}

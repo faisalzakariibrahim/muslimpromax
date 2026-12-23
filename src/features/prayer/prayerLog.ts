@@ -107,23 +107,40 @@ export async function recomputeStreak(): Promise<number> {
   return streak;
 }
 
+/**
+ * Is Period Pause on? Read from the owner-only pauses table. It used to be
+ * copied to the profile, which circle members' apps are allowed to read.
+ */
+export async function isPaused(): Promise<boolean> {
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return false;
+  const { data, error } = await supabase
+    .from("streak_pauses")
+    .select("id")
+    .eq("user_id", u.user.id)
+    .is("end_date", null)
+    .limit(1);
+  if (error) throw error;
+  return !!data?.length;
+}
+
 /** Period Pause — hold the streak, silence reminders, no guilt. */
 export async function startPeriodPause() {
   const { data: u } = await supabase.auth.getUser();
-  await supabase.from("streak_pauses").insert({
+  const { error } = await supabase.from("streak_pauses").insert({
     user_id: u.user!.id,
     start_date: localDate(),
     reason: "menses",
   });
-  await supabase.from("profiles").update({ period_pause: true }).eq("id", u.user!.id);
+  if (error) throw error;
 }
 
 export async function endPeriodPause() {
   const { data: u } = await supabase.auth.getUser();
-  await supabase
+  const { error } = await supabase
     .from("streak_pauses")
     .update({ end_date: localDate() })
     .eq("user_id", u.user!.id)
     .is("end_date", null);
-  await supabase.from("profiles").update({ period_pause: false }).eq("id", u.user!.id);
+  if (error) throw error;
 }

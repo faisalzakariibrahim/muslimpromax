@@ -1,8 +1,9 @@
 import { useEffect, useState, useRef } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-native";
 import * as Location from "expo-location";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { theme } from "@/lib/theme";
+import { FEATURES } from "@/lib/features";
 import { useTone } from "@/lib/tone";
 import ScreenTime from "@modules/screen-time";
 import { prayerTimesFor, DEFAULT_CONFIG, PRAYERS, PrayerName, currentPrayer } from "@/lib/prayerTimes";
@@ -28,7 +29,12 @@ import { PlusBadge } from "@/features/plus/PlusBadge";
 
 const WINDOW_MIN = DEFAULT_CONFIG.focusMinutes;
 
-export default function Focus() {
+/** Hidden in this release (see src/lib/features.ts); old links go to Tools. */
+export default function FocusRoute() {
+  return FEATURES.appLocking ? <Focus /> : <Redirect href="/tools" />;
+}
+
+function Focus() {
   const tone = useTone();
   const supported = ScreenTime.isSupported();
   const plus = usePlus();

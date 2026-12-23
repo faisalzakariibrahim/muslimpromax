@@ -124,7 +124,7 @@ export default function Verify() {
         </ArtClock>
         <Text style={[s.title, { marginTop: 18 }]}>Camera access</Text>
         <Text style={s.p}>
-          Proof Mode confirms you prayed by looking at your prayer spot. The photo is analyzed and never stored.
+          Proof Mode sends your photo of your prayer spot to Claude, an AI by Anthropic, to check it. We never save the photo.
         </Text>
         <GradientButton label="Allow camera" onPress={requestPerm} style={{ minWidth: 220 }} />
         <Pressable style={s.link} onPress={() => router.back()} accessibilityRole="button">
@@ -182,7 +182,7 @@ export default function Verify() {
         ? "Allow location so we know which prayer to credit"
         : phase === "checking"
           ? "Checking your prayer spot…"
-          : `Crediting ${PRAYER_LABEL[win.name]} · photo analyzed, never stored`;
+          : `Crediting ${PRAYER_LABEL[win.name]} · checked by AI, never saved by us`;
   const canShoot = !!win && phase === "camera";
 
   return (

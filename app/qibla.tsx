@@ -97,7 +97,7 @@ export default function Qibla() {
 
       <View style={s.center}>
         {denied ? (
-          <Text style={s.msg}>Allow location in Settings to find the Qibla from where you are. It's never shared.</Text>
+          <Text style={s.msg}>Allow location in Settings to find the Qibla from where you are. Your circle never sees it.</Text>
         ) : (
           <>
             <View style={[s.pointer, { borderTopColor: color }]} />

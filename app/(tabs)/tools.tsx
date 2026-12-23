@@ -24,6 +24,8 @@ import { Tool, ToolGrid } from "@/features/tools/ToolGrid";
 import { loadOrder, mergeOrder, resetOrder, saveOrder } from "@/features/tools/order";
 import ScreenTime from "@modules/screen-time";
 import { PlusBadge } from "@/features/plus/PlusBadge";
+import { FEATURES } from "@/lib/features";
+import { visibleTools } from "@/features/tools/visible";
 
 const clockTime = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
@@ -90,7 +92,7 @@ export default function Tools() {
   const tab = (href: string) => () => router.navigate(href as any);
   const soon = (id: Tool["id"], label: string): Tool => ({ id, label, soon: true, onPress: () => flash(`${label} is coming soon`) });
 
-  const tools: Tool[] = [
+  const tools: Tool[] = visibleTools([
     { id: "tasbih", label: "Tasbih", info: counted ? `${counted.toLocaleString()} today` : null, onPress: go("/tasbih") },
     { id: "qibla", label: "Qibla", info: bearing === null ? null : `${bearing}° ${cardinal(bearing)}`, onPress: go("/qibla") },
     { id: "quran", label: "Qur'an", onPress: go("/quran") },
@@ -110,7 +112,7 @@ export default function Tools() {
     { id: "premium", label: "Premium", onPress: go("/paywall") },
     { id: "share", label: "Share", onPress: shareApp },
     soon("support", "Support"),
-  ];
+  ] as Tool[], FEATURES);
   const ids = tools.map((t) => t.id).join();
   const standard = useMemo(() => ids.split(","), [ids]);
 
@@ -175,6 +177,7 @@ export default function Tools() {
         </Appear>
 
         {/* Salah Focus hero */}
+        {FEATURES.appLocking && (
         <Appear i={2}>
           <PressableScale onPress={() => router.navigate("/focus")} accessibilityRole="button" accessibilityLabel={`Salah Focus. ${focusSub}`}>
             <View style={[s.hero, { borderColor: tone.edge }]}>
@@ -201,6 +204,7 @@ export default function Tools() {
             </View>
           </PressableScale>
         </Appear>
+        )}
 
         <Appear i={3}>
           <PressableScale onPress={go("/verify")} accessibilityRole="button" accessibilityLabel="Proof Mode. Verify a prayer with a photo">

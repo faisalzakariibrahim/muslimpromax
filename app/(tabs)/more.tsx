@@ -4,6 +4,7 @@ import { router, useFocusEffect } from "expo-router";
 import { theme } from "@/lib/theme";
 import { supabase } from "@/lib/supabase";
 import { MARKS } from "@/lib/skin";
+import { FEATURES } from "@/lib/features";
 import { AccentText, Toggle, Eyebrow, Icon, fonts } from "@/lib/ui";
 import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard, GlassButton } from "@/lib/glass";
@@ -12,10 +13,11 @@ import type { ToolId } from "@/features/tools/art";
 import { PlanCompare, EarlyAccessNote } from "@/features/plus/PlusBadge";
 import { VoiceSettings } from "@/features/notifications/VoiceSettings";
 import { Appear, PressableScale, haptic } from "@/lib/motion";
-import { signOut } from "@/features/auth/useSession";
+import { signOut } from "@/features/auth/account";
+import { ConfirmSheet } from "@/lib/ConfirmSheet";
 import { startPeriodPause, endPeriodPause } from "@/features/prayer/prayerLog";
 import { getNotificationPrefs, setNotificationPrefs } from "@/features/notifications/prefs";
-import { schedulePrayerNotifications } from "@/features/notifications/prayerNotifications";
+import { schedulePrayerNotifications, syncPause } from "@/features/notifications/prayerNotifications";
 import { getAppPrefs, setAppPrefs } from "@/features/settings/appPrefs";
 import { usePlus, purchasesEnabled } from "@/features/plus/plus";
 
@@ -30,6 +32,7 @@ export default function More() {
   const [notify, setNotify] = useState(true);
   const [reminder, setReminder] = useState(10);
   const [ramadan, setRamadan] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -37,10 +40,10 @@ export default function More() {
         if (!data.user) return;
         const { data: p } = await supabase.from("profiles").select("*").eq("id", data.user.id).single();
         setName(p?.display_name ?? "");
-        setPaused(!!p?.period_pause);
         setStreak(p?.current_streak ?? 0);
         if (p?.mark_color) setMark(p.mark_color);
       });
+      syncPause().then(setPaused).catch(() => {});
       getNotificationPrefs().then((p) => {
         setNotify(p.enabled);
         setReminder(p.reminderMinutes);
@@ -67,7 +70,7 @@ export default function More() {
     haptic("light");
     try {
       paused ? await endPeriodPause() : await startPeriodPause();
-      setPaused(!paused);
+      setPaused(await syncPause());
     } catch (e: any) {
       Alert.alert("Couldn't update Period Pause", e.message);
     }
@@ -78,12 +81,6 @@ export default function More() {
     setRamadan(next);
     await setAppPrefs({ ramadan: next });
   };
-  const confirmSignOut = () =>
-    Alert.alert("Sign out?", "Your prayers and circles stay saved to your account.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: () => signOut() },
-    ]);
-
   const initial = (name.trim() || "Y")[0].toUpperCase();
 
   return (
@@ -102,7 +99,7 @@ export default function More() {
               <Text style={s.name} numberOfLines={1}>
                 {name || "Your profile"}
               </Text>
-              <Text style={s.plan}>{plus.isPlus ? "Plus member" : "Free plan"}</Text>
+              {FEATURES.plus && <Text style={s.plan}>{plus.isPlus ? "Plus member" : "Free plan"}</Text>}
             </View>
             <View style={s.streak}>
               <Icon name="flame" size={16} color={theme.colors.gold} strokeWidth={2} />
@@ -111,7 +108,7 @@ export default function More() {
           </GlassCard>
         </Appear>
 
-        {purchasesEnabled && !plus.isPlus && (
+        {FEATURES.plus && purchasesEnabled && !plus.isPlus && (
           <Appear i={1}>
             <PressableScale
               onPress={() => router.push({ pathname: "/paywall", params: { reason: "Guard every salah, together." } })}
@@ -130,6 +127,7 @@ export default function More() {
           </Appear>
         )}
 
+        {FEATURES.plus && (
         <Appear i={2}>
           <Eyebrow style={{ marginTop: 6, marginBottom: 8 }}>Your plan</Eyebrow>
           <GlassCard style={{ gap: 12 }}>
@@ -145,6 +143,7 @@ export default function More() {
             )}
           </GlassCard>
         </Appear>
+        )}
 
         <Appear i={3}>
           <Eyebrow style={{ marginTop: 6, marginBottom: 8 }}>Reminders</Eyebrow>
@@ -184,15 +183,39 @@ export default function More() {
         </Appear>
 
         <Appear i={4}>
-          <Pressable style={s.signout} onPress={() => router.push("/credits")} accessibilityRole="link">
-            <Text style={[s.signoutText, { color: "rgba(245,247,255,0.6)" }]}>Credits & licenses</Text>
-          </Pressable>
-          <Pressable style={s.signout} onPress={confirmSignOut} accessibilityRole="button">
-            <Text style={s.signoutText}>Sign out</Text>
-          </Pressable>
+          <Eyebrow style={{ marginTop: 6, marginBottom: 8 }}>About & account</Eyebrow>
+          <GlassCard padded={false}>
+            {(
+              [
+                ["Privacy policy", "/privacy"],
+                ["Terms of use", "/terms"],
+                ["Credits & licenses", "/credits"],
+              ] as const
+            ).map(([label, href]) => (
+              <Pressable key={href} style={[s.link, s.rowBorder]} onPress={() => router.push(href)} accessibilityRole="link">
+                <Text style={s.linkText}>{label}</Text>
+                <Icon name="chevron" size={14} color="rgba(245,247,255,0.5)" strokeWidth={2} />
+              </Pressable>
+            ))}
+            <Pressable style={[s.link, s.rowBorder]} onPress={() => setLeaving(true)} accessibilityRole="button">
+              <Text style={s.linkText}>Sign out</Text>
+            </Pressable>
+            <Pressable style={s.link} onPress={() => router.push("/delete-account")} accessibilityRole="button">
+              <Text style={[s.linkText, { color: theme.colors.danger }]}>Delete my account</Text>
+            </Pressable>
+          </GlassCard>
         </Appear>
       </ScrollView>
       </ArtClock>
+      <ConfirmSheet
+        visible={leaving}
+        title="Sign out?"
+        body="Your prayers and circles stay saved to your account. Prayer alerts stop on this phone until you sign in again."
+        action="Sign out"
+        busyLabel="Signing out…"
+        onConfirm={signOut}
+        onClose={() => setLeaving(false)}
+      />
     </View>
   );
 }
@@ -269,6 +292,6 @@ const s = StyleSheet.create({
   valuePill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: theme.colors.surface2 },
   value: { fontWeight: "700" },
 
-  signout: { alignItems: "center", padding: 16 },
-  signoutText: { color: theme.colors.danger, fontWeight: "600", fontSize: 15 },
+  link: { flexDirection: "row", alignItems: "center", paddingVertical: 15, paddingHorizontal: 16 },
+  linkText: { flex: 1, color: theme.colors.text, fontWeight: "600", fontSize: 15.5 },
 });

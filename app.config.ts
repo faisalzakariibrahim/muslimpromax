@@ -1,4 +1,5 @@
 import { ExpoConfig, ConfigContext } from "expo/config";
+import switches from "./src/lib/features.json";
 
 /**
  * MuslimProMax — bare/prebuild Expo config.
@@ -12,6 +13,9 @@ import { ExpoConfig, ConfigContext } from "expo/config";
  * Family Controls (Distribution) is a restricted entitlement: request it from
  * Apple at https://developer.apple.com/contact/request/family-controls-distribution
  * BEFORE you try to ship. Development works on a real device without approval.
+ *
+ * Until `appLocking` is true in src/lib/features.json, all of it stays out of
+ * the build, so the app can be sent to the store without that approval.
  */
 const BUNDLE_ID = "com.flicktek.muslimpromax";
 const APP_GROUP = "group.com.flicktek.muslimpromax";
@@ -25,6 +29,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   owner: "faisalzakariibrahim",
   version: "0.1.0",
   orientation: "portrait",
+  icon: "./assets/icon/icon.png",
   scheme: "muslimpromax",
   userInterfaceStyle: "automatic",
   ios: {
@@ -34,37 +39,55 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     config: { usesNonExemptEncryption: false },
     infoPlist: {
       NSCameraUsageDescription:
-        "MuslimProMax uses the camera only to confirm you prayed when you choose Proof Mode. Images are analyzed and never stored.",
+        "MuslimProMax uses the camera only in Proof Mode, to check a photo of your prayer spot with AI. We never save the photo.",
       NSLocationWhenInUseUsageDescription:
         "Your location is used to calculate accurate prayer times and the Qibla direction.",
-      NSLocationAlwaysAndWhenInUseUsageDescription:
-        "Background location lets prayer times and Salah Focus follow you as you travel.",
-      UIBackgroundModes: ["audio", "fetch", "remote-notification"],
+      // The camera and audio libraries mention the microphone, so Apple wants
+      // this line even though the app never asks for it.
+      NSMicrophoneUsageDescription: "MuslimProMax doesn't use your microphone.",
     },
-    entitlements: {
-      "com.apple.developer.family-controls": true,
-      "com.apple.security.application-groups": [APP_GROUP],
-    },
+    ...(switches.appLocking && {
+      entitlements: {
+        "com.apple.developer.family-controls": true,
+        "com.apple.security.application-groups": [APP_GROUP],
+      },
+    }),
   },
   android: {
     package: BUNDLE_ID,
     // Android has no Screen Time API equivalent; blocking there uses
     // UsageStatsManager + an AccessibilityService (separate milestone).
+    adaptiveIcon: {
+      foregroundImage: "./assets/icon/android-foreground.png",
+      backgroundImage: "./assets/icon/android-background.png",
+      monochromeImage: "./assets/icon/android-monochrome.png",
+      backgroundColor: "#04251C",
+    },
+    // Without these, Android may hold a prayer alert back to save battery.
+    // Google Play asks you to declare USE_EXACT_ALARM (it's for alarm and
+    // calendar style apps).
+    permissions: ["android.permission.SCHEDULE_EXACT_ALARM", "android.permission.USE_EXACT_ALARM"],
+    blockedPermissions: ["android.permission.RECORD_AUDIO"],
   },
+  web: { favicon: "./assets/icon/favicon.png" },
   plugins: [
     "expo-router",
     "expo-secure-store",
     "expo-apple-authentication",
-    "expo-location",
+    [
+      "expo-location",
+      { locationAlwaysAndWhenInUsePermission: false, locationAlwaysPermission: false, isIosBackgroundLocationEnabled: false },
+    ],
+    ["expo-splash-screen", { image: "./assets/icon/splash.png", imageWidth: 170, backgroundColor: "#04251C" }],
     [
       "expo-notifications",
       {
         // Adhan alert sounds (29.5 s; iOS plays at most 30 s). The spoken
         // name alerts are written to Library/Sounds at runtime instead.
         sounds: [
-          "./assets/sounds/adhan-qatami.wav",
-          "./assets/sounds/adhan-imadi.wav",
-          "./assets/sounds/adhan-alafasy-fajr.wav",
+          "./assets/sounds/adhan_qatami.wav",
+          "./assets/sounds/adhan_imadi.wav",
+          "./assets/sounds/adhan_alafasy_fajr.wav",
         ],
       },
     ],
@@ -74,15 +97,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     // Builds the three Screen Time extensions from targets/ (monitor, shield
     // config, shield action). Without it they never reach the Xcode project.
-    "@bacons/apple-targets",
-    [
-      "./plugins/withScreenTime",
-      {
-        appGroup: APP_GROUP,
-        bundleId: BUNDLE_ID,
-        deploymentTarget: "16.4",
-      },
-    ],
+    ...(switches.appLocking
+      ? ([
+          "@bacons/apple-targets",
+          ["./plugins/withScreenTime", { appGroup: APP_GROUP, bundleId: BUNDLE_ID, deploymentTarget: "16.4" }],
+        ] as [string, [string, object]])
+      : []),
   ],
   extra: {
     appGroup: APP_GROUP,

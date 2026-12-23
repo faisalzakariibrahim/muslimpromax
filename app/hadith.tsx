@@ -1,6 +1,8 @@
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { ContentHeader } from "@/features/content/ContentHeader";
+import { Redirect } from "expo-router";
 import { theme } from "@/lib/theme";
+import { FEATURES } from "@/lib/features";
 import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard } from "@/lib/glass";
 
@@ -17,7 +19,12 @@ const COLLECTIONS = [
   { name: "Sahih al-Bukhari", detail: "The most authentic collection", count: "97 books" },
 ];
 
-export default function Hadith() {
+/** Hidden in this release (see src/lib/features.ts); old links go to Tools. */
+export default function HadithRoute() {
+  return FEATURES.unfinishedTools ? <Hadith /> : <Redirect href="/tools" />;
+}
+
+function Hadith() {
   return (
     <View style={s.wrap}>
       <ScreenSky />

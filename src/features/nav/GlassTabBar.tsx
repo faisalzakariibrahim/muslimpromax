@@ -15,6 +15,7 @@ import { Icon } from "@/lib/ui";
 import { TabGlyph, TabName } from "./TabGlyph";
 import { haptic, PressableScale, Pulse } from "@/lib/motion";
 import { PlusBadge } from "@/features/plus/PlusBadge";
+import { FEATURES } from "@/lib/features";
 
 type Slot = { route: string; label: string; icon: TabName } | "proof";
 const SLOTS: Slot[] = [
@@ -105,7 +106,7 @@ export function GlassTabBar({ state, emitter, navigateToTab }: BarProps) {
           feedback="medium"
           scaleTo={0.9}
           accessibilityRole="button"
-          accessibilityLabel="Proof Mode (Plus): verify a prayer"
+          accessibilityLabel={`Proof Mode${FEATURES.plus ? " (Plus)" : ""}: verify a prayer`}
         >
           <LinearGradient colors={["#FBE3A6", "#F4CD7E", "#D99A4E"]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={s.fab}>
             <Icon name="proof" size={28} color={theme.colors.bg} strokeWidth={2.1} />

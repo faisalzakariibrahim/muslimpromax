@@ -10,6 +10,8 @@ export type NotificationPrefs = {
   alertSound: AlertSound;
   /** Whose voice speaks the "time to pray" alert. */
   voice: VoiceGender;
+  /** Period Pause is on: stay silent. Kept on the phone so it works offline. */
+  paused?: boolean;
 };
 
 const KEY = "mpm.notificationPrefs";

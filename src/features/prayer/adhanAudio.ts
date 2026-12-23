@@ -11,6 +11,7 @@
 import { createAudioPlayer, setAudioModeAsync, AudioPlayer } from "expo-audio";
 import type { PrayerName } from "../../lib/prayerTimes";
 import type { PrayerSettings, ReciterId } from "./prayerSettings";
+import { ALERT_FILE } from "../notifications/soundFiles";
 
 export type Reciter = { id: ReciterId; name: string; note: string; fajrOnly?: boolean };
 
@@ -19,13 +20,6 @@ export const RECITERS: Reciter[] = [
   { id: "imadi", name: "Ahmed al-Imadi", note: "Classic, 2:59" },
   { id: "alafasy-fajr", name: "Mishary Alafasy", note: "Fajr adhan, 3:07", fajrOnly: true },
 ];
-
-/** Bundled notification sound file names (see app.config.ts expo-notifications sounds). */
-export const ALERT_FILE: Record<ReciterId, string> = {
-  qatami: "adhan-qatami.wav",
-  imadi: "adhan-imadi.wav",
-  "alafasy-fajr": "adhan-alafasy-fajr.wav",
-};
 
 const FULL: Record<ReciterId, number> = {
   qatami: require("../../../assets/adhan/qatami.m4a"),
