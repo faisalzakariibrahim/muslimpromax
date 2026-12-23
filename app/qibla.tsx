@@ -5,10 +5,11 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import Svg, { G, Line, Rect, Circle, Text as SvgText } from "react-native-svg";
 import { theme } from "@/lib/theme";
+import { useTone } from "@/lib/tone";
 import { fonts } from "@/lib/ui";
 import { qiblaDirection } from "@/lib/prayerTimes";
 import { distanceToKaabaKm, cardinal, guidance, formatCoords, norm } from "@/features/qibla/qibla";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard } from "@/lib/glass";
 import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { BackButton } from "@/features/content/ContentHeader";
@@ -20,6 +21,7 @@ const TICKS = Array.from({ length: 60 }, (_, i) => i * 6);
 type Fix = { lat: number; lng: number; city: string | null };
 
 export default function Qibla() {
+  const tone = useTone();
   const [fix, setFix] = useState<Fix | null>(null);
   const [denied, setDenied] = useState(false);
   const [heading, setHeading] = useState<number | null>(null);
@@ -79,7 +81,7 @@ export default function Qibla() {
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <View style={s.header}>
         <BackButton />
         <ArtClock>
@@ -109,7 +111,7 @@ export default function Qibla() {
                 accessibilityLabel={g ? g.text : "Compass"}
               >
                 <Svg width={DIAL} height={DIAL}>
-                  <Circle cx={C} cy={C} r={C - 1} fill={theme.colors.surface} stroke="rgba(244,205,126,0.55)" strokeWidth={2} />
+                  <Circle cx={C} cy={C} r={C - 1} fill={tone.solid} fillOpacity={0.72} stroke="rgba(244,205,126,0.55)" strokeWidth={2} />
                   {TICKS.map((d) => (
                     <Line
                       key={d}
@@ -156,7 +158,7 @@ export default function Qibla() {
                   )}
                 </Svg>
               </View>
-              <View style={s.hub} pointerEvents="none">
+              <View style={[s.hub, { backgroundColor: tone.solid }]} pointerEvents="none">
                 <Text style={s.hubDeg}>{heading !== null ? `${Math.round(norm(heading))}°` : "—"}</Text>
                 <Text style={s.hubLabel}>heading</Text>
               </View>
@@ -243,7 +245,6 @@ const s = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: "rgba(245,247,255,0.15)",
     alignItems: "center",

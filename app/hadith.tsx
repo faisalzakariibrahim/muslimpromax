@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { ContentHeader } from "@/features/content/ContentHeader";
 import { theme } from "@/lib/theme";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard } from "@/lib/glass";
 
 /**
@@ -20,7 +20,7 @@ const COLLECTIONS = [
 export default function Hadith() {
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <ContentHeader art="hadith" title="Hadith" subtitle="Authentic collections" />
       <ScrollView contentContainerStyle={{ ...theme.column, padding: 16 }}>
         <GlassCard style={s.notice} tint="rgba(244,205,126,0.08)">

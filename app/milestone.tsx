@@ -4,7 +4,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Svg, { Defs, LinearGradient, RadialGradient, Stop, Rect, Circle } from "react-native-svg";
 import { theme } from "@/lib/theme";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { useTone } from "@/lib/tone";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassButton, GradientButton } from "@/lib/glass";
 import { TilePattern, fonts, useSvgId } from "@/lib/ui";
 import { badgeFor, markBadgeSeen, BADGES } from "@/features/prayer/milestones";
@@ -12,6 +13,7 @@ import { myCircles, postToFeed } from "@/features/circle/circle";
 import { supabase } from "@/lib/supabase";
 
 export default function Milestone() {
+  const tone = useTone();
   const { days } = useLocalSearchParams<{ days: string }>();
   const badge = badgeFor(Number(days)) ?? BADGES[0];
   const [posting, setPosting] = useState(false);
@@ -47,7 +49,7 @@ export default function Milestone() {
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <TilePattern opacity={0.08} />
       <ScrollView contentContainerStyle={s.top} bounces={false}>
         <Text style={s.eyebrow}>Badge unlocked</Text>
@@ -67,7 +69,7 @@ export default function Milestone() {
             <Circle cx={130} cy={130} r={130} fill={`url(#${auraId})`} />
             <Rect x={52} y={52} width={156} height={156} rx={18} fill={`url(#${goldId})`} />
             <Rect x={52} y={52} width={156} height={156} rx={18} fill={`url(#${goldId})`} transform="rotate(45 130 130)" />
-            <Circle cx={130} cy={130} r={65} fill={theme.colors.surface} stroke="rgba(244,205,126,0.6)" strokeWidth={2} />
+            <Circle cx={130} cy={130} r={65} fill={tone.solid} stroke="rgba(244,205,126,0.6)" strokeWidth={2} />
           </Svg>
           <Text style={s.days}>{badge.days}</Text>
           <Text style={s.daysLabel}>days</Text>

@@ -4,8 +4,8 @@ import { router, useFocusEffect } from "expo-router";
 import { theme } from "@/lib/theme";
 import { supabase } from "@/lib/supabase";
 import { MARKS } from "@/lib/skin";
-import { Toggle, Eyebrow, Icon, fonts } from "@/lib/ui";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { AccentText, Toggle, Eyebrow, Icon, fonts } from "@/lib/ui";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard, GlassButton } from "@/lib/glass";
 import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import type { ToolId } from "@/features/tools/art";
@@ -88,7 +88,7 @@ export default function More() {
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <ArtClock>
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
@@ -157,7 +157,7 @@ export default function More() {
             </Row>
             <Row art="hourglass" title="Heads-up before prayer" sub="A quiet alert before each salah" onPress={notify ? cycleReminder : undefined} dim={!notify} last>
               <View style={s.valuePill}>
-                <Text style={s.value}>{reminder ? `${reminder} min` : "Off"}</Text>
+                <AccentText style={s.value}>{reminder ? `${reminder} min` : "Off"}</AccentText>
               </View>
             </Row>
           </GlassCard>
@@ -266,8 +266,8 @@ const s = StyleSheet.create({
   rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.1)" },
   rowTitle: { fontWeight: "600", color: theme.colors.text, fontSize: 15.5 },
   rowSub: { fontSize: 12.5, lineHeight: 17, color: "rgba(245,247,255,0.6)" },
-  valuePill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: "rgba(61,220,151,0.12)" },
-  value: { color: theme.colors.primary, fontWeight: "700" },
+  valuePill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: theme.colors.surface2 },
+  value: { fontWeight: "700" },
 
   signout: { alignItems: "center", padding: 16 },
   signoutText: { color: theme.colors.danger, fontWeight: "600", fontSize: 15 },

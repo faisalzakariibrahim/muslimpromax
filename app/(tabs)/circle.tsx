@@ -2,10 +2,11 @@ import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { theme } from "@/lib/theme";
+import { useTone } from "@/lib/tone";
 import { MARKS, PRAYER_LABEL } from "@/lib/skin";
 import { Eyebrow, Icon, fonts } from "@/lib/ui";
 import Animated, { FadeInDown, FadeOutDown, ZoomIn } from "react-native-reanimated";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard } from "@/lib/glass";
 import { Sheet } from "@/lib/Sheet";
 import { Appear, PressableScale, haptic } from "@/lib/motion";
@@ -83,6 +84,7 @@ function weekStart(d = new Date()): Date {
 }
 
 export default function CircleTab() {
+  const tone = useTone();
   const [circles, setCircles] = useState<Circle[]>([]);
   const [active, setActive] = useState<Circle | null>(null);
   const [board, setBoard] = useState<LeaderRow[]>([]);
@@ -180,14 +182,14 @@ export default function CircleTab() {
   if (!loaded) {
     return (
       <View style={s.wrap}>
-        <EmeraldSky />
+        <ScreenSky />
       </View>
     );
   }
   if (!circles.length) {
     return (
       <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <Appear i={0}>
           <ArtClock>
@@ -223,7 +225,7 @@ export default function CircleTab() {
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
         <View style={[s.between, { gap: 12 }]}>
@@ -260,14 +262,14 @@ export default function CircleTab() {
                 onPress={() => setActive(c)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
-                style={[s.tab, on ? { backgroundColor: theme.colors.primary } : s.tabOff]}
+                style={[s.tab, on ? { backgroundColor: tone.accent } : s.tabOff]}
               >
                 <Text style={[s.tabText, { color: on ? theme.colors.bg : theme.colors.text }]}>{c.name}</Text>
               </PressableScale>
             );
           })}
           <PressableScale onPress={() => setAdding(true)} accessibilityRole="button" style={[s.tab, s.tabOff]}>
-            <Text style={[s.tabText, { color: theme.colors.primary }]}>+ Join or create another circle</Text>
+            <Text style={[s.tabText, { color: tone.accent }]}>+ Join or create another circle</Text>
           </PressableScale>
         </ScrollView>
 
@@ -338,7 +340,7 @@ export default function CircleTab() {
                   <Text
                     style={[
                       s.boardName,
-                      { fontWeight: isMe ? "800" : "600", color: isMe ? theme.colors.primary : theme.colors.text },
+                      { fontWeight: isMe ? "800" : "600", color: isMe ? tone.accent : theme.colors.text },
                     ]}
                   >
                     {isMe ? "You" : r.display_name ?? r.username}
@@ -402,7 +404,7 @@ export default function CircleTab() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
                     accessibilityLabel={`${r === "ameen" ? "Ameen" : "MashaAllah"}${t?.count ? `, ${t.count}` : ""}`}
-                    style={[s.react, { backgroundColor: on ? theme.colors.primary : "rgba(244,205,126,0.12)" }]}
+                    style={[s.react, { backgroundColor: on ? tone.accent : "rgba(244,205,126,0.12)" }]}
                   >
                     <Animated.Text
                       key={on ? "on" : "off"}
@@ -483,7 +485,7 @@ const s = StyleSheet.create({
   boardName: { fontSize: 15 },
   boardStreak: { fontSize: 12, color: "rgba(245,247,255,0.55)" },
   pts: { fontFamily: fonts.display, fontSize: 18, width: 44, textAlign: "right", color: theme.colors.text },
-  nudge: { backgroundColor: "rgba(61,220,151,0.14)", borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
+  nudge: { backgroundColor: theme.colors.surface2, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
   nudgeText: { fontSize: 13, fontWeight: "600", color: theme.colors.text },
 
   feedRow: {

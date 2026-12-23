@@ -4,7 +4,8 @@ import { useLocalSearchParams } from "expo-router";
 import { ContentHeader } from "@/features/content/ContentHeader";
 import { getSurah } from "@/features/content/quran";
 import { theme } from "@/lib/theme";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { AccentText } from "@/lib/ui";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard } from "@/lib/glass";
 
 export default function SurahReader() {
@@ -14,7 +15,7 @@ export default function SurahReader() {
   if (!surah) {
     return (
       <View style={s.wrap}>
-        <EmeraldSky />
+        <ScreenSky />
         <ContentHeader art="quran" title="Surah" />
         <Text style={s.missing}>Surah not found.</Text>
       </View>
@@ -26,7 +27,7 @@ export default function SurahReader() {
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <ContentHeader art="quran" title={surah.transliteration} subtitle={`${surah.translation} · ${surah.total} ayahs`} />
       <FlatList
         data={surah.verses}
@@ -40,7 +41,7 @@ export default function SurahReader() {
         renderItem={({ item }) => (
           <GlassCard solid style={s.ayah} radius={theme.radius.md}>
             <Text style={s.ar}>
-              {item.ar} <Text style={s.ayahNum}>﴿{item.id}﴾</Text>
+              {item.ar} <AccentText style={s.ayahNum}>﴿{item.id}﴾</AccentText>
             </Text>
             <Text style={s.tr}>{item.tr}</Text>
             <Text style={s.en}>{item.en}</Text>
@@ -57,7 +58,7 @@ const s = StyleSheet.create({
   basmala: { color: theme.colors.gold, fontSize: 24, textAlign: "center", marginBottom: 20, writingDirection: "rtl", lineHeight: 44 },
   ayah: { marginBottom: 10 },
   ar: { color: theme.colors.text, fontSize: 24, lineHeight: 46, textAlign: "right", writingDirection: "rtl" },
-  ayahNum: { color: theme.colors.primary, fontSize: 16 },
+  ayahNum: { fontSize: 16 },
   tr: { color: theme.colors.gold, fontSize: 14, marginTop: 12, fontStyle: "italic", lineHeight: 20 },
   en: { color: theme.colors.textDim, fontSize: 15, marginTop: 8, lineHeight: 22 },
 });

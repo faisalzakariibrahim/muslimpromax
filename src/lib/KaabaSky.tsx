@@ -1,7 +1,8 @@
 /**
- * The Today backdrop: a short silent loop of the Kaaba under the colours of
- * the current prayer. The still picture shows until the video is ready, when
- * it can't play, and always for people who reduce motion.
+ * The Kaaba behind every screen, under the colours of the current prayer.
+ * Today plays a short silent loop; its still picture shows until the video is
+ * ready, when it can't play, and always for people who reduce motion. Every
+ * other screen gets a soft, quieter still picture.
  */
 import { useCallback } from "react";
 import { Image, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -9,13 +10,13 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useFocusEffect } from "expo-router";
 import { useReducedMotion } from "react-native-reanimated";
-import type { PrayerName } from "./prayerTimes";
-import { VIDEO_TINT } from "./skin";
+import type { GradientStop } from "./skin";
+import { useTone } from "./tone";
 
 // Cut from the clip the owner supplied, 16243383_3840_2160_60fps.mp4.
 const CLIPS = {
-  tall: { still: require("../../assets/video/kaaba-tall.jpg"), video: require("../../assets/video/kaaba-tall.mp4") },
-  wide: { still: require("../../assets/video/kaaba-wide.jpg"), video: require("../../assets/video/kaaba-wide.mp4") },
+  tall: { soft: require("../../assets/video/kaaba-tall-soft.jpg"), still: require("../../assets/video/kaaba-tall.jpg"), video: require("../../assets/video/kaaba-tall.mp4") },
+  wide: { soft: require("../../assets/video/kaaba-wide-soft.jpg"), still: require("../../assets/video/kaaba-wide.jpg"), video: require("../../assets/video/kaaba-wide.mp4") },
 };
 
 function Loop({ source }: { source: number }) {
@@ -50,21 +51,43 @@ function Loop({ source }: { source: number }) {
   );
 }
 
-export function KaabaSky({ prayer }: { prayer: PrayerName }) {
+function useShape() {
   const { width, height } = useWindowDimensions();
+  return width > height * 0.75 ? "wide" : "tall";
+}
+
+function Tint({ stops }: { stops: GradientStop[] }) {
+  return (
+    <LinearGradient
+      colors={stops.map((t) => t.color) as unknown as [string, string, ...string[]]}
+      locations={stops.map((t) => t.offset) as unknown as [number, number, ...number[]]}
+      style={StyleSheet.absoluteFill}
+    />
+  );
+}
+
+/** Today. */
+export function KaabaSky() {
+  const shape = useShape();
   const still = useReducedMotion();
-  const shape = width > height * 0.75 ? "wide" : "tall";
-  const clip = CLIPS[shape];
-  const tint = VIDEO_TINT[prayer];
+  const tone = useTone();
   return (
     <View style={s.fill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Image source={clip.still} style={s.media} resizeMode="cover" />
-      {!still && <Loop key={shape} source={clip.video} />}
-      <LinearGradient
-        colors={tint.map((t) => t.color) as unknown as [string, string, ...string[]]}
-        locations={tint.map((t) => t.offset) as unknown as [number, number, ...number[]]}
-        style={StyleSheet.absoluteFill}
-      />
+      <Image source={CLIPS[shape].still} style={s.media} resizeMode="cover" />
+      {!still && <Loop key={shape} source={CLIPS[shape].video} />}
+      <Tint stops={tone.video} />
+    </View>
+  );
+}
+
+/** Every other screen. */
+export function ScreenSky() {
+  const shape = useShape();
+  const tone = useTone();
+  return (
+    <View style={s.fill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Image source={CLIPS[shape].soft} style={s.media} resizeMode="cover" />
+      <Tint stops={tone.still} />
     </View>
   );
 }

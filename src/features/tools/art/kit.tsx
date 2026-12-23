@@ -6,6 +6,7 @@
 import { createContext, ReactNode, useContext } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import { useTone } from "@/lib/tone";
 import Animated, { SharedValue, useAnimatedStyle } from "react-native-reanimated";
 
 /** Seconds since the grid came to life. Stays 0 when motion is off. */
@@ -88,18 +89,19 @@ export function Glow({ id, color, opacity = 0.8 }: { id: string; color: string; 
 
 export const goldStops = [C.goldLight, C.gold, C.goldDark];
 
-/** Dark emerald glass: a cool sheen top left, a green light pooling bottom right. */
+/** Frosted glass in the prayer's colours, with light pooling bottom right. */
 export function Glass({ id }: { id: string }) {
+  const { card, accent } = useTone();
   return (
     <Layer>
       <Defs>
-        <Lin id={`${id}-base`} to={[1, 1]} stops={["#22383B", "#0A1E1B", "#06291D", "#0D6A47"]} />
-        <Glow id={`${id}-pool`} color="#22B77C" opacity={0.6} />
+        <Lin id={`${id}-base`} to={[1, 1]} stops={card} />
+        <Glow id={`${id}-pool`} color={accent} opacity={0.3} />
       </Defs>
       <Rect width="100" height="100" fill={`url(#${id}-base)`} />
       <Circle cx="88" cy="100" r="52" fill={`url(#${id}-pool)`} />
-      <Path d="M0 88C22 74 40 96 62 80S92 62 100 66V100H0Z" fill="#7BF0BF" opacity="0.06" />
-      <Path d="M20 100C44 84 62 100 100 78V100Z" fill="#7BF0BF" opacity="0.09" />
+      <Path d="M0 88C22 74 40 96 62 80S92 62 100 66V100H0Z" fill={accent} opacity="0.06" />
+      <Path d="M20 100C44 84 62 100 100 78V100Z" fill={accent} opacity="0.09" />
     </Layer>
   );
 }

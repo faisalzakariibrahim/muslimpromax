@@ -5,7 +5,7 @@ import * as ImageManipulator from "expo-image-manipulator";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { theme } from "@/lib/theme";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { PRAYER_LABEL } from "@/lib/skin";
 import { fonts } from "@/lib/ui";
@@ -218,7 +218,7 @@ export default function Verify() {
         </View>
 
         {phase === "fail" ? (
-          <GlassCard style={[s.failCard, offline && { borderColor: "rgba(244,205,126,0.45)" }]} intensity={50}>
+          <GlassCard style={[s.failCard, offline && { borderColor: "rgba(244,205,126,0.45)" }]}>
             <Text style={s.failTitle}>{offline ? "Log it with “I prayed”" : "Let's try again"}</Text>
             <Text style={s.failReason}>{reason}</Text>
             {offline ? (
@@ -266,7 +266,7 @@ export default function Verify() {
 
 function Center({ children }: { children: React.ReactNode }) {
   return <View style={[s.wrap, { alignItems: "center", justifyContent: "center", padding: 28 }]}>
-      <EmeraldSky />
+      <ScreenSky />
       {children}
     </View>;
 }

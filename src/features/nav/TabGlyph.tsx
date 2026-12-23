@@ -1,5 +1,6 @@
-/** Bottom bar pictures: gold when selected, soft mint when not. */
+/** Bottom bar pictures: gold when selected, the prayer's colour when not. */
 import Svg, { Circle, Defs, G, Path, Rect } from "react-native-svg";
+import { useTone } from "@/lib/tone";
 import { useSvgId } from "@/lib/ui";
 import { goldStops, Lin, Mosque } from "@/features/tools/art/kit";
 
@@ -7,12 +8,13 @@ export type TabName = "today" | "circle" | "tools" | "you";
 
 export function TabGlyph({ name, active }: { name: TabName; active: boolean }) {
   const id = useSvgId("tab");
+  const { accent } = useTone();
   const main = `url(#${id})`;
-  const soft = active ? "#8FEBC5" : main;
+  const soft = active ? accent : main;
   return (
     <Svg width={28} height={28} viewBox="0 0 100 100" opacity={active ? 1 : 0.72}>
       <Defs>
-        <Lin id={id} stops={active ? goldStops : ["#CFF3E4", "#6FA593"]} />
+        <Lin id={id} stops={active ? goldStops : ["#FFFFFF", accent]} />
       </Defs>
       {name === "today" && (
         <>

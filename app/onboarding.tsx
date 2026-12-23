@@ -14,11 +14,12 @@ import { router } from "expo-router";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { theme } from "@/lib/theme";
+import { useTone } from "@/lib/tone";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
 import { MARKS } from "@/lib/skin";
 import { fonts } from "@/lib/ui";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import type { ToolId } from "@/features/tools/art";
 import { GlassCard, GradientButton } from "@/lib/glass";
@@ -56,6 +57,7 @@ const PERMS: { key: PermKey; title: string; why: string; art: ToolId }[] = [
 ];
 
 export default function Onboarding() {
+  const tone = useTone();
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [mark, setMark] = useState(0);
@@ -139,7 +141,7 @@ export default function Onboarding() {
   if (step === 2) {
     return (
       <View style={[s.wrap, s.doneWrap]}>
-        <EmeraldSky />
+        <ScreenSky />
         <Animated.View entering={ZoomIn.springify().damping(14)}>
           <Breathe amount={0.05} period={3600}>
             <NoorLantern state={{ glow: 1 }} size={220} rays />
@@ -164,11 +166,11 @@ export default function Onboarding() {
 
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <EmeraldSky />
+      <ScreenSky />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <View style={s.dots} accessibilityLabel={`Step ${step + 1} of 3`}>
           {[0, 1, 2].map((i) => (
-            <Animated.View layout={LinearTransition.springify().damping(16)} key={i} style={[s.dot, i === step && s.dotActive, i < step && s.dotDone]} />
+            <Animated.View layout={LinearTransition.springify().damping(16)} key={i} style={[s.dot, i <= step && { backgroundColor: tone.accent }, i === step && s.dotActive, i < step && s.dotDone]} />
           ))}
         </View>
 
@@ -276,8 +278,8 @@ const s = StyleSheet.create({
   body: { flex: 1, gap: 14, marginTop: 30 },
   dots: { flexDirection: "row", gap: 8, justifyContent: "center" },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.surface2 },
-  dotActive: { width: 26, backgroundColor: theme.colors.primary },
-  dotDone: { backgroundColor: "rgba(61,220,151,0.5)" },
+  dotActive: { width: 26 },
+  dotDone: { opacity: 0.55 },
   preview: {
     width: 84,
     height: 84,
@@ -298,7 +300,7 @@ const s = StyleSheet.create({
   label: { fontSize: 14, color: "rgba(245,247,255,0.7)", textAlign: "center", marginTop: 12 },
   fine: { fontSize: 12, color: "rgba(245,247,255,0.55)", textAlign: "center", marginTop: 4 },
   input: {
-    backgroundColor: "rgba(8,42,31,0.85)",
+    backgroundColor: theme.colors.field,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,

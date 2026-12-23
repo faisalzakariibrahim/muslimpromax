@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { ContentHeader } from "@/features/content/ContentHeader";
 import { listDuaCategories, listSourcedCollections, sourcedRouteId } from "@/features/content/dua";
 import { theme } from "@/lib/theme";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard } from "@/lib/glass";
 import { duaArt } from "@/features/content/duaArt";
 import type { ToolId } from "@/features/tools/art";
@@ -44,7 +44,7 @@ export default function DuaList() {
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <ContentHeader art="dua" title="Dua & Adhkar" subtitle={`${sourced.reduce((n, c) => n + c.items.length, 0)} translated · ${arabic.length} Arabic categories`} />
       <SectionList
         sections={sections}

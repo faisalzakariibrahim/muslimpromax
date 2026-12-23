@@ -15,6 +15,7 @@ import * as Location from "expo-location";
 import { router, useFocusEffect } from "expo-router";
 import Svg, { G, Path, Line, Circle as SvgCircle, Text as SvgText, Defs, LinearGradient as SvgLinear, RadialGradient, Stop } from "react-native-svg";
 import { theme } from "@/lib/theme";
+import { setToneTimes, useTone } from "@/lib/tone";
 import { PRAYERS, PrayerName, currentPrayer, qiblaDirection } from "@/lib/prayerTimes";
 import { norm } from "@/features/qibla/qibla";
 import { prayerTimesWithFallback } from "@/lib/aladhan";
@@ -70,6 +71,7 @@ export default function Today() {
   const [source, setSource] = useState<"device" | "aladhan">("device");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const settings = usePrayerSettings();
+  const tone = useTone();
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const flash = (msg: string) => {
@@ -101,6 +103,7 @@ export default function Today() {
       const r = await prayerTimesWithFallback(lat, lng, new Date(), toConfig(await getPrayerSettings()));
       if (r) {
         setTimes(r.times);
+        setToneTimes(r.times);
         setSource(r.source);
       }
     }
@@ -139,6 +142,7 @@ export default function Today() {
     prayerTimesWithFallback(coords.lat, coords.lng, new Date(), toConfig(settings)).then((r) => {
       if (r) {
         setTimes(r.times);
+        setToneTimes(r.times);
         setSource(r.source);
       }
     });
@@ -260,8 +264,9 @@ export default function Today() {
 
   return (
     <View style={s.wrap}>
-      <Animated.View style={[StyleSheet.absoluteFill, skyStyle]}>
-        <KaabaSky prayer={cur} />
+      {/* Taller than the screen, so nothing shows underneath as it drifts up. */}
+      <Animated.View style={[StyleSheet.absoluteFill, { bottom: -80 }, skyStyle]}>
+        <KaabaSky />
       </Animated.View>
 
       <ArtClock>
@@ -378,7 +383,7 @@ export default function Today() {
             </View>
             <View style={s.track}>
               <LinearGradient
-                colors={["#3DDC97", "#F4CD7E"]}
+                colors={[tone.accent, theme.colors.gold]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={[s.trackFill, { width: `${Math.round(windowPct * 100)}%` }]}
@@ -448,7 +453,7 @@ export default function Today() {
                           <Text style={s.check}>✓</Text>
                         </Animated.View>
                       ) : live ? (
-                        <Pulse from={0.35} period={1600} style={s.livePip} />
+                        <Pulse from={0.35} period={1600} style={[s.livePip, { backgroundColor: tone.accent }]} />
                       ) : null}
                     </View>
                     <View style={{ flex: 1 }}>
@@ -457,7 +462,7 @@ export default function Today() {
                     </View>
                     <Text style={s.rowTime}>{clockTime(times[p])}</Text>
                     {live ? (
-                      <View style={s.logPill}>
+                      <View style={[s.logPill, { backgroundColor: tone.accent }]}>
                         <Text style={s.logPillText}>Log</Text>
                       </View>
                     ) : (
@@ -479,7 +484,7 @@ export default function Today() {
                 <Text style={s.circleTitle}>{circleName ?? "Pray together"}</Text>
                 <Text style={s.circleText}>{circleName ? "See who's prayed and cheer them on" : "Start a Prayer Circle with friends"}</Text>
               </View>
-              <Icon name="chevron" size={16} color={theme.colors.primary} strokeWidth={2.2} />
+              <Icon name="chevron" size={16} color={tone.accent} strokeWidth={2.2} />
             </GlassCard>
           </PressableScale>
         </Appear>
@@ -522,6 +527,7 @@ function CountUp({ value, style }: { value: number; style: any }) {
 /** The day arc with the five prayers and the sun, scaled to the card width. */
 function DayArc({ logged, sun }: { logged: Logged; sun: { x: number; y: number } | null }) {
   const [w, setW] = useState(0);
+  const { accent } = useTone();
   const arcId = useSvgId("arc");
   const sunId = useSvgId("sun");
   const k = w / 350;
@@ -532,9 +538,9 @@ function DayArc({ logged, sun }: { logged: Logged; sun: { x: number; y: number }
           <Svg width={w} height={108 * k} viewBox="0 0 350 108">
             <Defs>
               <SvgLinear id={arcId} x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor="#7FE3BA" stopOpacity={0.7} />
+                <Stop offset="0" stopColor={accent} stopOpacity={0.7} />
                 <Stop offset="0.5" stopColor="#F4CD7E" stopOpacity={0.8} />
-                <Stop offset="1" stopColor="#7FE3BA" stopOpacity={0.7} />
+                <Stop offset="1" stopColor={accent} stopOpacity={0.7} />
               </SvgLinear>
             </Defs>
             <Path d={ARC_PATH} fill="none" stroke={`url(#${arcId})`} strokeWidth={1.6} strokeDasharray="2 6" strokeLinecap="round" />
@@ -548,7 +554,7 @@ function DayArc({ logged, sun }: { logged: Logged; sun: { x: number; y: number }
                     cx={d.x}
                     cy={d.y}
                     r={5}
-                    fill={isDone ? theme.colors.primary : "#06281E"}
+                    fill={isDone ? theme.colors.primary : theme.colors.bg}
                     stroke={isDone ? theme.colors.primary : "rgba(245,247,255,0.5)"}
                     strokeWidth={1.5}
                   />
@@ -625,11 +631,11 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: "rgba(6,40,30,0.62)",
+    backgroundColor: theme.colors.field,
     borderWidth: 1,
-    borderColor: "rgba(178,255,224,0.24)",
+    borderColor: theme.colors.glassBorder,
   },
-  statGold: { backgroundColor: "rgba(38,40,22,0.72)", borderColor: "rgba(244,205,126,0.35)" },
+  statGold: { borderColor: "rgba(244,205,126,0.35)" },
   statText: { fontSize: 13, fontWeight: "700", color: theme.colors.text },
   miniDots: { flexDirection: "row", gap: 3 },
   miniDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(245,247,255,0.22)" },
@@ -677,7 +683,7 @@ const s = StyleSheet.create({
   hint: { color: theme.colors.textDim, fontSize: 14, lineHeight: 20 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
   rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.1)" },
-  rowLive: { backgroundColor: "rgba(61,220,151,0.08)" },
+  rowLive: { backgroundColor: "rgba(255,255,255,0.08)" },
   mark: {
     position: "absolute",
     right: -5,
@@ -686,18 +692,18 @@ const s = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: "#06281E",
+    borderColor: theme.colors.bg,
     backgroundColor: theme.colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  livePip: { position: "absolute", right: -3, bottom: -3, width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: "#06281E", backgroundColor: theme.colors.primary },
+  livePip: { position: "absolute", right: -3, bottom: -3, width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: theme.colors.bg },
   check: { color: theme.colors.bg, fontSize: 10, lineHeight: 13, fontWeight: "900" },
   rowName: { fontSize: 16, fontWeight: "700", color: theme.colors.text },
   rowAr: { fontSize: 11.5, color: "rgba(245,247,255,0.45)", marginTop: 1, textAlign: "left", alignSelf: "flex-start" },
   rowTime: { color: "rgba(245,247,255,0.75)", fontSize: 14.5, fontVariant: ["tabular-nums"] },
   rowState: { width: 70, textAlign: "right", fontSize: 12.5, fontWeight: "700" },
-  logPill: { width: 70, alignItems: "center", paddingVertical: 6, borderRadius: 999, backgroundColor: theme.colors.primary },
+  logPill: { width: 70, alignItems: "center", paddingVertical: 6, borderRadius: 999 },
   logPillText: { color: theme.colors.bg, fontWeight: "800", fontSize: 13 },
 
   circleCard: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 },

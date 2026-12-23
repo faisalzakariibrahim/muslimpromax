@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSession } from "@/features/auth/useSession";
 import { Circle, joinByCode, myCircles } from "@/features/circle/circle";
 import { clearPendingInvite, parseInviteCode, savePendingInvite } from "@/features/circle/invite";
 import { useAppStore } from "@/lib/store";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { GlassButton, GradientButton } from "@/lib/glass";
-import { fonts } from "@/lib/ui";
+import { fonts, Spinner } from "@/lib/ui";
 import { theme } from "@/lib/theme";
 
 const openCircle = (c?: Circle) => router.replace({ pathname: "/(tabs)/circle", params: c ? { id: c.id } : {} });
@@ -61,14 +61,14 @@ export default function JoinCircle() {
   if (loading || (ready && code && !checked)) {
     return (
       <View style={s.wrap}>
-        <ActivityIndicator color={theme.colors.primary} />
+        <Spinner />
       </View>
     );
   }
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <View style={s.body}>
         <View style={s.icon}>
           <ArtClock>

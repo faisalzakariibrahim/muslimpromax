@@ -1,4 +1,4 @@
-import { arcPoint, arcDots, sunT, countdown, clockTime, rowState, dayLabel, VIDEO_TINT } from "../skin";
+import { arcPoint, arcDots, sunT, countdown, clockTime, rowState, dayLabel, SKY, TONES, tonePrayer } from "../skin";
 import { PRAYERS, type PrayerName } from "../prayerTimes";
 
 const at = (h: number, m: number) => {
@@ -92,26 +92,70 @@ describe("rowState", () => {
   });
 });
 
-describe("video tint", () => {
-  const lum = (rgb: number[]) => {
+describe("prayer tones", () => {
+  type RGB = number[];
+  const rgba = (c: string): RGB =>
+    c[0] === "#" ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).concat(1) : c.match(/[\d.]+/g)!.map(Number);
+  const over = (under: RGB, c: string): RGB => {
+    const [r, g, b, a = 1] = rgba(c);
+    return [r, g, b].map((v, i) => v * a + under[i] * (1 - a));
+  };
+  const lum = (rgb: RGB) => {
     const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  const rgba = (c: string) => c.match(/[\d.]+/g)!.map(Number);
+  const contrast = (a: RGB, b: RGB) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const WHITE = "#F5F7FF";
+  const DIM = "rgba(245,247,255,0.72)";
+  const GOLD = "#F4CD7E";
+  const INK = "#070A12";
+  const SKY_BLUE = [156, 195, 230]; // the brightest sky in the video
+  const reads = (text: string, bg: RGB) => contrast(over(bg, text), bg);
 
-  test("white text stays readable over the brightest sky in the Kaaba video, at every prayer", () => {
-    const sky = [156, 195, 230];
-    for (const p of PRAYERS) {
-      for (const { color } of VIDEO_TINT[p]) {
-        const [r, g, b, a] = rgba(color);
-        const seen = [r, g, b].map((v, i) => v * a + sky[i] * (1 - a));
-        expect({ p, color, ok: 1.05 / (lum(seen) + 0.05) >= 4.5 }).toEqual({ p, color, ok: true });
-      }
+  test.each(PRAYERS)("%s: text on the open background is readable", (p) => {
+    for (const { color } of TONES[p].video) expect(reads(WHITE, over(SKY_BLUE, color))).toBeGreaterThanOrEqual(4.5);
+    for (const { color } of TONES[p].still) {
+      const bg = over(SKY_BLUE, color);
+      for (const t of [WHITE, DIM, GOLD]) expect(reads(t, bg)).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  test("each prayer has its own look and ends in the app background", () => {
-    expect(new Set(PRAYERS.map((p) => VIDEO_TINT[p][1].color)).size).toBe(PRAYERS.length);
-    for (const p of PRAYERS) expect(VIDEO_TINT[p].at(-1)).toEqual({ offset: 1, color: "rgba(3,19,15,1)" });
+  test.each(PRAYERS)("%s: white, dim and gold text are readable on frosted glass", (p) => {
+    const { video, still, card, bar } = TONES[p];
+    for (const { color } of [...video, ...still])
+      for (const glass of [...card, ...bar])
+        for (const t of [WHITE, DIM, GOLD]) expect(reads(t, over(over(SKY_BLUE, color), glass))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test.each(PRAYERS)("%s: glass is see-through and buttons are readable", (p) => {
+    const { card, accent, still } = TONES[p];
+    for (const c of card) expect(rgba(c)[3]).toBeLessThanOrEqual(0.55);
+    const button = over(over([0, 0, 0], still[1].color), accent);
+    expect(contrast(rgba(INK).slice(0, 3), button)).toBeGreaterThanOrEqual(7);
+    expect(reads(accent, over(SKY_BLUE, still[1].color))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("every prayer has its own colours, and each background fades into its own base", () => {
+    expect(new Set(PRAYERS.map((p) => TONES[p].accent)).size).toBe(PRAYERS.length);
+    for (const p of PRAYERS) {
+      expect(TONES[p].video.at(-1)!.color).toBe(TONES[p].base);
+      expect(TONES[p].still.at(-1)!.color).toBe(TONES[p].base);
+      expect(SKY[p].at(-1)!.color).toBe(TONES[p].base);
+    }
+  });
+});
+
+describe("tonePrayer", () => {
+  it("follows the real prayer times when they are known", () => {
+    expect(tonePrayer(at(4, 0), TIMES)).toBe("isha");
+    expect(tonePrayer(at(6, 0), TIMES)).toBe("fajr");
+    expect(tonePrayer(at(14, 31), TIMES)).toBe("asr");
+    expect(tonePrayer(at(16, 40), TIMES)).toBe("maghrib");
+  });
+  it("falls back to the time of day without a location", () => {
+    expect([3, 8, 13, 16, 19, 22].map((h) => tonePrayer(at(h, 0), null))).toEqual(["isha", "fajr", "dhuhr", "asr", "maghrib", "isha"]);
   });
 });

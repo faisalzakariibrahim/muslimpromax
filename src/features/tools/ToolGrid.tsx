@@ -225,5 +225,5 @@ const s = StyleSheet.create({
   label: { marginTop: 7, fontSize: 12, lineHeight: 15, fontWeight: "600", color: theme.colors.text, textAlign: "center" },
   labelSoon: { color: "rgba(245,247,255,0.72)" },
   info: { fontSize: 11, lineHeight: 14, color: theme.colors.gold, textAlign: "center" },
-  infoSoon: { color: "rgba(214,240,229,0.7)" },
+  infoSoon: { color: theme.colors.textDim },
 });

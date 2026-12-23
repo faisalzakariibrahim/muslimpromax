@@ -1,8 +1,8 @@
 import { View, Text, StyleSheet, ScrollView, Pressable, Linking } from "react-native";
 import { router } from "expo-router";
 import { theme } from "@/lib/theme";
-import { Eyebrow, fonts } from "@/lib/ui";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { AccentText, Eyebrow, fonts } from "@/lib/ui";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { GlassCard } from "@/lib/glass";
 
@@ -42,7 +42,7 @@ const CREDITS: { section: string; items: Credit[] }[] = [
 export default function Credits() {
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.header}>
           <ArtClock>
@@ -50,7 +50,7 @@ export default function Credits() {
           </ArtClock>
           <Text style={s.title}>Credits & licenses</Text>
           <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
-            <Text style={s.done}>Done</Text>
+            <AccentText style={s.done}>Done</AccentText>
           </Pressable>
         </View>
         <Text style={s.intro}>MuslimProMax is built on the generous work of others. JazakAllahu khayran.</Text>
@@ -86,7 +86,7 @@ const s = StyleSheet.create({
   content: { ...theme.column, padding: 18, paddingTop: 28, paddingBottom: 60, gap: 14 },
   header: { flexDirection: "row", alignItems: "center", gap: 12 },
   title: { flex: 1, fontFamily: fonts.display, fontSize: 26, color: theme.colors.text },
-  done: { color: theme.colors.primary, fontWeight: "700", fontSize: 16 },
+  done: { fontWeight: "700", fontSize: 16 },
   intro: { color: "rgba(245,247,255,0.7)", fontSize: 14, lineHeight: 20 },
   row: { paddingVertical: 12, paddingHorizontal: 16, gap: 2 },
   border: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.1)" },

@@ -36,13 +36,13 @@ export function ContentHeader({ title, subtitle, art }: { title: string; subtitl
 }
 
 const s = StyleSheet.create({
-  wrap: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(178,255,224,0.14)" },
+  wrap: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.12)" },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   back: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "rgba(178,255,224,0.1)",
+    backgroundColor: "rgba(255,255,255,0.1)",
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
     alignItems: "center",

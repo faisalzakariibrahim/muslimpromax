@@ -16,8 +16,9 @@ import {
   verifyOtp,
 } from "@/features/auth/useSession";
 import { theme } from "@/lib/theme";
+import { useTone } from "@/lib/tone";
 import { fonts } from "@/lib/ui";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassButton, GradientButton } from "@/lib/glass";
 import { Appear, Breathe, haptic } from "@/lib/motion";
 import { NoorLantern } from "@/features/companion/NoorLantern";
@@ -92,7 +93,7 @@ export default function Auth() {
 
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <EmeraldSky />
+      <ScreenSky />
 
       <View style={s.top}>
         <Appear i={0} style={{ alignItems: "center" }}>
@@ -217,6 +218,7 @@ export default function Auth() {
 
 /** Six glass boxes over one hidden input, so iOS code autofill still works. */
 function CodeBoxes({ code, onChange, onDone }: { code: string; onChange: (c: string) => void; onDone: () => void }) {
+  const tone = useTone();
   const ref = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(true);
   const n = Math.max(6, code.length);
@@ -225,7 +227,7 @@ function CodeBoxes({ code, onChange, onDone }: { code: string; onChange: (c: str
       {Array.from({ length: n }, (_, i) => {
         const active = focused && (i === code.length || (i === n - 1 && code.length === n));
         return (
-          <View key={i} style={[s.box, n > 6 && { width: 36 }, !!code[i] && s.boxFilled, active && s.boxActive]}>
+          <View key={i} style={[s.box, n > 6 && { width: 36 }, !!code[i] && { borderColor: tone.accent }, active && s.boxActive]}>
             <Text style={s.boxText}>{code[i] ?? ""}</Text>
           </View>
         );
@@ -266,7 +268,7 @@ const s = StyleSheet.create({
   formTitle: { fontFamily: fonts.display, fontSize: 30, color: theme.colors.text },
   formSub: { fontSize: 15, color: "rgba(245,247,255,0.75)", marginBottom: 4 },
   input: {
-    backgroundColor: "rgba(8,42,31,0.85)",
+    backgroundColor: theme.colors.field,
     color: theme.colors.text,
     borderRadius: 16,
     borderWidth: 1,
@@ -283,11 +285,10 @@ const s = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(8,42,31,0.85)",
+    backgroundColor: theme.colors.field,
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
   },
-  boxFilled: { backgroundColor: "rgba(61,220,151,0.1)", borderColor: "rgba(61,220,151,0.45)" },
   boxActive: { borderColor: theme.colors.gold, borderWidth: 1.5, shadowColor: theme.colors.gold, shadowOpacity: 0.6, shadowRadius: 10 },
   boxText: { fontSize: 24, fontWeight: "700", color: theme.colors.text, fontVariant: ["tabular-nums"] },
   hiddenInput: { position: "absolute", width: 1, height: 1, opacity: 0.01 },

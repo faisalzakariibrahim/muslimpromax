@@ -6,7 +6,7 @@ import { theme } from "@/lib/theme";
 import { PRAYERS, PrayerName } from "@/lib/prayerTimes";
 import { PRAYER_AR, PRAYER_LABEL } from "@/lib/skin";
 import { TilePattern, Toggle, fonts } from "@/lib/ui";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GradientButton } from "@/lib/glass";
 import { NoorLantern } from "@/features/companion/NoorLantern";
 import { sharePrayer, PrayerStatus } from "@/features/prayer/prayerLog";
@@ -78,7 +78,7 @@ export default function Celebrate() {
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <TilePattern opacity={0.08} />
 
       <ScrollView contentContainerStyle={s.top} bounces={false}>
@@ -186,7 +186,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "rgba(8,42,31,0.75)",
+    backgroundColor: theme.colors.field,
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
     borderRadius: 20,

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
 import Constants from "expo-constants";
 import { theme } from "@/lib/theme";
-import { Icon } from "@/lib/ui";
+import { AccentText, Icon } from "@/lib/ui";
 import { PressableScale, haptic } from "@/lib/motion";
 import { AlertSound, VoiceGender, getNotificationPrefs, setNotificationPrefs } from "./prefs";
 import { VOICE_INFO, ensureVoiceClips, previewVoice, voiceStatus, VoiceStatus } from "./voice";
@@ -152,7 +152,7 @@ export function VoiceSettings() {
       </View>
       {sound === "voice" && (status === "missing" || error) && status !== "working" && (
         <PressableScale onPress={prepare} accessibilityRole="button" style={s.retry}>
-          <Text style={s.retryText}>{error ? "Try again" : "Prepare my voice"}</Text>
+          <AccentText style={s.retryText}>{error ? "Try again" : "Prepare my voice"}</AccentText>
         </PressableScale>
       )}
     </View>
@@ -180,6 +180,6 @@ const s = StyleSheet.create({
   playText: { color: theme.colors.gold, fontSize: 15, marginLeft: 2 },
   statusRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   note: { flex: 1, color: "rgba(245,247,255,0.65)", fontSize: 12.5, lineHeight: 17 },
-  retry: { alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: "rgba(61,220,151,0.14)" },
-  retryText: { color: theme.colors.primary, fontWeight: "700", fontSize: 13 },
+  retry: { alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: theme.colors.surface2 },
+  retryText: { fontWeight: "700", fontSize: 13 },
 });

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { View, Text, ActivityIndicator, StyleSheet } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { completeLinkSignIn } from "@/features/auth/useSession";
 import { theme } from "@/lib/theme";
-import { fonts } from "@/lib/ui";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { fonts, Spinner } from "@/lib/ui";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GradientButton } from "@/lib/glass";
 
 /** Reads `key` from a URL's query string or #fragment (Supabase uses both). */
@@ -54,7 +54,7 @@ export default function AuthCallback() {
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       {error ? (
         <>
           <Text style={s.title}>Couldn't sign you in</Text>
@@ -63,7 +63,7 @@ export default function AuthCallback() {
         </>
       ) : (
         <>
-          <ActivityIndicator color={theme.colors.primary} />
+          <Spinner />
           <Text style={s.body}>Signing you in…</Text>
         </>
       )}

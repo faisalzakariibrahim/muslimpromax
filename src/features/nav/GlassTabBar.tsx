@@ -4,12 +4,13 @@
  */
 import { useEffect, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { theme } from "@/lib/theme";
+import { useTone } from "@/lib/tone";
+import { Frost } from "@/lib/glass";
 import { Icon } from "@/lib/ui";
 import { TabGlyph, TabName } from "./TabGlyph";
 import { haptic, PressableScale, Pulse } from "@/lib/motion";
@@ -33,6 +34,7 @@ type BarProps = {
 
 export function GlassTabBar({ state, emitter, navigateToTab }: BarProps) {
   const insets = useSafeAreaInsets();
+  const tone = useTone();
   const [w, setW] = useState(0);
   const slotW = w / SLOTS.length;
   const activeName = state.routes[state.index]?.name;
@@ -63,14 +65,11 @@ export function GlassTabBar({ state, emitter, navigateToTab }: BarProps) {
 
   return (
     <View style={[s.outer, { bottom: Math.max(insets.bottom - 6, 12) }]} pointerEvents="box-none">
-      <View style={s.bar} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      <View style={[s.bar, { borderColor: tone.edge }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         <View style={[StyleSheet.absoluteFill, s.clip]} pointerEvents="none">
-          {Platform.OS === "ios" ? (
-            <BlurView intensity={70} tint="dark" style={StyleSheet.absoluteFill} />
-          ) : (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(4,26,20,0.97)" }]} />
-          )}
-          <LinearGradient colors={["rgba(30,62,56,0.7)", "rgba(5,30,23,0.6)", "rgba(15,104,71,0.6)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          {/* Android has no blur here, so pages scrolling underneath need more cover. */}
+          {Platform.OS === "android" ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tone.solid, opacity: 0.85 }]} /> : <Frost amount={60} />}
+          <LinearGradient colors={tone.bar} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <LinearGradient colors={["rgba(255,255,255,0.12)", "rgba(255,255,255,0)"]} locations={[0, 0.6]} style={StyleSheet.absoluteFill} />
         </View>
         {!!slotW && (
@@ -91,7 +90,7 @@ export function GlassTabBar({ state, emitter, navigateToTab }: BarProps) {
               style={s.slot}
             >
               <TabGlyph name={slot.icon} active={i === activeSlot} />
-              <Text style={[s.label, { color: i === activeSlot ? theme.colors.gold : "rgba(226,246,238,0.72)" }]}>{slot.label}</Text>
+              <Text style={[s.label, { color: i === activeSlot ? theme.colors.gold : theme.colors.textDim }]}>{slot.label}</Text>
             </Pressable>
           )
         )}
@@ -113,7 +112,7 @@ export function GlassTabBar({ state, emitter, navigateToTab }: BarProps) {
           </LinearGradient>
         </PressableScale>
         <View pointerEvents="none" style={s.fabBadge}>
-          <PlusBadge small style={{ borderWidth: 1.5, borderColor: "#06281E" }} />
+          <PlusBadge small style={{ borderWidth: 1.5, borderColor: theme.colors.bg }} />
         </View>
       </View>
     </View>
@@ -128,7 +127,6 @@ const s = StyleSheet.create({
     borderRadius: 34,
     flexDirection: "row",
     borderWidth: 1,
-    borderColor: "rgba(178,255,224,0.28)",
     shadowColor: "#000",
     shadowOpacity: 0.45,
     shadowRadius: 24,
@@ -137,7 +135,7 @@ const s = StyleSheet.create({
   },
   clip: { borderRadius: 34, overflow: "hidden" },
   pillWrap: { position: "absolute", top: 7, bottom: 7, paddingHorizontal: 5 },
-  pill: { flex: 1, borderRadius: 26, backgroundColor: "rgba(120,240,190,0.13)", borderWidth: 1, borderColor: "rgba(178,255,224,0.2)" },
+  pill: { flex: 1, borderRadius: 26, backgroundColor: "rgba(255,255,255,0.12)", borderWidth: 1, borderColor: "rgba(255,255,255,0.16)" },
   slot: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
   label: { fontSize: 10.5, fontWeight: "600", letterSpacing: 0.2 },
   fabWrap: { position: "absolute", top: -22, alignSelf: "center", alignItems: "center", justifyContent: "center" },
@@ -151,6 +149,6 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 3,
-    borderColor: "#06281E",
+    borderColor: theme.colors.bg,
   },
 });

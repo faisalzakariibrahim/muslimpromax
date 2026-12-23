@@ -5,7 +5,7 @@
  * unit-testable alongside prayerTimes.ts.
  */
 import type { PrayerName } from "./prayerTimes";
-import { PRAYERS } from "./prayerTimes";
+import { currentPrayer, PRAYERS } from "./prayerTimes";
 
 export const PRAYER_LABEL: Record<PrayerName, string> = {
   fajr: "Fajr",
@@ -25,9 +25,6 @@ export const PRAYER_AR: Record<PrayerName, string> = {
 
 export type GradientStop = { offset: number; color: string };
 
-/** The emerald every sky fades into (theme.colors.bg). */
-const BASE = "#03130F";
-
 /** The Today sky follows the active prayer window. */
 export const SKY: Record<PrayerName, GradientStop[]> = {
   // Pre-dawn indigo warming to a rose horizon.
@@ -35,59 +32,96 @@ export const SKY: Record<PrayerName, GradientStop[]> = {
     { offset: 0, color: "#0B1033" },
     { offset: 0.35, color: "#2E2A6B" },
     { offset: 0.62, color: "#B7748A" },
-    { offset: 1, color: BASE },
+    { offset: 1, color: "#12081c" },
   ],
   // Bright day: deep cobalt into sky blue.
   dhuhr: [
     { offset: 0, color: "#123A7A" },
     { offset: 0.4, color: "#2A63A8" },
     { offset: 0.64, color: "#4C86B8" },
-    { offset: 1, color: BASE },
+    { offset: 1, color: "#04121e" },
   ],
   // Afternoon: blue softening toward amber.
   asr: [
     { offset: 0, color: "#1A2E66" },
     { offset: 0.4, color: "#5A5E8E" },
     { offset: 0.64, color: "#C79A68" },
-    { offset: 1, color: BASE },
+    { offset: 1, color: "#150e06" },
   ],
   // Sunset: violet over a gold-coral horizon.
   maghrib: [
     { offset: 0, color: "#141A4A" },
     { offset: 0.34, color: "#4B2F6E" },
     { offset: 0.62, color: "#E08A5F" },
-    { offset: 1, color: BASE },
+    { offset: 1, color: "#180a08" },
   ],
   // Night: midnight blue, full stars.
   isha: [
     { offset: 0, color: "#03051A" },
     { offset: 0.45, color: "#0B1240" },
     { offset: 0.75, color: "#111A4C" },
-    { offset: 1, color: BASE },
+    { offset: 1, color: "#040616" },
   ],
 };
 
-/** Colours laid over the Kaaba video on Today. Strong enough to keep white text readable. */
-export const VIDEO_TINT: Record<PrayerName, GradientStop[]> = {
-  // Rose dawn.
-  fajr: tint("rgba(38,24,66,0.72)", "rgba(122,44,78,0.62)"),
-  // Bright day.
-  dhuhr: tint("rgba(10,58,100,0.7)", "rgba(8,76,112,0.68)"),
-  // Warm afternoon.
-  asr: tint("rgba(58,46,40,0.68)", "rgba(112,72,20,0.66)"),
-  // Gold sunset.
-  maghrib: tint("rgba(66,28,44,0.7)", "rgba(136,66,10,0.66)"),
-  // Dark blue night.
-  isha: tint("rgba(5,10,46,0.68)", "rgba(10,20,74,0.58)"),
+/** One matching set of colours for the whole app, following the prayer. */
+export type Tone = {
+  /** The dark colour every background fades into. */
+  base: string;
+  /** Laid over the Kaaba video on Today. Strong enough to keep white text readable. */
+  video: GradientStop[];
+  /** Laid over the still picture behind every other screen. Quieter, for reading. */
+  still: GradientStop[];
+  /** Frosted card, corner to corner. */
+  card: [string, string, string, string];
+  /** Frosted menu bar. */
+  bar: [string, string, string];
+  /** Hairline round the glass. */
+  edge: string;
+  /** Pop-up sheets and dials, which need a solid fill. */
+  solid: string;
+  /** Buttons, links and selected things. */
+  accent: string;
 };
 
-function tint(top: string, middle: string): GradientStop[] {
-  return [
-    { offset: 0, color: top },
-    { offset: 0.45, color: middle },
-    { offset: 0.8, color: "rgba(3,19,15,0.88)" },
-    { offset: 1, color: "rgba(3,19,15,1)" },
+export const TONES: Record<PrayerName, Tone> = {
+  // Rose dawn.
+  fajr: tone("18,8,28", "38,24,66", "108,36,70", ["92,44,86", "46,18,54", "54,20,54", "116,46,80"], "255,205,224", "#2A1638", "#F7B3C8"),
+  // Bright day.
+  dhuhr: tone("4,18,30", "10,58,100", "8,62,96", ["28,72,108", "8,34,60", "8,40,66", "16,74,106"], "190,228,255", "#0C2C44", "#9AD6F7"),
+  // Warm afternoon.
+  asr: tone("21,14,6", "66,40,22", "98,54,8", ["82,58,32", "46,30,14", "52,34,14", "96,58,20"], "255,226,180", "#33230F", "#F4C98A"),
+  // Gold sunset.
+  maghrib: tone("24,10,8", "66,28,44", "98,44,8", ["98,46,40", "56,22,18", "64,26,14", "120,56,20"], "255,212,180", "#3A1812", "#F9B27C"),
+  // Dark blue night.
+  isha: tone("4,6,22", "5,10,46", "10,20,74", ["66,82,168", "16,24,76", "16,24,82", "58,78,186"], "196,208,255", "#10163E", "#AFC0FF"),
+};
+
+function tone(base: string, top: string, middle: string, card: [string, string, string, string], edge: string, solid: string, accent: string): Tone {
+  const hex = "#" + base.split(",").map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+  const fade = (a: number, b: number, c: number): GradientStop[] => [
+    { offset: 0, color: `rgba(${top},${a})` },
+    { offset: 0.45, color: `rgba(${middle},${b})` },
+    { offset: 0.8, color: `rgba(${base},${c})` },
+    { offset: 1, color: hex },
   ];
+  return {
+    base: hex,
+    video: fade(0.74, 0.74, 0.87),
+    still: fade(0.87, 0.86, 0.92),
+    card: card.map((c, i) => `rgba(${c},${[0.38, 0.26, 0.26, 0.38][i]})`) as Tone["card"],
+    bar: [`rgba(${card[0]},0.42)`, `rgba(${card[1]},0.55)`, `rgba(${card[3]},0.42)`],
+    edge: `rgba(${edge},0.26)`,
+    solid,
+    accent,
+  };
+}
+
+/** Whose colours to wear now. Without a location it goes by the time of day; that is for looks only. */
+export function tonePrayer(now: Date, times: Record<PrayerName, Date> | null): PrayerName {
+  if (times) return currentPrayer(times, now).name;
+  const h = now.getHours();
+  return h < 5 ? "isha" : h < 12 ? "fajr" : h < 15 ? "dhuhr" : h < 18 ? "asr" : h < 20 ? "maghrib" : "isha";
 }
 
 /** How many stars show in each window (0..1). */

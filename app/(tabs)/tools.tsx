@@ -6,6 +6,7 @@ import * as Location from "expo-location";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 import { theme } from "@/lib/theme";
+import { useTone } from "@/lib/tone";
 import { Icon, fonts } from "@/lib/ui";
 import { GlassCard } from "@/lib/glass";
 import { Appear, PressableScale } from "@/lib/motion";
@@ -17,7 +18,7 @@ import { getPrayerSettings, toConfig } from "@/features/prayer/prayerSettings";
 import { cardinal, norm } from "@/features/qibla/qibla";
 import { loadToday } from "@/features/content/tasbih";
 import { LogoArt } from "@/features/tools/art";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { Tool, ToolGrid } from "@/features/tools/ToolGrid";
 import { loadOrder, mergeOrder, resetOrder, saveOrder } from "@/features/tools/order";
@@ -132,22 +133,23 @@ export default function Tools() {
       ? `Locking ${blocked} ${blocked === 1 ? "item" : "items"} at prayer time`
       : "Choose apps to pause at prayer time";
 
+  const tone = useTone();
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
 
       <ArtClock>
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
           <View style={s.header}>
-            <PressableScale onPress={tab("/(tabs)")} accessibilityRole="button" accessibilityLabel="Muslim Pro Max. Go to Today" style={s.logo}>
+            <PressableScale onPress={tab("/(tabs)")} accessibilityRole="button" accessibilityLabel="Muslim Pro Max. Go to Today" style={[s.logo, { borderColor: tone.edge }]}>
               <LogoArt />
             </PressableScale>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={s.title}>Tools</Text>
               <Text style={s.hint}>{editing ? "Drag an icon to a new place." : "Hold an icon to move it."}</Text>
               <View style={s.actions}>
-                <Pressable onPress={() => setEditing((e) => !e)} accessibilityRole="button" hitSlop={8} style={[s.pill, editing && s.pillOn]}>
+                <Pressable onPress={() => setEditing((e) => !e)} accessibilityRole="button" hitSlop={8} style={[s.pill, editing && { backgroundColor: tone.accent, borderColor: tone.accent }]}>
                   <Text style={[s.pillText, editing && { color: theme.colors.bg }]}>{editing ? "Done" : "Rearrange"}</Text>
                 </Pressable>
                 {editing && (
@@ -175,9 +177,9 @@ export default function Tools() {
         {/* Salah Focus hero */}
         <Appear i={2}>
           <PressableScale onPress={() => router.navigate("/focus")} accessibilityRole="button" accessibilityLabel={`Salah Focus. ${focusSub}`}>
-            <View style={s.hero}>
+            <View style={[s.hero, { borderColor: tone.edge }]}>
               <LinearGradient
-                colors={["#0F6B4A", "#0A3D2D", "#3B3A1E"]}
+                colors={[tone.card[3], tone.card[1], "rgba(244,205,126,0.22)"]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={StyleSheet.absoluteFill}
@@ -192,7 +194,7 @@ export default function Tools() {
                 </View>
                 <Text style={s.heroSub}>{focusSub}</Text>
               </View>
-              <View style={s.heroCta}>
+              <View style={[s.heroCta, { backgroundColor: tone.accent }]}>
                 <Text style={s.heroCtaText}>Open</Text>
                 <Icon name="chevron" size={14} color={theme.colors.bg} strokeWidth={2.4} />
               </View>
@@ -232,7 +234,7 @@ export default function Tools() {
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: "#03130F" },
+  wrap: { flex: 1, backgroundColor: theme.colors.bg },
   content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 16, paddingTop: 60, paddingBottom: 130, gap: 18 },
   header: { flexDirection: "row", alignItems: "center", gap: 16 },
   logo: {
@@ -241,14 +243,11 @@ const s = StyleSheet.create({
     borderRadius: 29,
     overflow: "hidden",
     borderWidth: 1.5,
-    borderColor: "rgba(178,255,224,0.5)",
-    backgroundColor: "#062019",
   },
   title: { fontFamily: fonts.display, fontSize: 38, lineHeight: 44, color: theme.colors.text },
-  hint: { fontSize: 14, color: "rgba(226,246,238,0.75)" },
+  hint: { fontSize: 14, color: theme.colors.textDim },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
-  pill: { borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14, borderWidth: 1, borderColor: "rgba(178,255,224,0.35)" },
-  pillOn: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+  pill: { borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14, borderWidth: 1, borderColor: theme.colors.glassBorder },
   pillText: { fontSize: 13, fontWeight: "700", color: theme.colors.text },
 
   hero: {
@@ -257,7 +256,6 @@ const s = StyleSheet.create({
     padding: 20,
     gap: 14,
     borderWidth: 1,
-    borderColor: "rgba(61,220,151,0.3)",
     minHeight: 170,
     justifyContent: "flex-end",
   },
@@ -271,7 +269,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: theme.colors.primary,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,

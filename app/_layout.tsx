@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Stack, router, useRootNavigationState, useSegments } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
-import { View, ActivityIndicator, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
 import { useSession } from "@/features/auth/useSession";
 import { useAppStore } from "@/lib/store";
 import { routeTarget } from "@/lib/routeTarget";
@@ -18,6 +18,8 @@ import { useNotificationRouting } from "@/features/notifications/useNotification
 import { ensureVoiceClips } from "@/features/notifications/voice";
 import { getNotificationPrefs } from "@/features/notifications/prefs";
 import { theme } from "@/lib/theme";
+import { useToneClock } from "@/lib/tone";
+import { Spinner } from "@/lib/ui";
 
 // Install the foreground-notification handler once, before any component mounts.
 configureNotificationHandler();
@@ -27,6 +29,9 @@ export default function RootLayout() {
   const segments = useSegments();
   const onboarded = useAppStore((s) => s.onboarded);
   const loadOnboarded = useAppStore((s) => s.loadOnboarded);
+
+  // Every screen wears the current prayer's colours.
+  useToneClock();
 
   // Register the prayer notification category/actions once.
   useEffect(() => {
@@ -94,7 +99,7 @@ export default function RootLayout() {
       {/* Cover the screen while booting or mid-redirect so nothing flashes. */}
       {(booting || target) && (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.bg, justifyContent: "center" }]}>
-          <ActivityIndicator color={theme.colors.primary} />
+          <Spinner />
         </View>
       )}
     </GestureHandlerRootView>

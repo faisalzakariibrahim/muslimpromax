@@ -3,11 +3,12 @@ import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-nati
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { theme } from "@/lib/theme";
+import { useTone } from "@/lib/tone";
 import ScreenTime from "@modules/screen-time";
 import { prayerTimesFor, DEFAULT_CONFIG, PRAYERS, PrayerName, currentPrayer } from "@/lib/prayerTimes";
 import { getPrayerConfig } from "@/features/prayer/prayerSettings";
 import { PRAYER_LABEL } from "@/lib/skin";
-import { Toggle, fonts } from "@/lib/ui";
+import { AccentText, Toggle, fonts } from "@/lib/ui";
 import {
   ensureAuthorized,
   chooseBlockedApps,
@@ -20,7 +21,7 @@ import {
   FocusMode,
 } from "@/features/blocking/salahFocus";
 import { usePlus, canUse } from "@/features/plus/plus";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard, GradientButton } from "@/lib/glass";
 import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { PlusBadge } from "@/features/plus/PlusBadge";
@@ -28,6 +29,7 @@ import { PlusBadge } from "@/features/plus/PlusBadge";
 const WINDOW_MIN = DEFAULT_CONFIG.focusMinutes;
 
 export default function Focus() {
+  const tone = useTone();
   const supported = ScreenTime.isSupported();
   const plus = usePlus();
   const plusTag = plus.enforced && !plus.isPlus ? " · Plus" : "";
@@ -119,7 +121,7 @@ export default function Focus() {
   if (!supported) {
     return (
       <View style={[s.wrap, s.center]}>
-        <EmeraldSky />
+        <ScreenSky />
         <ArtClock>
           <ArtIcon id="focus" size={84} />
         </ArtClock>
@@ -160,7 +162,7 @@ export default function Focus() {
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -236,7 +238,7 @@ export default function Focus() {
             <Text style={s.sub}>{authorized ? "Allowed" : "Needed to lock apps"}</Text>
           </View>
           {!authorized && (
-            <Pressable onPress={authorize} accessibilityRole="button" style={s.smallBtn}>
+            <Pressable onPress={authorize} accessibilityRole="button" style={[s.smallBtn, { backgroundColor: tone.accent }]}>
               <Text style={s.smallBtnText}>Allow</Text>
             </Pressable>
           )}
@@ -252,7 +254,7 @@ export default function Focus() {
             <Text style={s.cardTitle}>Blocked apps</Text>
             <Text style={s.sub}>{selText}</Text>
           </View>
-          <Text style={s.edit}>Edit</Text>
+          <AccentText style={s.edit}>Edit</AccentText>
           </GlassCard>
         </Pressable>
 
@@ -309,13 +311,14 @@ function ModeChip({
   active: boolean;
   onPress: () => void;
 }) {
+  const { accent } = useTone();
   const fg = active ? theme.colors.bg : theme.colors.text;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected: active }}
-      style={[s.chip, { backgroundColor: active ? theme.colors.primary : theme.colors.surface2 }]}
+      style={[s.chip, { backgroundColor: active ? accent : theme.colors.surface2 }]}
     >
       <Text style={[s.chipLabel, { color: fg }]}>{label}</Text>
       <Text style={[s.chipSub, { color: fg }]}>{sub}</Text>
@@ -372,8 +375,8 @@ const s = StyleSheet.create({
   count: { color: theme.colors.gold, fontWeight: "800" },
   cardTitle: { fontWeight: "600", color: theme.colors.text, fontSize: 15 },
   sub: { fontSize: 13, color: "rgba(245,247,255,0.7)" },
-  edit: { color: theme.colors.primary, fontWeight: "700", fontSize: 14 },
-  smallBtn: { backgroundColor: theme.colors.primary, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
+  edit: { fontWeight: "700", fontSize: 14 },
+  smallBtn: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
   smallBtnText: { color: theme.colors.bg, fontWeight: "700", fontSize: 14 },
 
   chip: { flex: 1, borderRadius: 16, padding: 14, alignItems: "center", gap: 2 },

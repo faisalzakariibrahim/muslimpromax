@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { ContentHeader } from "@/features/content/ContentHeader";
 import { listSurahs, searchSurahs } from "@/features/content/quran";
 import { theme } from "@/lib/theme";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard } from "@/lib/glass";
 
 export default function QuranList() {
@@ -13,7 +13,7 @@ export default function QuranList() {
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <ContentHeader art="quran" title="Qur'an" subtitle={`${listSurahs().length} surahs · offline`} />
       <View style={s.searchWrap}>
         <TextInput
@@ -49,7 +49,7 @@ export default function QuranList() {
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   searchWrap: { ...theme.column, paddingHorizontal: 16, paddingVertical: 12 },
-  search: { backgroundColor: "rgba(8,42,31,0.85)", borderWidth: 1, borderColor: theme.colors.glassBorder, color: theme.colors.text, borderRadius: theme.radius.md, padding: 12, fontSize: 15 },
+  search: { backgroundColor: theme.colors.field, borderWidth: 1, borderColor: theme.colors.glassBorder, color: theme.colors.text, borderRadius: theme.radius.md, padding: 12, fontSize: 15 },
   row: { flexDirection: "row", alignItems: "center", padding: 14, gap: 12 },
   num: { width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(244,205,126,0.1)", borderWidth: 1, borderColor: "rgba(244,205,126,0.4)", alignItems: "center", justifyContent: "center" },
   numText: { color: theme.colors.gold, fontWeight: "700", fontSize: 13 },

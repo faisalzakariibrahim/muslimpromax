@@ -14,7 +14,8 @@ import {
 import { router } from "expo-router";
 import Svg, { Defs, RadialGradient, LinearGradient, Stop, Rect, Line, Circle } from "react-native-svg";
 import { theme } from "@/lib/theme";
-import { fonts, useSvgId } from "@/lib/ui";
+import { useTone } from "@/lib/tone";
+import { AccentText, fonts, useSvgId } from "@/lib/ui";
 import {
   DHIKR,
   Dhikr,
@@ -46,7 +47,7 @@ import {
   saveFeedbackPrefs,
   type FeedbackPrefs,
 } from "@/features/content/tasbihFeedback";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { BackButton } from "@/features/content/ContentHeader";
 
 const AREA_H = 440;
@@ -84,6 +85,7 @@ function Bead({ kind, m }: { kind: BeadKind; m: Material }) {
 }
 
 export default function Tasbih() {
+  const tone = useTone();
   const [dhikr, setDhikr] = useState<Dhikr>(DHIKR[0]);
   const [count, setCount] = useState(0);
   const [round, setRound] = useState(0);
@@ -295,7 +297,7 @@ export default function Tasbih() {
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
       <View style={s.header}>
         <BackButton />
         <View style={{ flex: 1 }}>
@@ -332,7 +334,7 @@ export default function Tasbih() {
             </View>
           )}
           <Text style={s.rule}>{dhikr.rule}</Text>
-          <Text style={s.change}>· Change</Text>
+          <AccentText style={s.change}>· Change</AccentText>
         </View>
       </Pressable>
 
@@ -415,7 +417,7 @@ export default function Tasbih() {
         )}
 
         {done && (
-          <View style={s.done}>
+          <View style={[s.done, { backgroundColor: tone.solid }]}>
             <Text style={s.doneAr}>ما شاء الله</Text>
             <Text style={s.doneTitle}>{isSet ? "Tasbih complete" : `${dhikr.target} done`}</Text>
             <Text style={s.doneSub}>
@@ -432,7 +434,7 @@ export default function Tasbih() {
                 <Text style={s.doneBtnText}>{isSet ? "Close" : "Start over"}</Text>
               </Pressable>
               <Pressable
-                style={[s.doneBtn, { backgroundColor: theme.colors.primary }]}
+                style={[s.doneBtn, { backgroundColor: tone.accent }]}
                 onPress={() => {
                   if (isSet) return restart();
                   setDone(false);
@@ -483,7 +485,7 @@ export default function Tasbih() {
 
       <Modal visible={picker} transparent animationType="slide" onRequestClose={() => setPicker(false)}>
         <Pressable style={s.scrim} onPress={() => setPicker(false)} accessibilityLabel="Close" />
-        <View style={s.sheet}>
+        <View style={[s.sheet, { backgroundColor: tone.solid, borderColor: tone.edge }]}>
           <View style={s.grabber} />
           <Text style={s.sheetTitle}>Choose a dhikr</Text>
           <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
@@ -495,7 +497,7 @@ export default function Tasbih() {
                   onPress={() => restart(d)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  style={[s.option, on && s.optionOn]}
+                  style={[s.option, on && { backgroundColor: theme.colors.surface2, borderColor: tone.accent }]}
                 >
                   <View style={s.optionTop}>
                     <Text style={s.optionTitle}>{d.label}</Text>
@@ -507,7 +509,7 @@ export default function Tasbih() {
                 </Pressable>
               );
             })}
-            <View style={[s.custom, dhikr.id === "custom" && { borderColor: "rgba(61,220,151,0.5)" }]}>
+            <View style={[s.custom, dhikr.id === "custom" && { borderColor: tone.accent }]}>
               <Text style={s.optionTitle}>Your own dhikr</Text>
               <TextInput
                 value={customText}
@@ -525,14 +527,14 @@ export default function Tasbih() {
                     onPress={() => setCustomTarget(n)}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: n === customTarget }}
-                    style={[s.target, n === customTarget && { backgroundColor: theme.colors.primary }]}
+                    style={[s.target, n === customTarget && { backgroundColor: tone.accent }]}
                   >
                     <Text style={[s.targetText, n === customTarget && { color: theme.colors.bg }]}>{n}</Text>
                   </Pressable>
                 ))}
               </View>
               <Pressable
-                style={s.countThis}
+                style={[s.countThis, { backgroundColor: tone.accent }]}
                 onPress={() => restart(customDhikr(customText, customTarget))}
                 accessibilityRole="button"
               >
@@ -563,7 +565,7 @@ const s = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 22,
-    backgroundColor: "rgba(8,42,31,0.8)",
+    backgroundColor: theme.colors.surface2,
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
     alignItems: "center",
@@ -576,7 +578,7 @@ const s = StyleSheet.create({
   ref: { borderRadius: 999, paddingVertical: 3, paddingHorizontal: 8 },
   refText: { fontSize: 11, fontWeight: "700", color: theme.colors.bg },
   rule: { fontSize: 12, color: "rgba(245,247,255,0.6)" },
-  change: { fontSize: 12, color: theme.colors.primary, fontWeight: "700" },
+  change: { fontSize: 12, fontWeight: "700" },
 
   area: { ...theme.column, flex: 1, minHeight: 260, overflow: "hidden" },
   frame: { position: "absolute", left: 0, right: 0, height: AREA_H },
@@ -601,7 +603,6 @@ const s = StyleSheet.create({
     left: 24,
     right: 24,
     top: 110,
-    backgroundColor: "rgba(8,42,31,0.96)",
     borderWidth: 1,
     borderColor: "rgba(244,205,126,0.35)",
     borderRadius: 26,
@@ -630,9 +631,7 @@ const s = StyleSheet.create({
     width: "100%",
     maxWidth: 560,
     alignSelf: "center",
-    backgroundColor: theme.colors.surface,
     borderWidth: 1,
-    borderColor: theme.colors.glassBorder,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingTop: 12,
@@ -640,8 +639,7 @@ const s = StyleSheet.create({
   },
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: theme.colors.surface2, alignSelf: "center" },
   sheetTitle: { fontFamily: fonts.display, fontSize: 24, color: theme.colors.text, marginTop: 6, marginBottom: 8 },
-  option: { padding: 14, borderRadius: 18, backgroundColor: theme.colors.bg, borderWidth: 1, borderColor: "transparent", gap: 4 },
-  optionOn: { backgroundColor: theme.colors.surface2, borderColor: "rgba(61,220,151,0.5)" },
+  option: { padding: 14, borderRadius: 18, backgroundColor: theme.colors.field, borderWidth: 1, borderColor: "transparent", gap: 4 },
   optionTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 10 },
   optionTitle: { fontWeight: "700", color: theme.colors.text, flexShrink: 1 },
   optionAr: { fontSize: 18, color: theme.colors.gold, writingDirection: "rtl", textAlign: "right", flexShrink: 1 },
@@ -649,7 +647,7 @@ const s = StyleSheet.create({
   custom: {
     padding: 14,
     borderRadius: 18,
-    backgroundColor: theme.colors.bg,
+    backgroundColor: theme.colors.field,
     borderWidth: 1,
     borderColor: theme.colors.surface2,
     gap: 10,
@@ -667,6 +665,6 @@ const s = StyleSheet.create({
   targetLabel: { flex: 1, fontSize: 13, color: "rgba(245,247,255,0.65)" },
   target: { backgroundColor: theme.colors.surface2, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14 },
   targetText: { fontWeight: "700", fontSize: 13, color: theme.colors.text },
-  countThis: { backgroundColor: theme.colors.primary, borderRadius: 999, padding: 12, alignItems: "center" },
+  countThis: { borderRadius: 999, padding: 12, alignItems: "center" },
   countThisText: { fontWeight: "700", color: theme.colors.bg },
 });

@@ -20,7 +20,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import type { PrayerName } from "./prayerTimes";
-import { SKY, STARS } from "./skin";
+import { SKY, STARS, TONES } from "./skin";
 import { useSvgId } from "./ui";
 
 function rng(seed: number) {
@@ -245,12 +245,12 @@ export function NightSky({ mode, height }: { mode: PrayerName; height?: number }
         style={StyleSheet.absoluteFill}
       />
       <Orb color={warm ? "#F4A77E" : "#7C6CFF"} size={w * 1.1} x={w * 0.15} y={h * 0.18} dx={40} dy={24} period={14000} />
-      <Orb color="#2BBF84" size={w * 0.9} x={w * 0.95} y={h * 0.42} dx={-36} dy={-30} period={18000} />
+      <Orb color={TONES[mode].accent} size={w * 0.9} x={w * 0.95} y={h * 0.42} dx={-36} dy={-30} period={18000} />
       {density > 0.05 && <Stars stars={stars.slice(0, Math.ceil(stars.length * density))} max={0.6 + density * 0.4} />}
       {moon && <Crescent x={w - 64} y={96} r={14} />}
       {mode === "isha" && <ShootingStar w={w} />}
       {/* Fade into the base so content below reads cleanly. */}
-      <LinearGradient colors={["rgba(3,19,15,0)", "#03130F"]} locations={[0.55, 1]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[`${TONES[mode].base}00`, TONES[mode].base]} locations={[0.55, 1]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }

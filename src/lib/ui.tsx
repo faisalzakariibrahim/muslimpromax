@@ -3,7 +3,7 @@
  * Everything renders with react-native-svg (no extra native deps).
  */
 import { ReactNode, useRef } from "react";
-import { Platform, Pressable, StyleSheet, Text, View, ViewStyle, StyleProp, ColorValue } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextProps, View, ViewStyle, StyleProp, ColorValue } from "react-native";
 import Svg, {
   Defs,
   LinearGradient,
@@ -16,6 +16,7 @@ import Svg, {
 } from "react-native-svg";
 import type { GradientStop } from "./skin";
 import { theme } from "./theme";
+import { useTone } from "./tone";
 
 /* ------------------------------------------------------------------ fonts */
 
@@ -157,11 +158,20 @@ export function TilePattern({
 
 /* --------------------------------------------------------------- controls */
 
+/** Text in the prayer's accent: links, and whatever is selected. */
+export function AccentText({ style, ...props }: TextProps) {
+  return <Text {...props} style={[style, { color: useTone().accent }]} />;
+}
+
+export function Spinner() {
+  return <ActivityIndicator color={useTone().accent} />;
+}
+
 /** iOS-style switch drawn to the prototype's 51x31 spec. */
 export function Toggle({
   value,
   onPress,
-  activeColor = theme.colors.primary,
+  activeColor,
   disabled,
   accessibilityLabel,
 }: {
@@ -171,6 +181,7 @@ export function Toggle({
   disabled?: boolean;
   accessibilityLabel?: string;
 }) {
+  const { accent } = useTone();
   return (
     <Pressable
       onPress={onPress}
@@ -180,7 +191,7 @@ export function Toggle({
       accessibilityLabel={accessibilityLabel}
       style={[
         ui.track,
-        { backgroundColor: value ? activeColor : theme.colors.surface2 },
+        { backgroundColor: value ? activeColor ?? accent : theme.colors.surface2 },
         { justifyContent: value ? "flex-end" : "flex-start", opacity: disabled ? 0.5 : 1 },
       ]}
     >
@@ -207,8 +218,8 @@ export function Pill({
 }
 
 const PILL = {
-  default: { bg: "rgba(3,24,18,0.6)", border: "rgba(245,247,255,0.14)", fg: theme.colors.text },
-  gold: { bg: "rgba(3,24,18,0.6)", border: "rgba(244,205,126,0.4)", fg: theme.colors.gold },
+  default: { bg: theme.colors.field, border: "rgba(245,247,255,0.14)", fg: theme.colors.text },
+  gold: { bg: theme.colors.field, border: "rgba(244,205,126,0.4)", fg: theme.colors.gold },
   green: { bg: "rgba(61,220,151,0.14)", border: "rgba(61,220,151,0.4)", fg: theme.colors.primary },
 };
 

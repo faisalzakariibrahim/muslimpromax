@@ -2,8 +2,8 @@ import { useState } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView, Alert, Linking } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { theme } from "@/lib/theme";
-import { fonts } from "@/lib/ui";
-import { EmeraldSky } from "@/lib/EmeraldSky";
+import { AccentText, fonts } from "@/lib/ui";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GradientButton } from "@/lib/glass";
 import { PlanCompare, EarlyAccessNote } from "@/features/plus/PlusBadge";
 import { Breathe } from "@/lib/motion";
@@ -47,7 +47,7 @@ export default function Paywall() {
 
   return (
     <View style={s.wrap}>
-      <EmeraldSky />
+      <ScreenSky />
 
       <View style={s.closeRow}>
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
@@ -96,7 +96,7 @@ export default function Paywall() {
       </ScrollView>
 
       <View style={s.foot}>
-        <Text style={s.free}>{ALWAYS_FREE}</Text>
+        <AccentText style={s.free}>{ALWAYS_FREE}</AccentText>
         <GradientButton tone="gold" label={busy ? "One moment…" : cta} onPress={() => run(() => purchase(plan))} disabled={busy} feedback="medium" />
         {!purchasesEnabled && <Text style={s.note}>Subscriptions open soon. Until then, Plus features are unlocked for everyone.</Text>}
         <View style={s.links}>
@@ -128,8 +128,8 @@ const s = StyleSheet.create({
   title: { fontFamily: fonts.display, fontSize: 32, color: theme.colors.text, textAlign: "center" },
   reason: { fontSize: 14, color: "rgba(245,247,255,0.75)", textAlign: "center" },
   plan: { borderRadius: 22, padding: 16, flexDirection: "row", alignItems: "center", gap: 12 },
-  planOn: { borderWidth: 2, borderColor: theme.colors.gold, backgroundColor: "rgba(38,40,22,0.8)" },
-  planOff: { borderWidth: 1, borderColor: theme.colors.glassBorder, backgroundColor: "rgba(8,42,31,0.8)" },
+  planOn: { borderWidth: 2, borderColor: theme.colors.gold, backgroundColor: "rgba(244,205,126,0.14)" },
+  planOff: { borderWidth: 1, borderColor: theme.colors.glassBorder, backgroundColor: theme.colors.field },
   badge: {
     position: "absolute",
     top: -11,
@@ -146,8 +146,8 @@ const s = StyleSheet.create({
   planName: { fontWeight: "700", color: theme.colors.text, fontSize: 15 },
   planSub: { fontSize: 12, color: "rgba(245,247,255,0.68)" },
   price: { fontFamily: fonts.display, fontSize: 20, color: theme.colors.text },
-  foot: { ...theme.column, maxWidth: 560, paddingHorizontal: 22, paddingBottom: 34, gap: 10 },
-  free: { textAlign: "center", fontSize: 13, color: theme.colors.primary, fontWeight: "600" },
+  foot: { ...theme.column, maxWidth: 560, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 34, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.glassBorder },
+  free: { textAlign: "center", fontSize: 13, fontWeight: "600" },
   note: { textAlign: "center", fontSize: 12, color: "rgba(245,247,255,0.6)" },
   links: { flexDirection: "row", justifyContent: "center", gap: 18 },
   link: { fontSize: 12, color: "rgba(245,247,255,0.6)", padding: 4 },
