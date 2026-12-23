@@ -1,10 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
   Pressable,
   StyleSheet,
   Animated,
+  Easing,
+  Image,
+  ImageSourcePropType,
   PanResponder,
   Modal,
   ScrollView,
@@ -12,10 +15,10 @@ import {
   AccessibilityActionEvent,
 } from "react-native";
 import { router } from "expo-router";
-import Svg, { Defs, RadialGradient, LinearGradient, Stop, Rect, Line, Circle } from "react-native-svg";
+import { useReducedMotion } from "react-native-reanimated";
 import { theme } from "@/lib/theme";
 import { useTone } from "@/lib/tone";
-import { AccentText, fonts, useSvgId } from "@/lib/ui";
+import { AccentText, fonts } from "@/lib/ui";
 import {
   DHIKR,
   Dhikr,
@@ -23,11 +26,15 @@ import {
   CUSTOM_TARGETS,
   CUSTOM_MAX_LEN,
   BEAD_SIZE,
-  BeadKind,
   GAP_TOP,
   GAP_BOTTOM,
   beadItems,
   layoutBeads,
+  dragOffsets,
+  settleStrand,
+  strandX,
+  strandTilt,
+  beadPicture,
   releaseAction,
   phaseFor,
   MATERIALS,
@@ -39,6 +46,7 @@ import {
   loadMaterial,
   saveMaterial,
 } from "@/features/content/tasbih";
+import { ART, SPRITE } from "@/features/content/tasbihArt";
 import {
   feedback,
   preloadSounds,
@@ -53,36 +61,89 @@ import { BackButton } from "@/features/content/ContentHeader";
 const AREA_H = 440;
 const FADE = 62;
 
-/** One bead, drawn with its material's gradient. */
-function Bead({ kind, m }: { kind: BeadKind; m: Material }) {
-  const [w, h] = BEAD_SIZE[kind];
-  // Unique per bead: on iOS, gradient ids can collide across separate Svg
-  // views, and when one bead unmounts the others lose their fill and vanish.
-  const id = useSvgId(`bead-${kind}-`);
+/** The imam that hangs at the end of the strand, below every counted bead. */
+const BASE = -1;
+/** How far a piece can be from its resting place while it moves, sampled along the curve. */
+const STEPS = [-240, -180, -120, -60, 0, 60, 120, 180, 240];
+const SPRING = { toValue: 0, stiffness: 320, damping: 21, mass: 1, restDisplacementThreshold: 0.05, restSpeedThreshold: 1, useNativeDriver: false };
+
+type PieceProps = {
+  src: ImageSourcePropType;
+  sprite: readonly [number, number, number, number];
+  /** Height of the piece's centre when at rest. */
+  y: number;
+  /** How far from an edge its centre is when it has faded out. */
+  half?: number;
+  by: Animated.Value;
+  margin: number;
+  /** How long the fade towards the bottom edge is. */
+  fade?: number;
+  /** Hangs straight down and swings, instead of following the cord. */
+  swing?: Animated.Value;
+};
+
+/** One picture on the cord: it follows the curve as it slides, and fades at both ends. */
+const Piece = memo(function Piece({ src, sprite, y, half = 0, by, margin, fade = FADE, swing }: PieceProps) {
+  const [w, h, cx, cy] = sprite;
+  const lo = half - margin - y;
+  const hi = AREA_H + margin - half - y;
+  const along = { inputRange: STEPS, extrapolate: "clamp" as const };
   return (
-    <Svg width={w} height={h}>
-      <Defs>
-        {kind === "marker" ? (
-          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset={0} stopColor={m.marker[0]} />
-            <Stop offset={1} stopColor={m.marker[1]} />
-          </LinearGradient>
-        ) : (
-          <RadialGradient id={id} cx="0.34" cy="0.27" fx="0.34" fy="0.27" r="0.98">
-            {(kind === "imam" ? m.imam : m.bead).map(([o, c]) => (
-              <Stop key={o} offset={o} stopColor={c} />
-            ))}
-          </RadialGradient>
-        )}
-      </Defs>
-      {kind === "bead" ? (
-        <Circle cx={w / 2} cy={h / 2} r={w / 2} fill={`url(#${id})`} />
-      ) : (
-        <Rect x={0} y={0} width={w} height={h} rx={kind === "marker" ? 6 : 15} fill={`url(#${id})`} />
-      )}
-    </Svg>
+    <Animated.View
+      style={{
+        position: "absolute",
+        left: "50%",
+        marginLeft: -cx,
+        top: y - cy,
+        width: w,
+        height: h,
+        transformOrigin: `${cx}px ${cy}px`,
+        opacity: by.interpolate({ inputRange: [lo, lo + FADE, hi - fade, hi], outputRange: [0, 1, 1, 0], extrapolate: "clamp" }),
+        transform: [
+          { translateX: by.interpolate({ ...along, outputRange: STEPS.map((d) => strandX(y + d)) }) },
+          { translateY: by },
+          {
+            rotate: swing
+              ? swing.interpolate({ inputRange: [-90, 90], outputRange: ["-90deg", "90deg"] })
+              : by.interpolate({ ...along, outputRange: STEPS.map((d) => `${strandTilt(y + d)}deg`) }),
+          },
+        ],
+      }}
+    >
+      <Image source={src} style={{ width: w, height: h }} fadeDuration={0} />
+    </Animated.View>
   );
-}
+});
+
+/**
+ * The twisted cord, in the gap and above the last piece. It isn't drawn behind
+ * the waiting beads, where it would show through them as they fade.
+ */
+const Cord = memo(function Cord({ src, margin, end }: { src: ImageSourcePropType; margin: number; end: number }) {
+  const [w, h, cx, cy] = SPRITE.cord;
+  const tiles = [];
+  for (let y = GAP_BOTTOM + 30; y > -margin - h / 2; y -= h) {
+    if (y < GAP_TOP - 60 && y > end) continue;
+    tiles.push(
+      <Image
+        key={y}
+        source={src}
+        fadeDuration={0}
+        style={{
+          position: "absolute",
+          left: "50%",
+          marginLeft: strandX(y) - cx,
+          top: y - cy,
+          width: w,
+          height: h + 0.5,
+          opacity: Math.max(0, Math.min(1, (y + margin) / FADE)),
+          transform: [{ rotate: `${strandTilt(y)}deg` }],
+        }}
+      />
+    );
+  }
+  return <>{tiles}</>;
+});
 
 export default function Tasbih() {
   const tone = useTone();
@@ -96,19 +157,24 @@ export default function Tasbih() {
   const [matId, setMatId] = useState<MaterialId>("olive");
   const [fb, setFb] = useState<FeedbackPrefs>({ sound: true, haptics: true });
   const [areaH, setAreaH] = useState(AREA_H);
-  const cordId = useSvgId("cord-");
+  const still = useReducedMotion();
   /** Extra room above/below the 440pt frame on taller screens; beads fill it too. */
   const margin = Math.max(0, (areaH - AREA_H) / 2);
-  const areaSpan = AREA_H + 2 * margin;
   const [picker, setPicker] = useState(false);
   const [customText, setCustomText] = useState("");
   const [customTarget, setCustomTarget] = useState(33);
 
   const m: Material = MATERIALS[matId];
+  const art = ART[matId];
   const items = useMemo(() => beadItems(dhikr.target), [dhikr.target]);
   const geo = useMemo(() => layoutBeads(items, count), [items, count]);
 
-  // Per-bead animated offsets, keyed by item index.
+  /** The whole strand's little jump when a bead taps the next one. */
+  const jolt = useRef(new Animated.Value(0)).current;
+  /** The tassel's swing, in degrees. */
+  const swing = useRef(new Animated.Value(0)).current;
+
+  // Per-bead animated offsets, keyed by item index (BASE is the hanging imam).
   const offsets = useRef(new Map<number, Animated.Value>()).current;
   const off = (k: number) => {
     let v = offsets.get(k);
@@ -120,8 +186,9 @@ export default function Tasbih() {
     offsets.get(k)?.stopAnimation((n) => (x = n));
     return x;
   };
-  /** Screen positions just before a count change, so beads can spring from there. */
-  const settleFrom = useRef<Map<number, number> | null>(null);
+  const inView = (y: number) => y > -margin - 120 && y < AREA_H + margin + 120;
+  /** What the next layout should animate from: positions just before a count or undo, or a fresh strand. */
+  const settleFrom = useRef<{ at: Map<number, number>; dir: 1 | -1 } | "fresh" | null>(null);
   const roundTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -149,26 +216,56 @@ export default function Tasbih() {
   useLayoutEffect(() => {
     const from = settleFrom.current;
     settleFrom.current = null;
-    if (!from) {
-      offsets.forEach((v) => v.setValue(0));
+    offsets.forEach((v) => v.setValue(0));
+    if (!from) return;
+    if (from === "fresh") {
+      // A new round: the beads slide in from above.
+      if (still) return;
+      const fresh = [...geo.tops.keys()].filter((k) => inView(geo.tops[k]));
+      fresh.forEach((k) => off(k).setValue(-180));
+      Animated.parallel(
+        fresh.map((k) => Animated.timing(off(k), { toValue: 0, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: false }))
+      ).start();
       return;
     }
-    const anims: Animated.CompositeAnimation[] = [];
-    from.forEach((pos, k) => {
-      const v = off(k);
-      v.setValue(pos - geo.tops[k]);
-      anims.push(Animated.spring(v, { toValue: 0, useNativeDriver: false, speed: 22, bounciness: 9 }));
+    const start = new Map([...from.at].map(([k, y]) => [k, y - (k === BASE ? geo.base : geo.tops[k])]));
+    start.forEach((d, k) => off(k).setValue(d));
+    if (still) {
+      Animated.parallel([...start.keys()].map((k) => Animated.timing(off(k), { toValue: 0, duration: 120, useNativeDriver: false }))).start();
+      return;
+    }
+    const { meet, ms } = settleStrand(start, geo.split, from.dir);
+    Animated.parallel(
+      [...start].map(([k, d]) =>
+        Animated.sequence([
+          d === meet.get(k)
+            ? Animated.delay(ms)
+            : Animated.timing(off(k), {
+                toValue: meet.get(k)!,
+                duration: ms,
+                easing: from.dir === 1 ? Easing.in(Easing.quad) : Easing.out(Easing.quad),
+                useNativeDriver: false,
+              }),
+          Animated.spring(off(k), SPRING),
+        ])
+      )
+    ).start();
+    Animated.delay(ms).start(() => {
+      // Stop first: a spring that is still settling would pass on its own speed instead of this push.
+      jolt.stopAnimation();
+      swing.stopAnimation();
+      Animated.spring(jolt, { ...SPRING, stiffness: 420, damping: 13, velocity: from.dir * 85 }).start();
+      Animated.spring(swing, { ...SPRING, stiffness: 34, damping: 2.6, velocity: count % 2 ? 26 : -26 }).start();
     });
-    Animated.parallel(anims).start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geo]);
 
-  const snapshot = () => {
-    const map = new Map<number, number>();
+  const snapshot = (dir: 1 | -1) => {
+    const at = new Map([[BASE, geo.base + valueOf(BASE)]]);
     geo.tops.forEach((t, k) => {
-      if (t > -80 && t < AREA_H + 80) map.set(k, t + valueOf(k));
+      if (inView(t)) at.set(k, t + valueOf(k));
     });
-    settleFrom.current = map;
+    settleFrom.current = { at, dir };
   };
 
   const bump = (delta: number) => {
@@ -184,11 +281,12 @@ export default function Tasbih() {
     setCounted(true);
     if (c >= dhikr.target) {
       feedback("done", matId, fb);
-      snapshot();
+      snapshot(1);
       setCount(c);
       if (dhikr.mode === "open" || beyond) {
         clearTimeout(roundTimer.current);
         roundTimer.current = setTimeout(() => {
+          settleFrom.current = "fresh";
           setCount(0);
           setRound((r) => r + 1);
         }, 500);
@@ -199,7 +297,7 @@ export default function Tasbih() {
     }
     const marker = c % 33 === 0 && dhikr.target - c > 1;
     feedback(marker ? "marker" : "bead", matId, fb);
-    snapshot();
+    snapshot(1);
     setCount(c);
   };
 
@@ -207,13 +305,14 @@ export default function Tasbih() {
     if (!count) return;
     feedback("undo", matId, fb);
     bump(-1);
-    snapshot();
+    snapshot(-1);
     setDone(false);
     setCount(count - 1);
   };
 
   const restart = (d: Dhikr = dhikr) => {
     clearTimeout(roundTimer.current);
+    if (count) settleFrom.current = "fresh";
     setDhikr(d);
     setCount(0);
     setRound(0);
@@ -240,16 +339,10 @@ export default function Tasbih() {
           const g = live.current.geo;
           const canDown = g.split < g.tops.length;
           const canUp = g.split > 0;
-          let dy = gs.dy;
-          dy = dy > 0 ? (canDown ? Math.min(dy, g.down) : 0) : canUp ? Math.max(dy, -g.up) : 0;
+          const dy = gs.dy > 0 ? (canDown ? Math.min(gs.dy, g.down) : 0) : canUp ? Math.max(gs.dy, -g.up) : 0;
           drag.current.dy = dy;
-          if (dy >= 0) {
-            off(g.split).setValue(dy);
-            for (let k = g.undoStart; k < g.split; k++) off(k).setValue(0);
-          } else {
-            off(g.split).setValue(0);
-            for (let k = g.undoStart; k < g.split; k++) off(k).setValue(dy);
-          }
+          const at = dragOffsets(g, dy);
+          offsets.forEach((v, k) => v.setValue(at(k)));
         },
         onPanResponderRelease: (_, gs) => {
           const { geo: g, doCount: count1, doUndo: undo1 } = live.current;
@@ -260,11 +353,7 @@ export default function Tasbih() {
           if (action === "count") count1();
           else if (action === "undo") undo1();
           else
-            Animated.parallel(
-              [g.split, ...Array.from({ length: g.split - g.undoStart }, (_, i) => g.undoStart + i)].map((k) =>
-                Animated.spring(off(k), { toValue: 0, useNativeDriver: false, speed: 22, bounciness: 9 })
-              )
-            ).start();
+            Animated.parallel([...offsets.values()].map((v) => Animated.spring(v, SPRING))).start();
         },
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -317,7 +406,9 @@ export default function Tasbih() {
               hitSlop={4}
               style={[s.matRing, id === matId && { borderColor: theme.colors.gold }]}
             >
-              <View style={[s.matDot, { backgroundColor: MATERIALS[id].bead[1][1] }]} />
+              <View style={s.matDot}>
+                <Image source={ART[id].bead[1]} style={s.matBead} fadeDuration={0} />
+              </View>
             </Pressable>
           ))}
         </View>
@@ -352,55 +443,34 @@ export default function Tasbih() {
         {/* The bead string is laid out in a fixed 440pt frame, centred in
             whatever height the screen leaves, so small phones keep the footer. */}
         <View style={[s.frame, { top: (areaH - AREA_H) / 2 }]} pointerEvents="box-none">
-        {/* The string and its beads fade out at both ends. */}
-        <Svg width={2} height={areaSpan} style={[s.cord, { top: -margin }]} pointerEvents="none">
-          <Defs>
-            <LinearGradient id={cordId} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset={0} stopColor={m.cord} stopOpacity={0} />
-              <Stop offset={FADE / areaSpan} stopColor={m.cord} />
-              <Stop offset={1 - FADE / areaSpan} stopColor={m.cord} />
-              <Stop offset={1} stopColor={m.cord} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          <Rect x={0} y={0} width={2} height={areaSpan} fill={`url(#${cordId})`} />
-        </Svg>
-        {items.map((it, k) => {
-          const top = geo.tops[k];
-          if (top < -margin - 80 || top > AREA_H + margin + 80) return null;
-          const [w, h] = BEAD_SIZE[it.k];
-          const start = -margin - top;
-          const end = AREA_H + margin - h - top;
-          return (
-            <Animated.View
-              key={k}
-              pointerEvents="none"
-              style={[
-                s.bead,
-                {
-                  top,
-                  marginLeft: -w / 2,
-                  shadowColor: m.glow ? m.glow : "#000",
-                  opacity: off(k).interpolate({
-                    inputRange: [start, start + FADE, end - FADE, end],
-                    outputRange: [0, 1, 1, 0],
-                    extrapolate: "clamp",
-                  }),
-                  transform: [{ translateY: off(k) }],
-                },
-              ]}
-            >
-              <Bead kind={it.k} m={m} />
-            </Animated.View>
-          );
-        })}
-
-        <Svg
-          style={{ position: "absolute", left: 0, right: 0, top: -margin, height: areaSpan }}
+        <Animated.View
+          testID="strand"
+          style={[StyleSheet.absoluteFill, { transform: [{ translateY: jolt }, { translateX: Animated.multiply(jolt, 0.3) }] }]}
           pointerEvents="none"
         >
-          <Line x1="38%" x2="62%" y1={GAP_TOP + margin} y2={GAP_TOP + margin} stroke="rgba(244,205,126,0.22)" strokeDasharray="3 3" />
-          <Line x1="38%" x2="62%" y1={GAP_BOTTOM + margin} y2={GAP_BOTTOM + margin} stroke="rgba(244,205,126,0.22)" strokeDasharray="3 3" />
-        </Svg>
+          <Cord src={art.cord} margin={margin} end={geo.split < items.length ? geo.tops[items.length - 1] : GAP_BOTTOM} />
+          {inView(geo.base) && (
+            <>
+              <Piece src={art.tassel} sprite={SPRITE.tassel} y={geo.base + BEAD_SIZE.imam[1] - 3} by={off(BASE)} margin={margin} fade={112} swing={swing} />
+              <Piece src={art.imam} sprite={SPRITE.imam} y={geo.base + BEAD_SIZE.imam[1] / 2} half={BEAD_SIZE.bead[1] / 2} by={off(BASE)} margin={margin} />
+            </>
+          )}
+          {items.map((it, k) => {
+            if (!inView(geo.tops[k])) return null;
+            const half = BEAD_SIZE[it.k][1] / 2;
+            return (
+              <Piece
+                key={k}
+                src={it.k === "bead" ? art.bead[beadPicture(it.n!)] : art[it.k]}
+                sprite={SPRITE[it.k]}
+                y={geo.tops[k] + half}
+                half={BEAD_SIZE.bead[1] / 2}
+                by={off(k)}
+                margin={margin}
+              />
+            );
+          })}
+        </Animated.View>
 
         <View style={s.countBox} pointerEvents="none">
           <Text style={s.big}>{big}</Text>
@@ -439,6 +509,7 @@ export default function Tasbih() {
                   if (isSet) return restart();
                   setDone(false);
                   setBeyond(true);
+                  settleFrom.current = "fresh";
                   setCount(0);
                   setRound((r) => r + 1);
                 }}
@@ -555,7 +626,9 @@ const s = StyleSheet.create({
   headSub: { fontSize: 13, color: theme.colors.gold },
   mats: { flexDirection: "row", gap: 4 },
   matRing: { padding: 2, borderRadius: 15, borderWidth: 2, borderColor: "transparent" },
-  matDot: { width: 20, height: 20, borderRadius: 10 },
+  matDot: { width: 22, height: 22, borderRadius: 11, overflow: "hidden" },
+  // The bead inside its picture is 48 of 68 points wide; crop to it.
+  matBead: { position: "absolute", width: 31, height: 35, left: -4.5, top: -4.5 },
 
   card: {
     marginTop: 14,
@@ -582,18 +655,10 @@ const s = StyleSheet.create({
 
   area: { ...theme.column, flex: 1, minHeight: 260, overflow: "hidden" },
   frame: { position: "absolute", left: 0, right: 0, height: AREA_H },
-  cord: { position: "absolute", left: "50%", marginLeft: -1 },
-  bead: {
-    position: "absolute",
-    left: "50%",
-    shadowOpacity: 0.45,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 3 },
-  },
-  countBox: { position: "absolute", right: "5%", top: 166, width: 110, alignItems: "flex-end" },
+  countBox: { position: "absolute", right: "5%", top: 116, width: 110, alignItems: "flex-end" },
   big: { fontFamily: fonts.display, fontSize: 56, lineHeight: 60, color: theme.colors.text, fontVariant: ["tabular-nums"] },
   of: { fontSize: 14, color: "rgba(245,247,255,0.55)", fontWeight: "600" },
-  phaseBox: { position: "absolute", left: "5%", top: 178, width: 110, gap: 4 },
+  phaseBox: { position: "absolute", left: "5%", top: 128, width: 110, gap: 4 },
   phase: { fontSize: 11, letterSpacing: 1, textTransform: "uppercase", fontWeight: "700" },
   phaseSub: { fontSize: 13, lineHeight: 17, color: "rgba(245,247,255,0.65)" },
   hint: { position: "absolute", left: 0, right: 0, bottom: 14, textAlign: "center", fontSize: 12, color: "rgba(245,247,255,0.55)" },

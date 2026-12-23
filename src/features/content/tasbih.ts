@@ -122,12 +122,11 @@ export function customDhikr(text: string, target: number): Dhikr {
 export type BeadKind = "bead" | "marker" | "imam";
 export type BeadItem = { k: BeadKind; n?: number };
 
-/** Width × height of each bead kind, in points. */
-export const BEAD_SIZE: Record<BeadKind, [number, number]> = { bead: [34, 34], marker: [42, 12], imam: [30, 54] };
+/** Width × length along the cord of each bead kind, in points. Neighbours touch. */
+export const BEAD_SIZE: Record<BeadKind, [number, number]> = { bead: [48, 45], marker: [44, 29], imam: [36, 86] };
 /** The gap the next bead is pulled through: uncounted above GAP_TOP, counted below GAP_BOTTOM. */
-export const GAP_TOP = 196;
-export const GAP_BOTTOM = 262;
-const SPACING = 2;
+export const GAP_TOP = 136;
+export const GAP_BOTTOM = 204;
 
 /** t beads, the last one the imam, with a flat marker after every 33rd. */
 export function beadItems(t: number): BeadItem[] {
@@ -156,6 +155,8 @@ export type BeadGeometry = {
   down: number;
   /** Drag distance that pushes the last counted bead fully back. */
   up: number;
+  /** Where the imam that starts the round hangs, below every counted bead. */
+  base: number;
 };
 
 export function layoutBeads(items: BeadItem[], count: number): BeadGeometry {
@@ -164,12 +165,12 @@ export function layoutBeads(items: BeadItem[], count: number): BeadGeometry {
   let yb = GAP_TOP;
   for (let k = split; k < items.length; k++) {
     tops[k] = yb - BEAD_SIZE[items[k].k][1];
-    yb = tops[k] - SPACING;
+    yb = tops[k];
   }
   let yt = GAP_BOTTOM;
   for (let k = split - 1; k >= 0; k--) {
     tops[k] = yt;
-    yt += BEAD_SIZE[items[k].k][1] + SPACING;
+    yt += BEAD_SIZE[items[k].k][1];
   }
   const undoStart = count > 0 ? items.findIndex((it) => it.n === count) : split;
   const gap = GAP_BOTTOM - GAP_TOP;
@@ -179,7 +180,70 @@ export function layoutBeads(items: BeadItem[], count: number): BeadGeometry {
     undoStart,
     down: gap + (items[split] ? BEAD_SIZE[items[split].k][1] : 0),
     up: gap + (count > 0 ? BEAD_SIZE[items[undoStart].k][1] : 0),
+    base: yt,
   };
+}
+
+/**
+ * How far each item moves while a finger drags the strand by dy. The pulled
+ * bead slides alone until it touches the next one, then pushes the rest along.
+ * Index -1 is the hanging imam.
+ */
+export function dragOffsets(g: BeadGeometry, dy: number): (k: number) => number {
+  const gap = GAP_BOTTOM - GAP_TOP;
+  if (dy > 0) {
+    if (g.split >= g.tops.length) return () => 0;
+    const d = Math.min(dy, g.down);
+    const push = Math.max(0, d - gap);
+    return (k) => (k === g.split ? d : k < g.split ? push : 0);
+  }
+  if (dy < 0 && g.undoStart < g.split) {
+    const d = Math.max(dy, -g.up);
+    const push = Math.min(0, d + gap);
+    return (k) => (k >= g.split ? push : k >= g.undoStart ? d : 0);
+  }
+  return () => 0;
+}
+
+/**
+ * After a count (dir 1) or an undo (dir -1), the moved bead first slides alone
+ * until it taps its neighbour, then the whole strand moves on together.
+ * Takes each item's offset from its resting place; returns the offsets at the
+ * tap and how long the slide to it takes.
+ */
+export function settleStrand(from: Map<number, number>, split: number, dir: 1 | -1): { meet: Map<number, number>; ms: number } {
+  const hit = from.get(dir === 1 ? -1 : Math.max(...from.keys())) ?? 0;
+  const meet = new Map<number, number>();
+  let slide = 0;
+  from.forEach((d, k) => {
+    const falling = dir === 1 ? k < split && d < hit : k >= split && d > hit;
+    if (falling) slide = Math.max(slide, Math.abs(d - hit));
+    meet.set(k, falling ? hit : d);
+  });
+  const behind = Math.max(0, Math.abs(hit) / BEAD_SIZE.bead[1] - 1);
+  const full = 120 * Math.sqrt(Math.min(1, slide / (GAP_BOTTOM - GAP_TOP)));
+  return { meet, ms: full * Math.max(0.3, 1 - behind) };
+}
+
+// The cord hangs as if draped over a finger: a soft bow, straight at the gap.
+const BOW = 26;
+const BOW_SPAN = 330;
+const MID = (GAP_TOP + GAP_BOTTOM) / 2;
+
+/** Sideways position of the cord at height y, in points from the centre. */
+export function strandX(y: number): number {
+  return BOW * Math.cos((y - MID) / (BOW_SPAN / 2)) - BOW / 2;
+}
+
+/** Degrees to turn a piece at height y so it follows the cord. */
+export function strandTilt(y: number): number {
+  const slope = (-BOW / (BOW_SPAN / 2)) * Math.sin((y - MID) / (BOW_SPAN / 2));
+  return (-Math.atan(slope) * 180) / Math.PI;
+}
+
+/** Which of the four bead pictures bead n uses, so neighbours never match. */
+export function beadPicture(n: number): number {
+  return [0, 2, 1, 3, 0, 3, 1, 2][n % 8];
 }
 
 /** Release outcome of a drag: pull past half counts, a slow push past half undoes. */
@@ -199,64 +263,17 @@ export function phaseFor(d: Dhikr, count: number): { phase: Phase; index: number
 }
 
 // ---------------------------------------------------------------------------
-// Bead materials (rendered as SVG gradients)
+// Bead materials (their pictures are in tasbihArt.ts)
 // ---------------------------------------------------------------------------
 
-type Stops = [number, string][];
-export type Material = {
-  label: string;
-  bead: Stops;
-  imam: Stops;
-  marker: [string, string];
-  cord: string;
-  accent: string;
-  glow?: string;
-};
+export type Material = { label: string; accent: string };
 
 export const MATERIALS = {
-  olive: {
-    label: "Olive wood",
-    bead: [[0, "#E2B985"], [0.32, "#A9743F"], [0.7, "#6B4220"], [1, "#3A220E"]],
-    imam: [[0, "#D9AE77"], [0.45, "#8A5A2E"], [1, "#3A220E"]],
-    marker: ["#4A2E16", "#1E1208"],
-    cord: "#CDB894",
-    accent: "#E1BE8A",
-  },
-  amber: {
-    label: "Amber",
-    bead: [[0, "#FFF0C2"], [0.28, "#F7B34A"], [0.64, "#C9661A"], [1, "#6E2A08"]],
-    imam: [[0, "#FFE6A8"], [0.45, "#E08A2A"], [1, "#6E2A08"]],
-    marker: ["#6A2418", "#2E0E08"],
-    cord: "#8A2E22",
-    accent: "#F4B860",
-    glow: "rgba(247,179,74,0.28)",
-  },
-  green: {
-    label: "Green jade",
-    bead: [[0, "#D8F5E6"], [0.28, "#7FD3AA"], [0.64, "#2F8A62"], [1, "#0F3D2A"]],
-    imam: [[0, "#C8F0DC"], [0.45, "#4FAE84"], [1, "#0F3D2A"]],
-    marker: ["#F0D49A", "#B98D45"],
-    cord: "#F4CD7E",
-    accent: "#8FDDB8",
-    glow: "rgba(61,220,151,0.25)",
-  },
-  white: {
-    label: "White pearl",
-    bead: [[0, "#FFFFFF"], [0.3, "#F4F1EA"], [0.66, "#D6D0C4"], [1, "#8F897E"]],
-    imam: [[0, "#FFFFFF"], [0.45, "#E8E2D6"], [1, "#9A9387"]],
-    marker: ["#3DDC97", "#2F7A57"],
-    cord: "#F5F7FF",
-    accent: "#F4F1EA",
-    glow: "rgba(255,255,255,0.18)",
-  },
-  onyx: {
-    label: "Onyx",
-    bead: [[0, "#8A9098"], [0.3, "#3A3F46"], [0.68, "#15171B"], [1, "#050607"]],
-    imam: [[0, "#F4F5F7"], [0.45, "#B3B8C0"], [1, "#6B7079"]],
-    marker: ["#F2F3F5", "#9A9FA8"],
-    cord: "#6B717B",
-    accent: "#D5DAE2",
-  },
+  olive: { label: "Olive wood", accent: "#E1BE8A" },
+  amber: { label: "Amber", accent: "#F4B860" },
+  green: { label: "Green jade", accent: "#8FDDB8" },
+  white: { label: "White pearl", accent: "#F4F1EA" },
+  onyx: { label: "Onyx", accent: "#D5DAE2" },
 } satisfies Record<string, Material>;
 
 export type MaterialId = keyof typeof MATERIALS;
