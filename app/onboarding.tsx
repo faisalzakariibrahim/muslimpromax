@@ -57,8 +57,14 @@ const ALL_PERMS: { key: PermKey; title: string; why: string; art: ToolId }[] = [
     art: "mosques",
   },
 ];
-// A website can't send prayer alerts, so it doesn't ask to.
-const PERMS = ALL_PERMS.filter((p) => (FEATURES.appLocking || p.key !== "st") && (Platform.OS !== "web" || p.key !== "notif"));
+// A website can't send prayer alerts, so it doesn't ask to. Android sets up app
+// blocking on the Focus tab, after Google Play's required disclosure.
+const PERMS = ALL_PERMS.filter(
+  (p) =>
+    (FEATURES.appLocking || p.key !== "st") &&
+    (Platform.OS !== "android" || p.key !== "st") &&
+    (Platform.OS !== "web" || p.key !== "notif")
+);
 
 export default function Onboarding() {
   const topPad = useTopPad(78);

@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { useTopPad } from "@/lib/insets";
-import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-native";
+import { View, Text, Pressable, StyleSheet, ScrollView, Alert, AppState, Platform } from "react-native";
 import * as Location from "expo-location";
 import { Redirect, router } from "expo-router";
 import { theme } from "@/lib/theme";
@@ -15,13 +15,18 @@ import {
   ensureAuthorized,
   chooseBlockedApps,
   setMode,
-  armForToday,
+  enableFocus,
   disableFocus,
   blockNow,
   unblockNow,
   readShieldCounters,
+  savedFocusState,
   FocusMode,
 } from "@/features/blocking/salahFocus";
+import { acceptDisclosure } from "@/features/blocking/disclosure";
+import { selectionLabel } from "@/features/blocking/androidSchedule";
+import { AndroidDisclosure } from "@/features/blocking/AndroidDisclosure";
+import { AppPicker } from "@/features/blocking/AppPicker";
 import { usePlus, canUse } from "@/features/plus/plus";
 import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard, GradientButton } from "@/lib/glass";
@@ -29,6 +34,9 @@ import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { PlusBadge } from "@/features/plus/PlusBadge";
 
 const WINDOW_MIN = DEFAULT_CONFIG.focusMinutes;
+/** Android pauses apps with an accessibility service (and our own picker); iOS uses Screen Time. */
+const ANDROID = Platform.OS === "android";
+const PERM_NAME = ANDROID ? "App blocking" : "Screen Time";
 
 /** Hidden in this release (see src/lib/features.ts); old links go to Tools. */
 export default function FocusRoute() {
@@ -50,6 +58,8 @@ function Focus() {
   const [times, setTimes] = useState<Record<PrayerName, Date> | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [toast, setToast] = useState<string | null>(null);
+  const [showDisclosure, setShowDisclosure] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const flash = (msg: string) => {
@@ -59,8 +69,22 @@ function Focus() {
   };
 
   useEffect(() => {
-    setAuthorized(ScreenTime.authorizationStatus() === "approved");
-    setSummary(ScreenTime.getSelectionSummary());
+    const refresh = () => {
+      setAuthorized(ScreenTime.authorizationStatus() === "approved");
+      setSummary(ScreenTime.getSelectionSummary());
+    };
+    refresh();
+    // Android keeps the schedule, Brick Mode and unlock method on the phone; show them.
+    const saved = savedFocusState();
+    if (saved) {
+      if (saved.armed) setArmed(PRAYERS.length);
+      setBrick(saved.brick);
+      setModeState(saved.mode);
+    }
+    // Back from Accessibility settings: pick up the new state.
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st === "active") refresh();
+    });
     // Prayer times only if location was already granted — no prompt from this tab.
     (async () => {
       const { status } = await Location.getForegroundPermissionsAsync();
@@ -72,6 +96,7 @@ function Focus() {
     return () => {
       clearInterval(iv);
       clearTimeout(toastTimer.current);
+      sub.remove();
     };
   }, []);
 
@@ -85,11 +110,20 @@ function Focus() {
   const locked = brick || (armed > 0 && inWindow);
 
   const authorize = async () => {
+    // Google Play: show the disclosure, and open Settings only after "Agree".
+    if (ANDROID) return setShowDisclosure(true);
     const ok = await ensureAuthorized();
     setAuthorized(ok);
     if (!ok) Alert.alert("Screen Time needed", "Allow Screen Time access to block apps during salah.");
   };
+  const agreeDisclosure = async () => {
+    setShowDisclosure(false);
+    await acceptDisclosure();
+    setAuthorized(await ensureAuthorized());
+  };
   const pick = async () => {
+    // Android's list needs no permission; Apple's picker needs Screen Time first.
+    if (ANDROID) return setShowPicker(true);
     if (!authorized) return flash("Allow Screen Time first");
     setSummary(await chooseBlockedApps());
   };
@@ -99,7 +133,7 @@ function Focus() {
     setMode(m);
   };
   const toggleArm = async () => {
-    if (!authorized) return flash("Allow Screen Time first");
+    if (!authorized) return flash(`Allow ${PERM_NAME} first`);
     if (armed > 0) {
       disableFocus();
       setArmed(0);
@@ -107,7 +141,7 @@ function Focus() {
     }
     if (!blocked) return flash("Choose what to lock first");
     try {
-      const n = await armForToday();
+      const n = await enableFocus();
       setArmed(n);
       flash(`Armed · ${n} prayer windows today`);
     } catch (e: any) {
@@ -119,7 +153,7 @@ function Focus() {
   };
   const toggleBrick = () => {
     if (!brick && !canUse("brick", plus)) return gate("Block everything for deep focus.");
-    if (!authorized) return flash("Allow Screen Time first");
+    if (!authorized) return flash(`Allow ${PERM_NAME} first`);
     const on = !brick;
     setBrick(on);
     on ? blockNow() : unblockNow();
@@ -135,8 +169,9 @@ function Focus() {
         </ArtClock>
         <Text style={s.title}>App blocking needs the installed app</Text>
         <Text style={[s.p, { textAlign: "center" }]}>
-          Locking apps at salah uses Apple's Screen Time, which only works in the installed iPhone app, not in Expo Go,
-          the Simulator or Android.
+          {ANDROID
+            ? "Pausing apps at salah works in the installed MuslimProMax app from Google Play, not in Expo Go."
+            : "Locking apps at salah uses Apple's Screen Time, which only works in the installed iPhone app, not in Expo Go or the Simulator."}
         </Text>
         <GlassCard style={s.proofCard}>
           <Text style={s.proofTitle}>Proof Mode works here</Text>
@@ -159,7 +194,9 @@ function Focus() {
   const heroDot = locked ? theme.colors.gold : armed > 0 ? theme.colors.primary : "rgba(245,247,255,0.3)";
   const heroRing = locked ? "rgba(244,205,126,0.25)" : armed > 0 ? "rgba(61,220,151,0.2)" : "transparent";
 
-  const selText = blocked
+  const selText = ANDROID
+    ? selectionLabel(summary.applications)
+    : blocked
     ? [
         summary.applications && `${summary.applications} ${summary.applications === 1 ? "app" : "apps"}`,
         summary.categories && `${summary.categories} ${summary.categories === 1 ? "category" : "categories"}`,
@@ -238,22 +275,36 @@ function Focus() {
           )}
         </GlassCard>
 
-        {/* Screen Time permission */}
+        {/* Permission: Screen Time on iPhone, the Salah Focus accessibility service on Android. */}
         <GlassCard style={s.rowCard}>
           <ArtIcon id="hourglass" size={42} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={s.cardTitle}>Screen Time</Text>
-            <Text style={s.sub}>{authorized ? "Allowed" : "Needed to lock apps"}</Text>
+            <Text style={s.cardTitle}>{PERM_NAME}</Text>
+            <Text style={s.sub}>
+              {authorized
+                ? ANDROID
+                  ? "On · only sees which app is open"
+                  : "Allowed"
+                : ANDROID
+                  ? "Turn on in Accessibility settings"
+                  : "Needed to lock apps"}
+            </Text>
           </View>
           {!authorized && (
-            <Pressable onPress={authorize} accessibilityRole="button" style={[s.smallBtn, { backgroundColor: tone.accent }]}>
+            <Pressable
+              onPress={authorize}
+              accessibilityRole="button"
+              accessibilityLabel={`Allow ${PERM_NAME}`}
+              hitSlop={8}
+              style={[s.smallBtn, { backgroundColor: tone.accent }]}
+            >
               <Text style={s.smallBtnText}>Allow</Text>
             </Pressable>
           )}
         </GlassCard>
 
-        {/* Blocked selection — Apple's private picker; we only ever see counts. */}
-        <Pressable onPress={pick} accessibilityRole="button">
+        {/* Blocked selection. iPhone: Apple's private picker, we only see counts. Android: our list, kept on the phone. */}
+        <Pressable onPress={pick} accessibilityRole="button" accessibilityLabel={`Blocked apps, ${selText}. Edit`}>
           <GlassCard style={s.rowCard}>
           <View style={s.iconTile}>
             <Text style={s.count}>{blocked}</Text>
@@ -289,6 +340,20 @@ function Focus() {
           <Toggle value={brick} onPress={toggleBrick} accessibilityLabel="Brick Mode" />
         </GlassCard>
       </ScrollView>
+
+      {ANDROID && (
+        <>
+          <AndroidDisclosure visible={showDisclosure} onAgree={agreeDisclosure} onDecline={() => setShowDisclosure(false)} />
+          <AppPicker
+            visible={showPicker}
+            onClose={() => setShowPicker(false)}
+            onSaved={(n) => {
+              setSummary(ScreenTime.getSelectionSummary());
+              flash(n ? `${selectionLabel(n)} will pause at prayer time` : "No apps will pause");
+            }}
+          />
+        </>
+      )}
 
       {toast && (
         <View style={s.toastWrap} pointerEvents="none">
@@ -384,7 +449,7 @@ const s = StyleSheet.create({
   cardTitle: { fontWeight: "600", color: theme.colors.text, fontSize: 15 },
   sub: { fontSize: 13, color: "rgba(245,247,255,0.7)" },
   edit: { fontWeight: "700", fontSize: 14 },
-  smallBtn: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
+  smallBtn: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, minHeight: 36, justifyContent: "center" },
   smallBtnText: { color: theme.colors.bg, fontWeight: "700", fontSize: 14 },
 
   chip: { flex: 1, borderRadius: 16, padding: 14, alignItems: "center", gap: 2 },
