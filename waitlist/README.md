@@ -1,26 +1,134 @@
 # MuslimProMax waitlist site
 
-The pre-launch landing page: signup form, a personal "place in line" page, and referral links.
-It's a Next.js app (`waitlist/` folder) meant for Vercel.
+The pre-launch landing page: signup form, a personal "place in line" page, referral links,
+a confirmation email, and the privacy policy (also used as the app's store privacy policy URL).
+It's a Next.js app (`waitlist/` folder) meant for Vercel, on **muslimpromax.app**.
 
 ## How it works
-- Sign-ups go to the `waitlist` table in Supabase (migration `supabase/migrations/0008_waitlist.sql`).
+- Sign-ups go to the `waitlist` table in Supabase (migrations `0008_waitlist.sql` and `0012_waitlist_email_and_limits.sql`).
 - The table is private. Visitors can only call two database functions:
   - `join_waitlist`: validates the email, ignores duplicates, and credits the friend who invited them;
   - `waitlist_status`: shows a person their own place in line, nothing about anyone else.
+- The website's server (never the browser) also calls two functions with the service-role key:
+  - `mark_waitlist_confirmation_sent`: records the confirmation email once, so nobody gets it twice;
+  - `waitlist_ip_allowed`: the per-IP sign-up limit.
 - Place in line: every 3 friends who join with your link moves you up a level; within a level, sign-up order.
 - The top 200 (`EARLY_ACCESS` in `lib/supabase.ts`) are told they're in the beta group.
-- Spam protection: a hidden honeypot field, input length limits, and a cap of 60 sign-ups a minute.
 
-## Deploy on Vercel
-1. New Project, import `faisalzakariibrahim/muslimpromax`, and set **Root Directory** to `waitlist`.
-2. Optional environment variables: `NEXT_PUBLIC_SITE_URL` (your final domain, used in link previews).
-   `SUPABASE_URL` and `SUPABASE_ANON_KEY` default to the MuslimProMax project.
-3. Deploy.
+### Confirmation email
+- Sent from `MuslimProMax <hello@mail.muslimpromax.app>` through Resend's API, once, after a **new** sign-up
+  (not when someone re-enters an email that's already on the list).
+- It goes out after the page has answered (Next's `after`), so sign-ups are never slowed down, and a failed
+  email never fails a sign-up. If sending fails, `confirmation_sent_at` is cleared again.
+- Replies go to `CONTACT_EMAIL` (default `hello@muslimpromax.app`), which is also the removal address in the
+  footer and on `/privacy`. Make sure that inbox exists (step 4 below).
+- Template: `lib/email.ts` (HTML + plain text). Preview it with `npm test`, or render it in a scratch script.
+- Without `RESEND_API_KEY` **and** `SUPABASE_SERVICE_ROLE_KEY`, emails are skipped and the site works as before
+  (one warning in the logs).
+
+### Spam protection
+- A hidden honeypot field and input length limits.
+- **Per IP: 5 sign-ups per 10 minutes.** The server stores only a keyed SHA-256 hash (HMAC) of the IP, never the
+  IP itself, and deletes rows after a day. Visitors over the limit get a friendly "wait a few minutes" message (429).
+  Needs `SUPABASE_SERVICE_ROLE_KEY`; if the check can't run, sign-ups go through (fail open).
+- A cap of 60 new sign-ups a minute across everyone (in `join_waitlist`).
+- Limit: the per-IP limit protects the website's form. `join_waitlist` can still be called directly with the public
+  key, which only the 60-a-minute cap slows. See "Optional: lock join_waitlist to the server" below.
+
+## Environment variables (Vercel → Project → Settings → Environment Variables)
+| Name | Where | Value |
+|---|---|---|
+| `NEXT_PUBLIC_SITE_URL` | Production | `https://muslimpromax.app` (link previews, sitemap, invite links). Defaults to that. |
+| `RESEND_API_KEY` | Production, **sensitive** | The Resend API key (sending access, `mail.muslimpromax.app` only). |
+| `SUPABASE_SERVICE_ROLE_KEY` | Production, **sensitive** | Supabase → Project Settings → API keys → `service_role` / secret key. Server only. **Never** prefix it with `NEXT_PUBLIC_`. |
+| `CONTACT_EMAIL` | Production | Optional. Removal and reply address. Defaults to `hello@muslimpromax.app`. |
+| `IP_HASH_SECRET` | Production, sensitive | Optional. Key for hashing IPs; defaults to the service-role key. Any long random string. |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | | Optional. Default to the MuslimProMax project. |
+
+`/privacy`, `robots.txt` and `sitemap.xml` are built ahead of time, so **redeploy after changing env vars**.
+
+## Go live checklist
+Do these in order. Your DNS for muslimpromax.app is on Cloudflare.
+
+> **Decide first: who owns muslimpromax.app?** Today the root domain serves the Expo **web app** (Hostinger,
+> `website/server.js`). The app's circle invite links (`https://muslimpromax.app/join/CODE`), email sign-in
+> (`/auth-callback`) and website notifications all use that address. Pointing the root at Vercel takes those
+> over. Either move the web app to a subdomain first (e.g. `app.muslimpromax.app`: change `EXPO_PUBLIC_WEB_URL`,
+> the Supabase Auth redirect URLs and `HOME` in `website/server.js`, and rebuild the apps), or run the waitlist on
+> a subdomain such as `join.muslimpromax.app` (use that name in step 2 and in `NEXT_PUBLIC_SITE_URL`;
+> nothing else changes).
+
+**0. Database (once).** Apply `supabase/migrations/0012_waitlist_email_and_limits.sql` (Supabase SQL editor, or `supabase db push`).
+
+**1. Vercel project.**
+1. Vercel → Add New → Project → import `faisalzakariibrahim/muslimpromax`.
+2. **Root Directory: `waitlist`**. Framework: Next.js (auto). Leave build settings as they are.
+3. Settings → Git → Production Branch: the branch you deploy from (e.g. `main`).
+4. Deploy once to get a `*.vercel.app` address and check the page loads.
+
+**2. Domain on Vercel + Cloudflare DNS.**
+1. Vercel → Project → Settings → Domains → add `muslimpromax.app`, then add `www.muslimpromax.app` and choose
+   "Redirect to muslimpromax.app".
+2. Vercel shows the records it wants. Usually:
+   - `muslimpromax.app`: **A** record, name `@`, value `76.76.21.21` (use the exact value Vercel shows);
+   - `www`: **CNAME**, value `cname.vercel-dns.com` (or the project-specific value Vercel shows).
+3. In Cloudflare → DNS → Records: delete or edit any existing `@` / `www` A, AAAA or CNAME records that point
+   elsewhere (e.g. the current web app host), then add the records above with **Proxy status: DNS only (grey cloud)**.
+   Vercel issues the HTTPS certificate itself; the orange-cloud proxy gets in its way.
+4. Cloudflare → SSL/TLS: if you ever turn the proxy on, the mode must be **Full (strict)**, never Flexible.
+5. Wait until Vercel shows both domains as "Valid Configuration".
+
+**3. Resend (sending domain `mail.muslimpromax.app`).**
+1. resend.com → Domains → Add Domain → `mail.muslimpromax.app` (pick the region closest to most users).
+2. Resend lists DNS records. Add each one in Cloudflare exactly as shown, all **DNS only (grey cloud)**. Typically:
+   - **TXT** `resend._domainkey.mail` (DKIM, a long `p=...` value);
+   - **MX** `send.mail` → `feedback-smtp.<region>.amazonses.com`, priority 10 (bounces);
+   - **TXT** `send.mail` → `v=spf1 include:amazonses.com ~all` (SPF).
+   Cloudflare adds `.muslimpromax.app` to names for you; paste names as Resend shows them, without the domain twice.
+3. Add DMARC (recommended; Gmail and Yahoo expect it): **TXT** `_dmarc.mail` →
+   `v=DMARC1; p=none; rua=mailto:hello@muslimpromax.app`. After a few weeks of clean reports you can move to `p=quarantine`.
+   If you already have a DMARC record on `_dmarc` (the root domain), it covers `mail.` too unless you add this one.
+4. Back in Resend, click **Verify**. Wait until every record shows "Verified".
+5. Resend → API Keys → Create: permission **Sending access**, domain **mail.muslimpromax.app** only. Copy it once.
+
+**4. A real inbox for replies and removals.** Emails tell people to reply or write to `hello@muslimpromax.app`.
+`hello@mail.muslimpromax.app` cannot receive mail, so set up the root address, for example
+Cloudflare → Email → Email Routing → enable, then add a rule `hello@muslimpromax.app` → your own inbox
+(Cloudflare adds its MX/TXT records on the root; they don't clash with Resend's records on `mail.`).
+If you use another address, set `CONTACT_EMAIL`.
+
+**5. Vercel env vars.** Add `RESEND_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `NEXT_PUBLIC_SITE_URL=https://muslimpromax.app`
+(Production; mark the keys Sensitive). Then Deployments → latest → **Redeploy**.
+
+**6. Test.**
+1. Open https://muslimpromax.app, join with an address you can read, and a first name.
+2. You should land on your place-in-line page and get the email within a minute. Check it in Gmail and Apple Mail,
+   and that "Show original" in Gmail says SPF, DKIM and DMARC: PASS.
+3. Join again with the same email: you see "Welcome back" and get **no** second email.
+4. In Supabase: `select email, confirmation_sent_at from waitlist order by id desc limit 5;` shows the time it was sent.
+5. Vercel → Project → Logs: no `[waitlist]` warnings. A warning about a missing key means step 5 isn't done.
+6. Check https://muslimpromax.app/privacy, /robots.txt and /sitemap.xml load, then put
+   `https://muslimpromax.app/privacy` in Google Play Console (App content → Privacy policy) and App Store Connect.
+
+### Optional: lock join_waitlist to the server
+Once `SUPABASE_SERVICE_ROLE_KEY` is set and working, you can make the website the only way in, so the per-IP limit
+can't be skipped. This needs a small code change too (`joinWaitlist` must use `adminRpc`), so do it as its own change:
+```sql
+revoke execute on function public.join_waitlist(text, text, text, text, text, text) from anon, authenticated;
+grant execute on function public.join_waitlist(text, text, text, text, text, text) to service_role;
+```
+
+## Tests
+```
+npm test        # vitest: email rendering and escaping, the join route (mocked network), privacy text in sync
+npm run build
+```
+`lib/appPrivacy.ts` is a copy of the app's privacy text (`src/features/legal/content.ts`). The test fails when they
+differ: change the app's file, then copy it over.
 
 ## See who's waiting (Supabase SQL editor)
 ```sql
-select email, first_name, platform, city, country, referrals, created_at
+select email, first_name, platform, city, country, referrals, created_at, confirmation_sent_at
 from waitlist order by referrals / 3 desc, created_at, id;
 ```
 Beta invite list (top 200, iPhone only):
@@ -28,7 +136,7 @@ Beta invite list (top 200, iPhone only):
 select email, first_name from waitlist where platform = 'ios'
 order by referrals / 3 desc, created_at, id limit 200;
 ```
-
-## Confirmation emails (once the domain is verified in Resend)
-The `confirmation_sent_at` column is ready. Once the domain is set up, add the email
-send in `app/api/join/route.ts` after a successful join, then set that column.
+People whose confirmation email didn't go out (for example, joined before emails were switched on):
+```sql
+select email, first_name, code from waitlist where confirmation_sent_at is null order by id;
+```

@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { siteUrl } from "@/lib/site";
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://muslimpromax.vercel.app";
+const SITE = siteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
     description: "Pray on time. Scroll less. Keep your light. Early access for the first on the list.",
     images: ["/og.jpg"],
     type: "website",
+    siteName: "MuslimProMax",
   },
   twitter: { card: "summary_large_image", images: ["/og.jpg"] },
 };
