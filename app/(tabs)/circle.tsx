@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { theme } from "@/lib/theme";
@@ -87,6 +88,7 @@ function weekStart(d = new Date()): Date {
 }
 
 export default function CircleTab() {
+  const topPad = useTopPad(64);
   const tone = useTone();
   const [circles, setCircles] = useState<Circle[]>([]);
   const [active, setActive] = useState<Circle | null>(null);
@@ -209,7 +211,7 @@ export default function CircleTab() {
     return (
       <View style={s.wrap}>
       <ScreenSky />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} keyboardShouldPersistTaps="handled">
         <Appear i={0}>
           <ArtClock>
             <ArtIcon id="circle" size={84} />
@@ -245,7 +247,7 @@ export default function CircleTab() {
   return (
     <View style={s.wrap}>
       <ScreenSky />
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
         <View style={[s.between, { gap: 12 }]}>
           <ArtClock>
@@ -377,7 +379,7 @@ export default function CircleTab() {
                     accessibilityLabel={`Nudge ${r.display_name ?? r.username}`}
                     style={[s.nudge, nudged[r.user_id] && { backgroundColor: "transparent" }]}
                   >
-                    <Text style={[s.nudgeText, nudged[r.user_id] && { color: "rgba(245,247,255,0.5)" }]}>
+                    <Text style={[s.nudgeText, nudged[r.user_id] && { color: "rgba(245,247,255,0.6)" }]}>
                       {nudged[r.user_id] ? "Nudged ✓" : "Nudge"}
                     </Text>
                   </PressableScale>
@@ -510,7 +512,7 @@ const s = StyleSheet.create({
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
 
   codeChip: { paddingVertical: 8, paddingHorizontal: 14, alignItems: "center", borderColor: "rgba(244,205,126,0.35)" },
-  codeLabel: { fontSize: 9.5, fontWeight: "800", letterSpacing: 1.4, color: "rgba(244,205,126,0.75)" },
+  codeLabel: { fontSize: 11, fontWeight: "800", letterSpacing: 1.2, color: "rgba(244,205,126,0.9)" },
   code: { fontWeight: "800", letterSpacing: 3, color: theme.colors.gold, fontSize: 16 },
   tab: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999 },
   tabOff: { backgroundColor: "rgba(255,255,255,0.07)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" },

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { waitlistStatus, EARLY_ACCESS } from "@/lib/supabase";
+import { configuredSiteUrl } from "@/lib/site";
 import { Share } from "./Share";
 
 export const dynamic = "force-dynamic";
@@ -20,10 +21,15 @@ export default async function StatusPage({
   const s = await waitlistStatus(code);
   if (!s) notFound();
 
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "muslimpromax.vercel.app";
-  const proto = h.get("x-forwarded-proto") ?? "https";
-  const url = `${proto}://${host}/?ref=${code.toUpperCase()}`;
+  // Invite links use the real domain (NEXT_PUBLIC_SITE_URL); without it, the address this page was opened on.
+  let origin = configuredSiteUrl();
+  if (!origin) {
+    const h = await headers();
+    const host = h.get("x-forwarded-host") ?? h.get("host") ?? "muslimpromax.app";
+    const proto = h.get("x-forwarded-proto") ?? "https";
+    origin = `${proto}://${host}`;
+  }
+  const url = `${origin}/?ref=${code.toUpperCase()}`;
 
   const toNext = 3 - (s.referrals % 3);
   const early = s.position <= EARLY_ACCESS;

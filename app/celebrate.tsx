@@ -1,6 +1,7 @@
 import { FEATURES } from "@/lib/features";
 import { leave } from "@/lib/leave";
 import { useEffect, useState } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -28,6 +29,7 @@ import { supabase } from "@/lib/supabase";
  */
 
 export default function Celebrate() {
+  const topPad = useTopPad(80);
   const p = useLocalSearchParams<{
     prayer: string;
     status: string;
@@ -83,7 +85,7 @@ export default function Celebrate() {
       <ScreenSky />
       <TilePattern opacity={0.08} />
 
-      <ScrollView contentContainerStyle={s.top} bounces={false}>
+      <ScrollView contentContainerStyle={[s.top, { paddingTop: topPad }]} bounces={false}>
         <NoorLantern state={{ glow: 1 }} size={190} rays />
         <Text style={s.ar}>{PRAYER_AR[prayer]}</Text>
         <Text style={s.title}>{title}</Text>

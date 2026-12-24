@@ -1,4 +1,5 @@
 import { leave } from "@/lib/leave";
+import { useTopPad } from "@/lib/insets";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   View,
@@ -146,6 +147,7 @@ const Cord = memo(function Cord({ src, margin, end }: { src: ImageSourcePropType
 });
 
 export default function Tasbih() {
+  const topPad = useTopPad(58);
   const tone = useTone();
   const [dhikr, setDhikr] = useState<Dhikr>(DHIKR[0]);
   const [count, setCount] = useState(0);
@@ -387,7 +389,7 @@ export default function Tasbih() {
   return (
     <View style={s.wrap}>
       <ScreenSky />
-      <View style={s.header}>
+      <View style={[s.header, { paddingTop: topPad }]}>
         <BackButton />
         <View style={{ flex: 1 }}>
           <Text style={s.h1}>Tasbih</Text>

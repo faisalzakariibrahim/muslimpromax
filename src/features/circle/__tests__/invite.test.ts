@@ -40,10 +40,19 @@ describe("parseInviteCode", () => {
     expect(parseInviteCode('Join my Prayer Circle "Brothers" on MuslimProMax. Invite code: 1BD3F0')).toBe("1BD3F0");
   });
 
-  it("rejects anything that is not a six-character code", () => {
+  it("accepts the 10-character codes the server now makes", () => {
+    expect(parseInviteCode("q9j3au3hye")).toBe("Q9J3AU3HYE");
+    expect(parseInviteCode("https://example.com/join/Q9J3AU3HYE")).toBe("Q9J3AU3HYE");
+    expect(parseInviteCode(inviteMessage("Family", "Q9J3AU3HYE"))).toBe("Q9J3AU3HYE");
+  });
+
+  it("rejects anything that is not a 6- or 10-character code", () => {
     expect(parseInviteCode("")).toBeNull();
     expect(parseInviteCode("12345")).toBeNull();
     expect(parseInviteCode("1234567")).toBeNull();
+    expect(parseInviteCode("123456789")).toBeNull();
+    expect(parseInviteCode("12345678901")).toBeNull();
+    expect(parseInviteCode("https://example.com/join/12345678901")).toBeNull();
     expect(parseInviteCode("../../x")).toBeNull();
     expect(parseInviteCode(undefined)).toBeNull();
   });

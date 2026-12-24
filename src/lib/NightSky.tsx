@@ -13,6 +13,7 @@ import Animated, {
   SharedValue,
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -129,10 +130,13 @@ function Stars({ stars, max }: { stars: Star[]; max: number }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const last = useRef(-1);
   const clear = useCallback(() => setGlint(null), []);
+  const reduce = useReducedMotion();
 
   // Run only while this screen is in front, so hidden tabs don't spend battery.
   useFocusEffect(
     useCallback(() => {
+      // Reduce Motion: stars stay still and nothing sparkles.
+      if (reduce) return;
       clock.value = withRepeat(withTiming(clock.value + 1, { duration: LOOP_MS, easing: Easing.linear }), -1, false);
       // Every 3–6 s a random bright star (never the same twice in a row) sparkles.
       const schedule = () => {
@@ -152,7 +156,7 @@ function Stars({ stars, max }: { stars: Star[]; max: number }) {
         clearTimeout(timer.current);
         setGlint(null);
       };
-    }, [clock, bright])
+    }, [clock, bright, reduce])
   );
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -167,9 +171,14 @@ function Stars({ stars, max }: { stars: Star[]; max: number }) {
 export function Orb({ color, opacity = 0.55, size, x, y, dx, dy, period }: { color: string; opacity?: number; size: number; x: number; y: number; dx: number; dy: number; period: number }) {
   const id = useSvgId("orb");
   const v = useSharedValue(0);
+  const reduce = useReducedMotion();
   useEffect(() => {
+    if (reduce) {
+      v.value = 0;
+      return;
+    }
     v.value = withRepeat(withTiming(1, { duration: period, easing: Easing.inOut(Easing.sin) }), -1, true);
-  }, [period, v]);
+  }, [period, v, reduce]);
   const a = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * dx }, { translateY: v.value * dy }] }));
   return (
     <Animated.View style={[{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size }, a]} pointerEvents="none">

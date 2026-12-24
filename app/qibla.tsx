@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
 import * as Location from "expo-location";
 import * as Haptics from "expo-haptics";
@@ -25,6 +26,7 @@ const TICKS = Array.from({ length: 60 }, (_, i) => i * 6);
 type Fix = { lat: number; lng: number; city: string | null };
 
 export default function Qibla() {
+  const topPad = useTopPad(58);
   const tone = useTone();
   const [fix, setFix] = useState<Fix | null>(null);
   const [denied, setDenied] = useState(false);
@@ -94,7 +96,7 @@ export default function Qibla() {
   return (
     <View style={s.wrap}>
       <ScreenSky />
-      <View style={s.header}>
+      <View style={[s.header, { paddingTop: topPad }]}>
         <BackButton />
         <ArtClock>
           <ArtIcon id="qibla" size={44} />
@@ -276,10 +278,10 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   hubDeg: { fontFamily: fonts.display, fontSize: 22, color: theme.colors.text },
-  hubLabel: { fontSize: 10, color: "rgba(245,247,255,0.6)" },
+  hubLabel: { fontSize: 11, color: "rgba(245,247,255,0.72)" },
   pill: { borderWidth: 1, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 18 },
   pillText: { fontWeight: "700" },
-  tip: { fontSize: 12, color: "rgba(245,247,255,0.5)" },
+  tip: { fontSize: 12, color: "rgba(245,247,255,0.6)" },
   info: {
     width: "90%",
     maxWidth: 520,

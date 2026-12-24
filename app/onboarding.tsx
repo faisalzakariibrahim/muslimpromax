@@ -1,5 +1,6 @@
 import { notice } from "@/lib/notice";
 import { useEffect, useState } from "react";
+import { useTopPad } from "@/lib/insets";
 import {
   View,
   Text,
@@ -56,10 +57,17 @@ const ALL_PERMS: { key: PermKey; title: string; why: string; art: ToolId }[] = [
     art: "mosques",
   },
 ];
-// A website can't send prayer alerts, so it doesn't ask to.
-const PERMS = ALL_PERMS.filter((p) => (FEATURES.appLocking || p.key !== "st") && (Platform.OS !== "web" || p.key !== "notif"));
+// A website can't send prayer alerts, so it doesn't ask to. Android sets up app
+// blocking on the Focus tab, after Google Play's required disclosure.
+const PERMS = ALL_PERMS.filter(
+  (p) =>
+    (FEATURES.appLocking || p.key !== "st") &&
+    (Platform.OS !== "android" || p.key !== "st") &&
+    (Platform.OS !== "web" || p.key !== "notif")
+);
 
 export default function Onboarding() {
+  const topPad = useTopPad(78);
   const tone = useTone();
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
@@ -171,7 +179,7 @@ export default function Onboarding() {
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScreenSky />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} keyboardShouldPersistTaps="handled">
         <View style={s.dots} accessibilityLabel={`Step ${step + 1} of 3`}>
           {[0, 1, 2].map((i) => (
             <Animated.View layout={LinearTransition.springify().damping(16)} key={i} style={[s.dot, i <= step && { backgroundColor: tone.accent }, i === step && s.dotActive, i < step && s.dotDone]} />

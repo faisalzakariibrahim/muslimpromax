@@ -133,6 +133,11 @@ Deno.serve(async (req) => {
       .gte("created_at", since);
     if ((count ?? 0) >= MAX_PER_DAY) return json({ error: "rate_limited" }, 429);
 
+    // Count this request before spending anything, so parallel requests can't
+    // all pass the check above. Given back below if nothing was made.
+    const { data: slot } = await admin.from("voice_generations").insert({ user_id: user.id }).select("id").single();
+    const release = () => (slot ? admin.from("voice_generations").delete().eq("id", slot.id) : Promise.resolve());
+
     const { data: profile } = await admin.from("profiles").select("display_name").eq("id", user.id).single();
     const name = cleanName(profile?.display_name);
 
@@ -146,10 +151,9 @@ Deno.serve(async (req) => {
       console.error("prayer-voice: tts error", e?.status, e?.detail);
       // 402: the ElevenLabs plan doesn't allow this voice over the API.
       const code = e?.status === 402 ? "voice_unavailable" : e?.status === 429 ? "busy" : "tts_error";
+      await release();
       return json({ error: code }, 502);
     }
-
-    await admin.from("voice_generations").insert({ user_id: user.id });
 
     const clips: Record<string, string> = {};
     names.forEach((p, i) => (clips[p] = encodeBase64(wav(audio[i]))));

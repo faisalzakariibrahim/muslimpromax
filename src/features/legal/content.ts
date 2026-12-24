@@ -5,7 +5,7 @@
 
 /** Public contact address, shown on both pages. Must be set before a store release. */
 export const CONTACT_EMAIL: string | null = null;
-export const UPDATED = "23 December 2026";
+export const UPDATED = "24 December 2026";
 
 export type Section = { title: string; body: string[] };
 
@@ -25,6 +25,7 @@ export const PRIVACY: Section[] = [
       "Period Pause: the dates you turn it on and off, so your streak is kept. Only you can see this. Your circle never does.",
       "Prayer Circles: the circles you're in, your posts and reactions, the people you hide, and any reports you send us.",
       "Proof Mode: whether a photo passed, how sure the check was, and when. Never the photo.",
+      "MuslimProMax Plus: whether you subscribe, which plan, whether you're in the free trial, and when it ends or renews. Never your card or bank details.",
     ],
   },
   {
@@ -48,6 +49,7 @@ export const PRIVACY: Section[] = [
     body: [
       "Supabase stores your account and app data. Hostinger and Cloudflare serve the website. Google delivers our sign-in emails.",
       "Anthropic checks Proof Mode photos with Claude, its AI. A photo is sent only when you take one in Proof Mode. We don't save it. Anthropic may hold it for a short time under its own rules.",
+      "Google Play and Apple's App Store take payment for Plus. RevenueCat manages Plus subscriptions for us: it gets your account number (not your name or email) and the purchase details the store shares, and tells us whether you're subscribed.",
       "ElevenLabs makes the spoken prayer alerts. It receives your name and the words of the alert, so the voice can greet you.",
       "Apple, Google, Mozilla or Microsoft, whichever makes your browser, delivers the website's notifications. We send them empty: your browser fills in your name and the prayer.",
       "These companies may handle information in countries other than yours. They get only what their part needs.",
@@ -103,6 +105,14 @@ export const TERMS: Section[] = [
   {
     title: "Proof Mode",
     body: ["Proof Mode uses AI to look at a photo, and it can be wrong. It's there to encourage you. It doesn't judge your prayer."],
+  },
+  {
+    title: "MuslimProMax Plus",
+    body: [
+      "Plus is an optional subscription that adds Proof Mode and Salah Focus. Prayer times, circles, the Qur'an, du'a, tasbih and Qibla stay free.",
+      "Plus is billed monthly or yearly through Google Play or the App Store, at the price shown before you buy. A new subscriber gets a 7-day free trial. Unless you cancel at least 24 hours before the trial or a period ends, it renews automatically and your store account is charged.",
+      "You can cancel anytime in your Google Play or App Store subscriptions. You keep Plus until the end of the period you paid for. Refunds follow Google Play's or Apple's rules.",
+    ],
   },
   {
     title: "Being good company",

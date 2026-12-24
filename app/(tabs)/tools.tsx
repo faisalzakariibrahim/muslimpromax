@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTopPad } from "@/lib/insets";
 import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as Clipboard from "expo-clipboard";
@@ -41,6 +42,7 @@ async function upcoming(lat: number, lng: number): Promise<string | null> {
 }
 
 export default function Tools() {
+  const topPad = useTopPad(60);
   const [bearing, setBearing] = useState<number | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [counted, setCounted] = useState(0);
@@ -140,7 +142,7 @@ export default function Tools() {
       <ScreenSky />
 
       <ArtClock>
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
           <View style={s.header}>
             <PressableScale onPress={tab("/(tabs)")} accessibilityRole="button" accessibilityLabel="Muslim Pro Max. Go to Today" style={[s.logo, { borderColor: tone.edge }]}>

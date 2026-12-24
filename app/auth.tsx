@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTopPad } from "@/lib/insets";
 import {
   View,
   Text,
@@ -38,6 +39,7 @@ function authMessage(e: any): string {
 }
 
 export default function Auth() {
+  const topPad = useTopPad(54);
   const [apple, setApple] = useState(false);
   const [useEmail, setUseEmail] = useState(false);
   const [email, setEmail] = useState("");
@@ -97,7 +99,7 @@ export default function Auth() {
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScreenSky />
 
-      <View style={s.top}>
+      <View style={[s.top, { paddingTop: topPad }]}>
         <Appear i={0} style={{ alignItems: "center" }}>
           <Breathe amount={0.05} period={4000}>
             <NoorLantern state={{ glow: 0.9 }} size={useEmail ? 120 : 180} rays={!useEmail} />

@@ -1,4 +1,4 @@
-import { arcPoint, arcDots, sunT, countdown, clockTime, rowState, dayLabel, SKY, TONES, tonePrayer } from "../skin";
+import { arcPoint, arcDots, sunT, countdown, countdownSpoken, clockTime, rowState, dayLabel, SKY, TONES, tonePrayer } from "../skin";
 import { PRAYERS, type PrayerName } from "../prayerTimes";
 
 const at = (h: number, m: number) => {
@@ -64,9 +64,15 @@ describe("sunT", () => {
 
 describe("formatting", () => {
   it("formats countdowns", () => {
-    expect(countdown(65)).toBe("1:05");
-    expect(countdown(3725)).toBe("1:02:05");
-    expect(countdown(-4)).toBe("0:00");
+    expect(countdown(65)).toBe("1m 05s");
+    expect(countdown(1380)).toBe("23m 00s");
+    expect(countdown(3725)).toBe("1h 02m");
+    expect(countdown(45)).toBe("45s");
+    expect(countdown(-4)).toBe("0s");
+    expect(countdownSpoken(3725)).toBe("1 hour 2 minutes");
+    expect(countdownSpoken(3600)).toBe("1 hour");
+    expect(countdownSpoken(61)).toBe("1 minute");
+    expect(countdownSpoken(9)).toBe("9 seconds");
   });
 
   it("formats clock times", () => {

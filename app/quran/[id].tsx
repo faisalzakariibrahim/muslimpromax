@@ -35,13 +35,16 @@ export default function SurahReader() {
         contentContainerStyle={{ ...theme.column, padding: 16 }}
         ListHeaderComponent={
           showBasmala ? (
-            <Text style={s.basmala}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
+            <Text style={s.basmala} accessibilityLanguage="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
           ) : undefined
         }
         renderItem={({ item }) => (
           <GlassCard solid style={s.ayah} radius={theme.radius.md}>
-            <Text style={s.ar}>
-              {item.ar} <AccentText style={s.ayahNum}>﴿{item.id}﴾</AccentText>
+            <Text style={s.ayahLabel} accessibilityRole="header">
+              Ayah {item.id}
+            </Text>
+            <Text style={s.ar} accessibilityLanguage="ar">
+              {item.ar} <AccentText style={s.ayahNum} accessible={false}>﴿{item.id}﴾</AccentText>
             </Text>
             <Text style={s.tr}>{item.tr}</Text>
             <Text style={s.en}>{item.en}</Text>
@@ -53,6 +56,8 @@ export default function SurahReader() {
 }
 
 const s = StyleSheet.create({
+  // Visually hidden: gives VoiceOver users a heading per ayah to jump between.
+  ayahLabel: { position: "absolute", width: 1, height: 1, opacity: 0 },
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   missing: { color: theme.colors.textDim, padding: 24 },
   basmala: { color: theme.colors.gold, fontSize: 24, textAlign: "center", marginBottom: 20, writingDirection: "rtl", lineHeight: 44 },

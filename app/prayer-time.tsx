@@ -6,6 +6,7 @@
  * itself is a time-sensitive notification and this page is the full-screen part.
  */
 import { leave } from "@/lib/leave";
+import { useTopPad } from "@/lib/insets";
 import { useCallback, useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -27,6 +28,7 @@ import { creditPrayer } from "@/features/notifications/useNotificationRouting";
 import type { ReciterId } from "@/features/prayer/prayerSettings";
 
 export default function PrayerTime() {
+  const topPad = useTopPad(80);
   const params = useLocalSearchParams<{ prayer?: string }>();
   const prayer = (PRAYERS as string[]).includes(params.prayer ?? "") ? (params.prayer as PrayerName) : "dhuhr";
   const [reciter, setReciter] = useState<ReciterId | null>(null);
@@ -82,7 +84,7 @@ export default function PrayerTime() {
   const name = RECITERS.find((r) => r.id === reciter)?.name ?? "";
 
   return (
-    <View style={s.wrap}>
+    <View style={[s.wrap, { paddingTop: topPad }]}>
       <NightSky mode={prayer} />
       <Animated.View entering={FadeIn.duration(600)} style={s.center}>
         <Animated.View entering={ZoomIn.springify().damping(14)}>

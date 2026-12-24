@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, StyleSheet, LayoutChangeEvent } from "react-native";
 import Animated, {
   FadeInDown,
@@ -32,6 +33,7 @@ import {
   arcPoint,
   sunT,
   countdown,
+  countdownSpoken,
   clockTime,
   dayLabel,
   hijriLabel,
@@ -43,7 +45,7 @@ import type { ToolId } from "@/features/tools/art";
 import { KaabaSky } from "@/lib/KaabaSky";
 import { PlusBadge } from "@/features/plus/PlusBadge";
 import { GlassCard, GradientButton } from "@/lib/glass";
-import { Appear, Breathe, PressableScale, Pulse, haptic } from "@/lib/motion";
+import { Appear, Breathe, PressableScale, Pulse, haptic, useReduceMotion } from "@/lib/motion";
 import { computeNoor } from "@/features/companion/noor";
 import { NoorLantern } from "@/features/companion/NoorLantern";
 import { readShieldCounters } from "@/features/blocking/salahFocus";
@@ -60,6 +62,7 @@ const ON_TIME_MS = 30 * 60_000;
 const DOTS = arcDots();
 
 export default function Today() {
+  const topPad = useTopPad(58);
   const [times, setTimes] = useState<Record<PrayerName, Date> | null>(null);
   const [logged, setLogged] = useState<Logged>({});
   const [streak, setStreak] = useState(0);
@@ -94,6 +97,7 @@ export default function Today() {
           if (!g) return;
           if (g.city) setPlace([g.city, g.country].filter(Boolean).join(", "));
           const cur = await getPrayerSettings();
+          if (g.city && cur.city !== g.city) await setPrayerSettings({ city: g.city });
           if (g.country && cur.country !== g.country) {
             // New country (first run or travel): automatic rules change, so re-plan alerts.
             await setPrayerSettings({ country: g.country });
@@ -193,10 +197,12 @@ export default function Today() {
     }
     haptic("success");
     const onTime = now.getTime() - times[p].getTime() < ON_TIME_MS;
-    const status = onTime ? "on_time" : "late";
+    let status: "on_time" | "late" = onTime ? "on_time" : "late";
     try {
       // The celebration screen asks before sharing with the circle.
-      await logPrayer({ name: p, scheduledAt: times[p], status, method: "honor", verified: false, share: false });
+      const saved = await logPrayer({ name: p, scheduledAt: times[p], status, method: "honor", verified: false, share: false });
+      // The server's clock decides; it only ever turns on time into late.
+      if (saved.status === "late") status = "late";
       const nextLogged = { ...logged, [p]: { status, verified: false } };
       setLogged(nextLogged);
       const newStreak = await recomputeStreak().catch(() => streak);
@@ -250,18 +256,21 @@ export default function Today() {
 
   // Gentle parallax: the lantern drifts up and fades as you scroll.
   const y = useSharedValue(0);
+  const still = useReduceMotion(); // Reduce Motion: fade only, no drifting.
   const onScroll = useAnimatedScrollHandler((e) => {
     y.value = e.contentOffset.y;
   });
   const heroStyle = useAnimatedStyle(() => ({
     opacity: interpolate(y.value, [0, 220], [1, 0.2], Extrapolation.CLAMP),
-    transform: [
-      { translateY: interpolate(y.value, [-120, 0, 300], [-30, 0, 90], Extrapolation.CLAMP) },
-      { scale: interpolate(y.value, [-120, 0], [1.08, 1], Extrapolation.CLAMP) },
-    ],
+    transform: still
+      ? []
+      : [
+          { translateY: interpolate(y.value, [-120, 0, 300], [-30, 0, 90], Extrapolation.CLAMP) },
+          { scale: interpolate(y.value, [-120, 0], [1.08, 1], Extrapolation.CLAMP) },
+        ],
   }));
   const skyStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: interpolate(y.value, [0, 400], [0, -80], Extrapolation.CLAMP) }],
+    transform: still ? [] : [{ translateY: interpolate(y.value, [0, 400], [0, -80], Extrapolation.CLAMP) }],
   }));
 
   const done = values.length;
@@ -284,7 +293,7 @@ export default function Today() {
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={s.content}
+        contentContainerStyle={[s.content, { paddingTop: topPad }]}
         showsVerticalScrollIndicator={false}
       >
         <Appear i={0}>
@@ -385,7 +394,19 @@ export default function Today() {
             <View style={s.nextRow}>
               <View style={{ flex: 1 }}>
                 <Text style={s.nextLabel}>NEXT · {nextName ? PRAYER_LABEL[nextName].toUpperCase() : "FAJR"}</Text>
-                <Text style={s.countdown}>{times ? countdown(secsLeft) : "--:--"}</Text>
+                <Text
+                  style={s.countdown}
+                  accessibilityLabel={times ? `${countdownSpoken(secsLeft)} until ${PRAYER_LABEL[nextName ?? "fajr"]}` : "Loading prayer times"}
+                >
+                  {times
+                    ? countdown(secsLeft)
+                        .split(/(\d+)/)
+                        .filter(Boolean)
+                        .map((part, i) =>
+                          /\d/.test(part) ? part : <Text key={i} style={s.countUnit}>{part}</Text>
+                        )
+                    : "--"}
+                </Text>
               </View>
               <View style={{ alignItems: "flex-end", gap: 6 }}>
                 <Text style={s.nextAr}>{PRAYER_AR[nextName ?? "fajr"]}</Text>
@@ -661,6 +682,7 @@ const s = StyleSheet.create({
 
   nextRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
   nextLabel: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.6, color: "rgba(244,205,126,0.92)" },
+  countUnit: { fontSize: 24, color: "rgba(245,247,255,0.6)" },
   countdown: { fontFamily: fonts.display, fontSize: 44, lineHeight: 50, color: theme.colors.text, fontVariant: ["tabular-nums"] },
   nextAr: { fontSize: 15, color: "rgba(244,205,126,0.9)" },
   nextAt: { fontWeight: "700", color: theme.colors.text, fontSize: 15 },
@@ -714,7 +736,7 @@ const s = StyleSheet.create({
   livePip: { position: "absolute", right: -3, bottom: -3, width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: theme.colors.bg },
   check: { color: theme.colors.bg, fontSize: 10, lineHeight: 13, fontWeight: "900" },
   rowName: { fontSize: 16, fontWeight: "700", color: theme.colors.text },
-  rowAr: { fontSize: 11.5, color: "rgba(245,247,255,0.45)", marginTop: 1, textAlign: "left", alignSelf: "flex-start" },
+  rowAr: { fontSize: 11.5, color: "rgba(245,247,255,0.6)", marginTop: 1, textAlign: "left", alignSelf: "flex-start" },
   rowTime: { color: "rgba(245,247,255,0.75)", fontSize: 14.5, fontVariant: ["tabular-nums"] },
   rowState: { width: 70, textAlign: "right", fontSize: 12.5, fontWeight: "700" },
   logPill: { width: 70, alignItems: "center", paddingVertical: 6, borderRadius: 999 },

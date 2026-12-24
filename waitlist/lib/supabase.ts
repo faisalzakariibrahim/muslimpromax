@@ -1,23 +1,49 @@
 /**
- * Server-side calls to the waitlist functions in Supabase (join_waitlist,
- * waitlist_status). The publishable key is public by design; the table itself
- * is private and only these two functions can touch it.
+ * Server-side calls to the waitlist functions in Supabase.
+ *
+ * - Public (publishable key): join_waitlist, waitlist_status. The key is public
+ *   by design; the table itself is private and only these functions touch it.
+ * - Server only (service-role key, SUPABASE_SERVICE_ROLE_KEY in Vercel):
+ *   mark_waitlist_confirmation_sent, waitlist_ip_allowed. Never expose this key
+ *   to the browser (no NEXT_PUBLIC_ prefix).
  */
-const URL = process.env.SUPABASE_URL ?? "https://fuyvrcfejiwwqttcqdfa.supabase.co";
-const KEY = process.env.SUPABASE_ANON_KEY ?? "sb_publishable_u8NCKn25BzwU73yPQfMlaA_aPJ2arAP";
+const DEFAULT_URL = "https://fuyvrcfejiwwqttcqdfa.supabase.co";
+const DEFAULT_ANON = "sb_publishable_u8NCKn25BzwU73yPQfMlaA_aPJ2arAP";
 
-async function rpc<T>(fn: string, body: Record<string, unknown>): Promise<{ data?: T; error?: string }> {
-  const r = await fetch(`${URL}/rest/v1/rpc/${fn}`, {
-    method: "POST",
-    headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    cache: "no-store",
-  });
-  if (!r.ok) {
-    const j = await r.json().catch(() => ({}));
-    return { error: String(j?.message ?? `http_${r.status}`) };
+const supabaseUrl = () => (process.env.SUPABASE_URL || DEFAULT_URL).replace(/\/+$/, "");
+const anonKey = () => process.env.SUPABASE_ANON_KEY || DEFAULT_ANON;
+/** The service-role key, or null when it isn't configured. */
+export const serviceKey = () => process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || null;
+
+async function rpc<T>(
+  fn: string,
+  body: Record<string, unknown>,
+  opts: { key?: string; timeoutMs?: number } = {},
+): Promise<{ data?: T; error?: string }> {
+  const key = opts.key ?? anonKey();
+  try {
+    const r = await fetch(`${supabaseUrl()}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+      signal: opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined,
+    });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      return { error: String(j?.message ?? `http_${r.status}`) };
+    }
+    return { data: (await r.json()) as T };
+  } catch (e) {
+    return { error: e instanceof Error ? e.name || e.message : "network_error" };
   }
-  return { data: (await r.json()) as T };
+}
+
+/** Calls a server-only function with the service-role key. Errors if the key is missing. */
+export function adminRpc<T>(fn: string, body: Record<string, unknown>, timeoutMs = 5000) {
+  const key = serviceKey();
+  if (!key) return Promise.resolve({ error: "no_service_key" } as { data?: T; error?: string });
+  return rpc<T>(fn, body, { key, timeoutMs });
 }
 
 export type JoinResult = { code: string; position: number; referrals: number; total: number; already_joined: boolean };

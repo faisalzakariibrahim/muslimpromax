@@ -6,7 +6,9 @@ import { ReactNode, useEffect } from "react";
 import { Platform, Pressable, PressableProps, StyleProp, ViewStyle } from "react-native";
 import * as Haptics from "expo-haptics";
 import Animated, {
+  FadeIn,
   FadeInDown,
+  useReducedMotion,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -34,6 +36,14 @@ export function haptic(kind: HapticKind = "selection") {
             : Haptics.ImpactFeedbackStyle.Heavy
       );
   } catch {}
+}
+
+/**
+ * True when the person has turned on Reduce Motion (Settings › Accessibility › Motion).
+ * Looping and travelling animations must stay still then; short fades are fine.
+ */
+export function useReduceMotion() {
+  return useReducedMotion();
 }
 
 const SPRING = { damping: 16, stiffness: 320, mass: 0.6 };
@@ -75,8 +85,12 @@ export function PressableScale({ style, outerStyle, children, scaleTo = 0.96, fe
 
 /** Content that rises in on mount; `i` staggers siblings. */
 export function Appear({ i = 0, children, style }: { i?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const reduce = useReducedMotion();
   return (
-    <Animated.View entering={FadeInDown.delay(60 + i * 70).duration(520).easing(Easing.out(Easing.cubic))} style={style}>
+    <Animated.View
+      entering={reduce ? FadeIn.duration(200) : FadeInDown.delay(60 + i * 70).duration(520).easing(Easing.out(Easing.cubic))}
+      style={style}
+    >
       {children}
     </Animated.View>
   );
@@ -85,9 +99,14 @@ export function Appear({ i = 0, children, style }: { i?: number; children: React
 /** Slow, endless "breathing" scale for living elements (the lantern, live rows). */
 export function Breathe({ children, amount = 0.04, period = 3200, style }: { children: ReactNode; amount?: number; period?: number; style?: StyleProp<ViewStyle> }) {
   const v = useSharedValue(0);
+  const reduce = useReducedMotion();
   useEffect(() => {
+    if (reduce) {
+      v.value = 0;
+      return;
+    }
     v.value = withRepeat(withTiming(1, { duration: period / 2, easing: Easing.inOut(Easing.sin) }), -1, true);
-  }, [period, v]);
+  }, [period, v, reduce]);
   const a = useAnimatedStyle(() => ({ transform: [{ scale: 1 + v.value * amount }] }));
   return <Animated.View style={[style, a]}>{children}</Animated.View>;
 }
@@ -95,9 +114,14 @@ export function Breathe({ children, amount = 0.04, period = 3200, style }: { chi
 /** Pulse an opacity between `from` and 1 forever. */
 export function Pulse({ children, from = 0.45, period = 1800, style }: { children?: ReactNode; from?: number; period?: number; style?: StyleProp<ViewStyle> }) {
   const v = useSharedValue(from);
+  const reduce = useReducedMotion();
   useEffect(() => {
+    if (reduce) {
+      v.value = 1;
+      return;
+    }
     v.value = withRepeat(withSequence(withTiming(1, { duration: period / 2 }), withTiming(from, { duration: period / 2 })), -1);
-  }, [from, period, v]);
+  }, [from, period, v, reduce]);
   const a = useAnimatedStyle(() => ({ opacity: v.value }));
   return <Animated.View style={[style, a]}>{children}</Animated.View>;
 }

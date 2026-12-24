@@ -23,14 +23,27 @@ export default function QuranList() {
           value={q}
           onChangeText={setQ}
           autoCapitalize="none"
+          autoCorrect={false}
+          clearButtonMode="while-editing"
+          returnKeyType="search"
+          accessibilityLabel="Search surahs by name, meaning or number"
         />
       </View>
       <FlatList
         data={data}
         keyExtractor={(x) => String(x.id)}
         contentContainerStyle={{ ...theme.column, padding: 16, paddingTop: 0 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        ListEmptyComponent={<Text style={s.empty}>No surah matches “{q}”.</Text>}
         renderItem={({ item }) => (
-          <Pressable style={{ marginBottom: 8 }} onPress={() => router.push(`/quran/${item.id}`)} accessibilityRole="button">
+          <Pressable
+            style={{ marginBottom: 8 }}
+            onPress={() => router.push(`/quran/${item.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel={`Surah ${item.id}, ${item.transliteration}, ${item.translation}, ${item.total} ayahs`}
+            accessibilityHint="Opens the surah"
+          >
             <GlassCard solid style={s.row} radius={theme.radius.md}>
             <View style={s.num}><Text style={s.numText}>{item.id}</Text></View>
             <View style={{ flex: 1 }}>
@@ -47,6 +60,7 @@ export default function QuranList() {
 }
 
 const s = StyleSheet.create({
+  empty: { color: theme.colors.textDim, textAlign: "center", marginTop: 40, fontSize: 15 },
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   searchWrap: { ...theme.column, paddingHorizontal: 16, paddingVertical: 12 },
   search: { backgroundColor: theme.colors.field, borderWidth: 1, borderColor: theme.colors.glassBorder, color: theme.colors.text, borderRadius: theme.radius.md, padding: 12, fontSize: 15 },

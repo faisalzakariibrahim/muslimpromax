@@ -14,7 +14,7 @@ export const theme = {
     gold: "#F4CD7E", // light, streaks, highlights
     text: "#F5F7FF",
     textDim: "rgba(245,247,255,0.72)",
-    textFaint: "rgba(245,247,255,0.45)",
+    textFaint: "rgba(245,247,255,0.58)",
     danger: "#FF7A6B",
     glassBorder: "rgba(255,255,255,0.2)",
   },

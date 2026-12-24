@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Salah Focus only needs to know which app came to the front:
+   - one event type (window state changes), no window content, no gestures;
+   - isAccessibilityTool="false": this is not a tool for people with disabilities,
+     so Google Play requires the in-app disclosure and the Accessibility API
+     declaration described in docs/ANDROID_APP_BLOCKING.md.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="false"
+    android:notificationTimeout="150"
+    android:description="@string/salah_focus_a11y_description"
+    android:summary="@string/salah_focus_a11y_summary"
+    android:isAccessibilityTool="false" />

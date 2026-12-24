@@ -56,7 +56,8 @@ export default function PrayerSettingsScreen() {
       setCoords(at);
       const g = await placeAt(at);
       if (g) {
-        if (g.city) setPlace([g.city, g.countryName].filter(Boolean).join(", "));
+        if (g.city) setPlace(g.city);
+        if (g.city && (await getPrayerSettings()).city !== g.city) setPrayerSettings({ city: g.city });
         if (g.country && (await getPrayerSettings()).country !== g.country) {
           setPrayerSettings({ country: g.country });
         }
@@ -126,7 +127,7 @@ export default function PrayerSettingsScreen() {
         <GlassCard style={st.auto} tint="rgba(255,255,255,0.05)">
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Icon name="location" size={16} color={tone.accent} strokeWidth={2} />
-            <Text style={st.autoTitle}>Automatic for {place ?? (s.country ? s.country : "your location")}</Text>
+            <Text style={st.autoTitle}>Automatic for {place ?? s.city ?? "your location"}</Text>
           </View>
           <Text style={st.autoLine}>Method · {METHOD_LABEL[effectiveMethod(s)]}{s.method === "auto" ? "" : " (you chose)"}</Text>
           <Text style={st.autoLine}>
@@ -359,7 +360,7 @@ const st = StyleSheet.create({
   auto: { gap: 6 },
   autoTitle: { color: theme.colors.text, fontWeight: "700", fontSize: 15, flex: 1 },
   autoLine: { color: "rgba(245,247,255,0.8)", fontSize: 13.5 },
-  autoNote: { color: "rgba(245,247,255,0.5)", fontSize: 12, marginTop: 2 },
+  autoNote: { color: "rgba(245,247,255,0.6)", fontSize: 12, marginTop: 2 },
   fineNote: { color: "rgba(245,247,255,0.55)", fontSize: 12.5, lineHeight: 17, marginBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 13, paddingHorizontal: 16 },
   border: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.1)" },
@@ -373,7 +374,7 @@ const st = StyleSheet.create({
   stepBtn: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.08)" },
   stepText: { color: theme.colors.text, fontSize: 18, fontWeight: "600" },
   stepVal: { width: 34, textAlign: "center", color: theme.colors.text, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  hint: { color: "rgba(245,247,255,0.5)", fontSize: 12, lineHeight: 17, paddingHorizontal: 16, paddingBottom: 14 },
+  hint: { color: "rgba(245,247,255,0.6)", fontSize: 12, lineHeight: 17, paddingHorizontal: 16, paddingBottom: 14 },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: "rgba(245,247,255,0.35)" },
   play: {
     width: 38,

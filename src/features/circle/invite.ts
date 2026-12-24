@@ -3,12 +3,17 @@ import { WEB_URL } from "../../lib/webUrl";
 
 /** Prayer Circle invites: the link, the message, and remembering an invite through sign-up. */
 
-/** Pulls the code out of whatever was typed or pasted: a code, a link, or the whole message. */
+/**
+ * Pulls the code out of whatever was typed or pasted: a code, a link, or the
+ * whole message. Codes are 10 characters; older ones were 6.
+ */
 export function parseInviteCode(input: string | null | undefined): string | null {
   const text = input ?? "";
-  const embedded = /\/join\/([a-z0-9]{6})(?![a-z0-9])/i.exec(text) ?? /\bcode:\s*([a-z0-9]{6})(?![a-z0-9])/i.exec(text);
+  const embedded =
+    /\/join\/([a-z0-9]{10}|[a-z0-9]{6})(?![a-z0-9])/i.exec(text) ??
+    /\bcode:\s*([a-z0-9]{10}|[a-z0-9]{6})(?![a-z0-9])/i.exec(text);
   const code = (embedded ? embedded[1] : text.replace(/\s/g, "")).toUpperCase();
-  return /^[A-Z0-9]{6}$/.test(code) ? code : null;
+  return /^(?:[A-Z0-9]{10}|[A-Z0-9]{6})$/.test(code) ? code : null;
 }
 
 export function inviteLink(code: string): string {

@@ -1,4 +1,5 @@
 import { notice } from "@/lib/notice";
+import { useTopPad } from "@/lib/insets";
 import { useCallback, useState } from "react";
 import { View, Text, Platform, Pressable, StyleSheet, ScrollView } from "react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -19,12 +20,14 @@ import { ConfirmSheet } from "@/lib/ConfirmSheet";
 import { startPeriodPause, endPeriodPause } from "@/features/prayer/prayerLog";
 import { getNotificationPrefs, setNotificationPrefs } from "@/features/notifications/prefs";
 import { schedulePrayerNotifications, syncPause } from "@/features/notifications/prayerNotifications";
+import { allowExactAlarms, exactAlarmsAllowed } from "@/features/notifications/exactAlarms";
 import { getAppPrefs, setAppPrefs } from "@/features/settings/appPrefs";
-import { usePlus, purchasesEnabled } from "@/features/plus/plus";
+import { usePlus } from "@/features/plus/plus";
 
 const REMINDER_OPTIONS = [0, 5, 10, 15];
 
 export default function More() {
+  const topPad = useTopPad(64);
   const plus = usePlus();
   const [name, setName] = useState("");
   const [mark, setMark] = useState(MARKS[0]);
@@ -34,6 +37,7 @@ export default function More() {
   const [reminder, setReminder] = useState(10);
   const [ramadan, setRamadan] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [exact, setExact] = useState(true);
 
   useFocusEffect(
     useCallback(() => {
@@ -50,6 +54,7 @@ export default function More() {
         setReminder(p.reminderMinutes);
       });
       getAppPrefs().then((p) => setRamadan(p.ramadan));
+      exactAlarmsAllowed().then(setExact);
     }, [])
   );
 
@@ -59,6 +64,13 @@ export default function More() {
     setNotify(next);
     await setNotificationPrefs({ enabled: next });
     schedulePrayerNotifications().catch(() => {});
+  };
+  // Android: alerts set before this was allowed are inexact, so set them again.
+  const allowExact = async () => {
+    haptic("light");
+    const ok = await allowExactAlarms();
+    setExact(ok);
+    if (ok) schedulePrayerNotifications().catch(() => {});
   };
   const cycleReminder = async () => {
     haptic("selection");
@@ -88,7 +100,7 @@ export default function More() {
     <View style={s.wrap}>
       <ScreenSky />
       <ArtClock>
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
           <GlassCard style={s.profile} radius={28}>
             <View style={[s.avatarRing, { borderColor: mark }]}>
@@ -109,7 +121,7 @@ export default function More() {
           </GlassCard>
         </Appear>
 
-        {FEATURES.plus && purchasesEnabled && !plus.isPlus && (
+        {FEATURES.plus && !plus.isPlus && (
           <Appear i={1}>
             <PressableScale
               onPress={() => router.push({ pathname: "/paywall", params: { reason: "Guard every salah, together." } })}
@@ -120,7 +132,7 @@ export default function More() {
                 <ArtIcon id="premium" size={48} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={s.upsellTitle}>Try Plus free for 7 days</Text>
-                  <Text style={s.upsellSub}>Proof Mode, Brick Mode, unlimited circles</Text>
+                  <Text style={s.upsellSub}>AI Proof Mode and Salah Focus</Text>
                 </View>
                 <Icon name="chevron" size={16} color={theme.colors.gold} strokeWidth={2.2} />
               </GlassCard>
@@ -155,11 +167,18 @@ export default function More() {
             <Row art="bell" title="Prayer reminders" sub={Platform.OS === "web" ? "Your greeting and the adhan when each prayer begins" : "Alerts with “I prayed” and “Verify now”"}>
               <Toggle value={notify} onPress={toggleNotify} accessibilityLabel="Prayer reminders" />
             </Row>
-            <Row art="hourglass" title="Heads-up before prayer" sub="A quiet alert before each salah" onPress={notify ? cycleReminder : undefined} dim={!notify} last>
+            <Row art="hourglass" title="Heads-up before prayer" sub="A quiet alert before each salah" onPress={notify ? cycleReminder : undefined} dim={!notify} last={!notify || exact}>
               <View style={s.valuePill}>
                 <AccentText style={s.value}>{reminder ? `${reminder} min` : "Off"}</AccentText>
               </View>
             </Row>
+            {notify && !exact && (
+              <Row art="bell" title="Alert on the exact minute" sub="Android may hold prayer alerts back to save battery. Allow Alarms & reminders." onPress={allowExact} last>
+                <View style={s.valuePill}>
+                  <AccentText style={s.value}>Allow</AccentText>
+                </View>
+              </Row>
+            )}
           </GlassCard>
           {notify && (
             <>

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useReduceMotion } from "@/lib/motion";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, Pressable, StyleSheet, ActivityIndicator, Animated, AppState, Easing, Linking, Platform } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImageManipulator from "expo-image-manipulator";
@@ -12,7 +14,8 @@ import { cameraHelp, CameraProblem, openWebCamera } from "@/features/verify/came
 import { locationHelp } from "@/lib/notice";
 import { whereAmI } from "@/lib/whereAmI";
 import { leave } from "@/lib/leave";
-import { verifyPrayerImage, VerifyError } from "@/features/verify/verifyPrayer";
+import { verifyPrayerImage, VerifyError, PLUS_REQUIRED, openPlusPaywall } from "@/features/verify/verifyPrayer";
+import { usePlus, gateDecision } from "@/features/plus/plus";
 import { GlassCard, GlassButton, GradientButton } from "@/lib/glass";
 import { PlusBadge } from "@/features/plus/PlusBadge";
 import { prayerTimesFor, currentPrayer, PrayerName } from "@/lib/prayerTimes";
@@ -62,15 +65,18 @@ async function creditAndCelebrate(win: Window, method: VerifyMethod, verified: b
     verified: !!r.verified,
   }));
   const prev = before.find((r) => r.name === win.name);
-  const status: PrayerStatus =
+  let status: PrayerStatus =
     prev && (prev.status === "on_time" || prev.status === "late")
       ? (prev.status as PrayerStatus)
       : Date.now() - win.at.getTime() < ON_TIME_MS
         ? "on_time"
         : "late";
 
-  await logPrayer({ name: win.name, scheduledAt: win.at, status, method, verified, share: false });
-  const streak = await recomputeStreak().catch(() => 0);
+  // The server has the final say on late vs on time and on whether the proof counted.
+  const saved = await logPrayer({ name: win.name, scheduledAt: win.at, status, method, verified, share: false });
+  status = saved.status;
+  verified = saved.verified;
+  const streak = await recomputeStreak().catch(() => saved.current_streak);
 
   const after: Row[] = [...before.filter((r) => r.name !== win.name), { name: win.name, status, verified }];
   router.replace({
@@ -88,7 +94,9 @@ async function creditAndCelebrate(win: Window, method: VerifyMethod, verified: b
 }
 
 export default function Verify() {
+  const topPad = useTopPad(72);
   const [perm, requestPerm, readPerm] = useCameraPermissions();
+  const plus = usePlus();
   const [problem, setProblem] = useState<CameraProblem | null>(null);
   const [asking, setAsking] = useState(false);
   const [ready, setReady] = useState(false);
@@ -149,8 +157,14 @@ export default function Verify() {
   };
 
   // Sweep the scan line while the photo is being checked.
+  const reduceMotion = useReduceMotion();
   useEffect(() => {
     if (phase !== "checking") return;
+    // Reduce Motion: hold the line still mid-frame; the "Checking" text carries the state.
+    if (reduceMotion) {
+      scan.setValue(0.5);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(scan, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
@@ -159,7 +173,7 @@ export default function Verify() {
     );
     loop.start();
     return () => loop.stop();
-  }, [phase, scan]);
+  }, [phase, scan, reduceMotion]);
 
   if (!perm && !waited) return <Center><ActivityIndicator color={GREEN} /></Center>;
   if (problem) {
@@ -203,6 +217,8 @@ export default function Verify() {
 
   const capture = async () => {
     if (!win) return;
+    // Plus only, once enforced. The server checks too.
+    if (gateDecision(plus) !== "allow") return openPlusPaywall();
     try {
       setPhase("checking");
       const shot = await cam.current?.takePictureAsync({ quality: 0.7, skipProcessing: true });
@@ -226,6 +242,7 @@ export default function Verify() {
       }
       await creditAndCelebrate(win, "proof_ai", true, res.reason);
     } catch (e: any) {
+      if (e instanceof VerifyError && e.code === PLUS_REQUIRED) return setPhase("camera"); // paywall is open
       setOffline(e instanceof VerifyError && e.code === "not_configured");
       setReason(e?.message || "Couldn't verify right now. Try again in a moment.");
       setPhase("fail");
@@ -267,7 +284,7 @@ export default function Verify() {
       <View style={[s.shade, { top: 0, height: "22%", backgroundColor: "rgba(0,0,0,0.4)" }]} pointerEvents="none" />
       <View style={[s.shade, { bottom: 0, height: "38%", backgroundColor: "rgba(0,0,0,0.55)" }]} pointerEvents="none" />
 
-      <View style={s.overlay}>
+      <View style={[s.overlay, { paddingTop: topPad }]}>
         <View style={s.hintRow}>
           <Text style={s.hint}>{phase === "fail" ? (offline ? "Proof Mode is offline" : "Not quite there yet") : "Point at your prayer mat or spot"}</Text>
           <PlusBadge />

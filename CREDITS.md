@@ -9,6 +9,11 @@ MuslimProMax uses the following open-source software, data and recordings.
   Optional fallback and "Check my times" comparison; reference timetables for tests
   (`scripts/fetch-reference-times.py`).
 
+## Qur'an
+- **Transliteration**: fawazahmed0/quran-api, edition `ara-quran-la1` (public domain, Unlicense;
+  originally from quran411.com). https://github.com/fawazahmed0/quran-api
+  Rebuild with `scripts/build-quran-translit.py`. Check the original source's terms before release.
+
 ## Du'a & Adhkar
 - **Dua & Dhikr** by Fitrahive, MIT License. https://github.com/fitrahive/dua-dhikr
   Translations, transliterations, sources and benefits. License text:
