@@ -63,11 +63,26 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: "./assets/icon/android-monochrome.png",
       backgroundColor: "#04251C",
     },
-    // Without these, Android may hold a prayer alert back to save battery.
-    // Google Play asks you to declare USE_EXACT_ALARM (it's for alarm and
-    // calendar style apps).
-    permissions: ["android.permission.SCHEDULE_EXACT_ALARM", "android.permission.USE_EXACT_ALARM"],
-    blockedPermissions: ["android.permission.RECORD_AUDIO"],
+    // Libraries add the rest: POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED and
+    // VIBRATE (prayer alerts), CAMERA (Proof Mode), coarse/fine location
+    // (prayer times, Qibla), INTERNET.
+    //
+    // SCHEDULE_EXACT_ALARM lets prayer alerts ring on the minute instead of
+    // being held back for battery. The person allows it under "Alarms &
+    // reminders" (More > Reminders offers the switch; see exactAlarms.ts).
+    // USE_EXACT_ALARM is NOT declared: Google Play reserves it for alarm-clock
+    // and calendar apps and reviews every app that asks for it.
+    permissions: ["android.permission.SCHEDULE_EXACT_ALARM"],
+    blockedPermissions: [
+      // expo-audio / expo-camera mention it; the app never records sound.
+      "android.permission.RECORD_AUDIO",
+      "android.permission.USE_EXACT_ALARM",
+      // Everything is kept in the app's own folders; spoken alerts go to the
+      // phone's notification sounds through MediaStore (needs no permission).
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+      "android.permission.ACCESS_BACKGROUND_LOCATION",
+    ],
   },
   web: { favicon: "./assets/icon/favicon.png" },
   plugins: [
@@ -82,8 +97,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       "expo-notifications",
       {
-        // Adhan alert sounds (29.5 s; iOS plays at most 30 s). The spoken
-        // name alerts are written to Library/Sounds at runtime instead.
+        // Android's status-bar icon must be a white shape on transparent;
+        // the full-colour app icon would show as a white square.
+        icon: "./assets/icon/notification-icon.png",
+        color: "#F4CD7E",
+        // Adhan alert sounds (29.5 s; iOS plays at most 30 s), bundled as
+        // Android res/raw for the adhan channels. The spoken name alerts are
+        // made at runtime: iOS reads them from Library/Sounds, Android from
+        // the phone's notification sounds (modules/alert-sounds).
         sounds: [
           "./assets/sounds/adhan_qatami.wav",
           "./assets/sounds/adhan_imadi.wav",

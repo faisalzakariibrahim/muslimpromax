@@ -14,6 +14,7 @@ import { savePushAlerts, turnPushOff } from "./webPush";
 import { getPrayerSettings, PrayerSettings, toConfig } from "../prayer/prayerSettings";
 import { adhanAlertFor, RECITERS } from "../prayer/adhanAudio";
 import { ALERT_FILE } from "./soundFiles";
+import { adhanChannelId, androidChannel, DEFAULT_CHANNEL, voiceChannelId } from "./channels";
 import type { PrayerName } from "../../lib/prayerTimes";
 
 export const PRAYER_CATEGORY = "prayer";
@@ -33,8 +34,6 @@ function startSound(
   return "default";
 }
 
-const voiceChannelId = (file: string) => "voice_" + file.replace(/^mpm-voice-|\.wav$/g, "").replace(/-/g, "_");
-
 /** Android: gives each greeting its own channel. Falls back to the adhan or chime where that isn't possible. */
 async function withChannels(voice: Record<PrayerName, string>): Promise<Record<PrayerName, string> | null> {
   if (Platform.OS !== "android") return voice;
@@ -44,13 +43,6 @@ async function withChannels(voice: Record<PrayerName, string>): Promise<Record<P
   );
   const ready = await setAlertChannels(channels);
   return channels.every((c) => ready.includes(c.id)) ? voice : null;
-}
-
-/** Android plays a channel's sound, not the notification's: one channel per sound. */
-function androidChannel(sound: string): string {
-  if (sound.startsWith("mpm-voice-")) return voiceChannelId(sound);
-  if (sound.startsWith("adhan_")) return sound.replace(/\.wav$/, "");
-  return "prayer";
 }
 
 function content(n: PlannedNote, reminderMinutes: number, sound = "default"): Notifications.NotificationContentInput {
@@ -94,14 +86,14 @@ export async function registerPrayerCategory() {
     { identifier: "prayed", buttonTitle: "I prayed", options: { opensAppToForeground: false } },
   ]);
   if (Platform.OS === "android") {
-    await Notifications.setNotificationChannelAsync("prayer", {
+    await Notifications.setNotificationChannelAsync(DEFAULT_CHANNEL, {
       name: "Prayer times",
       importance: Notifications.AndroidImportance.HIGH,
       sound: "default",
       vibrationPattern: [0, 250, 250, 250],
     });
     for (const r of RECITERS) {
-      await Notifications.setNotificationChannelAsync(ALERT_FILE[r.id].replace(/\.wav$/, ""), {
+      await Notifications.setNotificationChannelAsync(adhanChannelId(ALERT_FILE[r.id]), {
         name: `Adhan · ${r.name}`,
         importance: Notifications.AndroidImportance.MAX,
         sound: ALERT_FILE[r.id],

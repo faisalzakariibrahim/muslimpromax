@@ -11,6 +11,11 @@ web-build/
 .env
 .env.local
 *.keystore
+*.jks
+# Google Play service account key for `eas submit` (never commit it)
+/secrets/
+google-play-service-account*.json
+*service-account*.json
 # misc
 .DS_Store
 npm-debug.*
