@@ -27,13 +27,13 @@ export function getSurah(id: number): Surah | undefined {
   return full.find((s) => s.id === id);
 }
 
+/** Only the letters and digits, so "yasin", "ya sin" and "Ya-Sin" all match. Arabic vowel marks are left out too. */
+const plain = (t: string) => t.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
 export function searchSurahs(q: string): SurahMeta[] {
-  const s = q.trim().toLowerCase();
+  const s = plain(q);
   if (!s) return listSurahs();
   return listSurahs().filter(
-    (x) =>
-      x.transliteration.toLowerCase().includes(s) ||
-      x.translation.toLowerCase().includes(s) ||
-      String(x.id) === s
+    (x) => plain(x.transliteration).includes(s) || plain(x.translation).includes(s) || plain(x.name).includes(s) || String(x.id) === s
   );
 }

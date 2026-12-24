@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from "react";
-import { useTopPad } from "@/lib/insets";
-import { useReduceMotion } from "@/lib/motion";
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, Animated, Easing } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { View, Text, Pressable, StyleSheet, ActivityIndicator, Animated, AppState, Easing, Linking, Platform } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImageManipulator from "expo-image-manipulator";
-import * as Location from "expo-location";
 import { router } from "expo-router";
 import { theme } from "@/lib/theme";
+import { ScreenSky } from "@/lib/KaabaSky";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { PRAYER_LABEL } from "@/lib/skin";
 import { fonts } from "@/lib/ui";
+import { cameraHelp, CameraProblem, openWebCamera } from "@/features/verify/camera";
+import { locationHelp } from "@/lib/notice";
+import { whereAmI } from "@/lib/whereAmI";
+import { leave } from "@/lib/leave";
 import { verifyPrayerImage, VerifyError } from "@/features/verify/verifyPrayer";
 import { GlassCard, GlassButton, GradientButton } from "@/lib/glass";
 import { PlusBadge } from "@/features/plus/PlusBadge";
@@ -27,10 +30,9 @@ const RED = theme.colors.danger;
 
 /** The prayer window being credited, if location is available. */
 async function activeWindow(): Promise<Window | null> {
-  const { status } = await Location.requestForegroundPermissionsAsync();
-  if (status !== "granted") return null;
-  const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({}));
-  const times = prayerTimesFor(pos.coords.latitude, pos.coords.longitude, new Date(), await getPrayerConfig());
+  const at = await whereAmI();
+  if (!at) return null;
+  const times = prayerTimesFor(at.lat, at.lng, new Date(), await getPrayerConfig());
   return currentPrayer(times);
 }
 
@@ -86,8 +88,12 @@ async function creditAndCelebrate(win: Window, method: VerifyMethod, verified: b
 }
 
 export default function Verify() {
-  const topPad = useTopPad(72);
-  const [perm, requestPerm] = useCameraPermissions();
+  const [perm, requestPerm, readPerm] = useCameraPermissions();
+  const [problem, setProblem] = useState<CameraProblem | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [ready, setReady] = useState(false);
+  // An old browser may never say whether the camera is allowed: ask instead of waiting.
+  const [waited, setWaited] = useState(false);
   const cam = useRef<CameraView>(null);
   const [phase, setPhase] = useState<Phase>("camera");
   const [reason, setReason] = useState("");
@@ -97,11 +103,50 @@ export default function Verify() {
   const scan = useRef(new Animated.Value(0)).current;
   const [frameH, setFrameH] = useState(0);
 
-  useEffect(() => {
-    activeWindow()
-      .then(setWin)
-      .catch(() => setWin(null));
+  const granted = !!perm?.granted;
+
+  const locate = useCallback(async () => {
+    setWin(undefined);
+    const w = await activeWindow().catch(() => null);
+    setWin(w);
+    return !!w;
   }, []);
+
+  // One question at a time: ask for location once the camera is settled.
+  useEffect(() => {
+    if (granted) locate();
+  }, [granted, locate]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setWaited(true), 2500);
+    return () => clearTimeout(t);
+  }, []);
+
+  // Back from the phone's settings: the camera may be allowed now.
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const sub = AppState.addEventListener("change", (v) => {
+      if (v === "active") readPerm().then((p) => p.granted && setProblem(null)).catch(() => {});
+    });
+    return () => sub.remove();
+  }, [readPerm]);
+
+  const allowCamera = async () => {
+    setAsking(true);
+    try {
+      if (Platform.OS === "web") {
+        const result = await openWebCamera(navigator);
+        if (result !== "ok") return setProblem(result);
+      }
+      const p = await requestPerm();
+      setReady(false);
+      setProblem(p.granted ? null : "blocked");
+    } catch {
+      setProblem("busy");
+    } finally {
+      setAsking(false);
+    }
+  };
 
   // Sweep the scan line while the photo is being checked.
   const reduceMotion = useReduceMotion();
@@ -122,18 +167,40 @@ export default function Verify() {
     return () => loop.stop();
   }, [phase, scan, reduceMotion]);
 
-  if (!perm) return <Center><ActivityIndicator color={GREEN} /></Center>;
-  if (!perm.granted) {
+  if (!perm && !waited) return <Center><ActivityIndicator color={GREEN} /></Center>;
+  if (problem) {
+    const help = cameraHelp(problem, Platform.OS);
     return (
       <Center>
-        <Text style={s.title}>Camera access</Text>
-        <Text style={s.p}>
-          Proof Mode confirms you prayed by looking at your prayer spot. The photo is analyzed and never stored.
-        </Text>
-        <Pressable style={s.btn} onPress={requestPerm} accessibilityRole="button">
-          <Text style={s.btnText}>Allow camera</Text>
+        <ArtClock>
+          <ArtIcon id="proof" size={92} />
+        </ArtClock>
+        <Text style={[s.title, { marginTop: 18 }]} accessibilityLiveRegion="polite">{help.title}</Text>
+        <Text style={s.p}>{help.body}</Text>
+        <GradientButton
+          label={asking ? "Checking…" : help.label}
+          disabled={asking}
+          onPress={help.action === "settings" ? () => Linking.openSettings() : allowCamera}
+          style={{ minWidth: 220 }}
+        />
+        <Pressable style={s.link} onPress={() => leave()} accessibilityRole="button">
+          <Text style={s.linkText}>Use “I prayed” on Today instead</Text>
         </Pressable>
-        <Pressable style={s.link} onPress={() => router.back()} accessibilityRole="button">
+      </Center>
+    );
+  }
+  if (!granted) {
+    return (
+      <Center>
+        <ArtClock>
+          <ArtIcon id="proof" size={92} />
+        </ArtClock>
+        <Text style={[s.title, { marginTop: 18 }]}>Camera access</Text>
+        <Text style={s.p}>
+          Proof Mode sends your photo of your prayer spot to Claude, an AI by Anthropic, to check it. We never save the photo.
+        </Text>
+        <GradientButton label={asking ? "Asking…" : "Allow camera"} disabled={asking} onPress={allowCamera} style={{ minWidth: 220 }} />
+        <Pressable style={s.link} onPress={() => leave()} accessibilityRole="button">
           <Text style={s.linkText}>Not now</Text>
         </Pressable>
       </Center>
@@ -185,15 +252,23 @@ export default function Verify() {
     win === undefined
       ? "Finding the current prayer…"
       : win === null
-        ? "Allow location so we know which prayer to credit"
-        : phase === "checking"
+        ? "We need your location to know which prayer to credit"
+        : !ready
+          ? "Starting the camera…"
+          : phase === "checking"
           ? "Checking your prayer spot…"
-          : `Crediting ${PRAYER_LABEL[win.name]} · photo analyzed, never stored`;
-  const canShoot = !!win && phase === "camera";
+          : `Crediting ${PRAYER_LABEL[win.name]} · checked by AI, never saved by us`;
+  const canShoot = !!win && ready && phase === "camera";
 
   return (
     <View style={[s.wrap, { backgroundColor: "#000" }]}>
-      <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" />
+      <CameraView
+        ref={cam}
+        style={StyleSheet.absoluteFill}
+        facing="back"
+        onCameraReady={() => setReady(true)}
+        onMountError={() => setProblem("busy")}
+      />
       {/* Darken top and bottom so text stays legible over any scene. */}
       <View style={[s.shade, { top: 0, height: "22%", backgroundColor: "rgba(0,0,0,0.4)" }]} pointerEvents="none" />
       <View style={[s.shade, { bottom: 0, height: "38%", backgroundColor: "rgba(0,0,0,0.55)" }]} pointerEvents="none" />
@@ -224,15 +299,19 @@ export default function Verify() {
         </View>
 
         {phase === "fail" ? (
-          <GlassCard style={[s.failCard, offline && { borderColor: "rgba(244,205,126,0.45)" }]} intensity={50}>
+          <GlassCard style={[s.failCard, offline && { borderColor: "rgba(244,205,126,0.45)" }]}>
             <Text style={s.failTitle}>{offline ? "Log it with “I prayed”" : "Let's try again"}</Text>
             <Text style={s.failReason}>{reason}</Text>
             {offline ? (
               <GradientButton label="Use “I prayed”" onPress={useHonor} feedback="success" />
             ) : (
               <View style={{ flexDirection: "row", gap: 8 }}>
-                <GlassButton label="Use “I prayed”" onPress={useHonor} style={{ flex: 1 }} textStyle={{ fontSize: 14 }} />
-                <GradientButton label="Retake" onPress={() => setPhase("camera")} style={{ flex: 1 }} textStyle={{ fontSize: 15 }} />
+                <View style={{ flex: 1 }}>
+                  <GlassButton label="Use “I prayed”" onPress={useHonor} textStyle={{ fontSize: 14 }} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <GradientButton label="Retake" onPress={() => setPhase("camera")} textStyle={{ fontSize: 15 }} />
+                </View>
               </View>
             )}
           </GlassCard>
@@ -244,6 +323,8 @@ export default function Verify() {
                 <ActivityIndicator color={theme.colors.bg} />
                 <Text style={s.checkingText}>Verifying with AI…</Text>
               </View>
+            ) : win === null ? (
+              <GradientButton label="Use my location" onPress={async () => (await locate()) || locationHelp()} style={{ minWidth: 220 }} />
             ) : (
               <Pressable
                 style={({ pressed }) => [s.shutter, !canShoot && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.94 }] }]}
@@ -258,7 +339,7 @@ export default function Verify() {
           </>
         )}
 
-        <Pressable style={s.link} onPress={() => router.back()} accessibilityRole="button">
+        <Pressable style={s.link} onPress={() => leave()} accessibilityRole="button">
           <Text style={[s.linkText, { color: "rgba(245,247,255,0.9)" }]}>Cancel</Text>
         </Pressable>
       </View>
@@ -267,7 +348,10 @@ export default function Verify() {
 }
 
 function Center({ children }: { children: React.ReactNode }) {
-  return <View style={[s.wrap, { alignItems: "center", justifyContent: "center", padding: 28 }]}>{children}</View>;
+  return <View style={[s.wrap, { alignItems: "center", justifyContent: "center", padding: 28 }]}>
+      <ScreenSky />
+      {children}
+    </View>;
 }
 
 const s = StyleSheet.create({
@@ -327,12 +411,8 @@ const s = StyleSheet.create({
   failCard: { width: "100%", gap: 12, borderColor: "rgba(255,122,107,0.45)" },
   failTitle: { fontFamily: fonts.display, fontSize: 20, color: theme.colors.text },
   failReason: { fontSize: 14, lineHeight: 20, color: "rgba(245,247,255,0.8)", marginTop: -8 },
-  half: { flex: 1, borderRadius: 999, padding: 12, alignItems: "center" },
-  halfText: { fontWeight: "700", fontSize: 14 },
   title: { fontFamily: fonts.display, color: theme.colors.text, fontSize: 26, textAlign: "center" },
-  p: { color: theme.colors.textDim, fontSize: 15, textAlign: "center", marginTop: 8, marginBottom: 24, lineHeight: 21 },
-  btn: { backgroundColor: GREEN, borderRadius: 999, paddingVertical: 15, paddingHorizontal: 28, alignItems: "center", minWidth: 220 },
-  btnText: { color: theme.colors.bg, fontWeight: "700", fontSize: 16 },
+  p: { color: theme.colors.textDim, fontSize: 15, textAlign: "center", marginTop: 8, marginBottom: 24, lineHeight: 21, maxWidth: 440 },
   link: { marginTop: 14, padding: 8 },
   linkText: { color: theme.colors.textDim, fontWeight: "600" },
 });

@@ -3,22 +3,17 @@ import { router } from "expo-router";
 import { ContentHeader } from "@/features/content/ContentHeader";
 import { listDuaCategories, listSourcedCollections, sourcedRouteId } from "@/features/content/dua";
 import { theme } from "@/lib/theme";
-import { NightSky } from "@/lib/NightSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard } from "@/lib/glass";
-import { Icon, IconName, Eyebrow } from "@/lib/ui";
+import { duaArt } from "@/features/content/duaArt";
+import type { ToolId } from "@/features/tools/art";
+import { ArtIcon } from "@/features/tools/ArtTile";
+import { Eyebrow } from "@/lib/ui";
 import { PressableScale } from "@/lib/motion";
 
 type Row =
-  | { kind: "sourced"; id: string; title: string; ar: string; n: number; icon: IconName; tint: string }
+  | { kind: "sourced"; id: string; title: string; ar: string; n: number; art: ToolId }
   | { kind: "arabic"; id: string; title: string; ar: string | null; n: number };
-
-const LOOK: Record<string, { icon: IconName; tint: string }> = {
-  "morning-dhikr": { icon: "sparkle", tint: "#F4CD7E" },
-  "evening-dhikr": { icon: "moon", tint: "#A99BFF" },
-  "dhikr-after-salah": { icon: "beads", tint: "#3DDC97" },
-  "daily-dua": { icon: "hands", tint: "#8EC5FF" },
-  "selected-dua": { icon: "book", tint: "#C9A0DC" },
-};
 
 export default function DuaList() {
   const sourced = listSourcedCollections();
@@ -32,7 +27,7 @@ export default function DuaList() {
         title: c.title,
         ar: c.titleAr,
         n: c.items.length,
-        ...(LOOK[c.slug] ?? { icon: "hands" as IconName, tint: theme.colors.gold }),
+        art: duaArt(c.slug),
       })),
     },
     {
@@ -49,12 +44,12 @@ export default function DuaList() {
 
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
-      <ContentHeader title="Dua & Adhkar" subtitle={`${sourced.reduce((n, c) => n + c.items.length, 0)} translated · ${arabic.length} Arabic categories`} />
+      <ScreenSky />
+      <ContentHeader art="dua" title="Dua & Adhkar" subtitle={`${sourced.reduce((n, c) => n + c.items.length, 0)} translated · ${arabic.length} Arabic categories`} />
       <SectionList
         sections={sections}
         keyExtractor={(r) => r.id}
-        contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
+        contentContainerStyle={{ ...theme.column, padding: 16, paddingBottom: 48 }}
         stickySectionHeadersEnabled={false}
         renderSectionHeader={({ section }) => <Eyebrow style={s.section}>{section.title}</Eyebrow>}
         renderItem={({ item }) =>
@@ -65,17 +60,15 @@ export default function DuaList() {
               accessibilityLabel={`${item.title}, ${item.n} du'as with translation`}
               style={{ marginBottom: 10 }}
             >
-              <GlassCard style={s.big} radius={22}>
-                <View style={[s.icon, { backgroundColor: item.tint + "22", borderColor: item.tint + "55" }]}>
-                  <Icon name={item.icon} size={21} color={item.tint} strokeWidth={1.9} />
-                </View>
+              <GlassCard solid style={s.big} radius={22}>
+                <ArtIcon id={item.art} size={48} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={s.bigTitle}>{item.title}</Text>
                   <Text style={s.bigSub} numberOfLines={1}>
                     {item.n} du'as · with English
                   </Text>
                 </View>
-                <Text style={[s.bigAr, { color: item.tint }]}>{item.ar}</Text>
+                <Text style={s.bigAr}>{item.ar}</Text>
               </GlassCard>
             </PressableScale>
           ) : (
@@ -83,13 +76,15 @@ export default function DuaList() {
               onPress={() => router.push(`/dua/${item.id}`)}
               accessibilityRole="button"
               scaleTo={0.98}
-              style={s.row}
+              style={{ marginBottom: 8 }}
             >
-              <View style={{ flex: 1 }}>
-                <Text style={s.title}>{item.title}</Text>
-                {item.ar ? <Text style={s.ar}>{item.ar}</Text> : null}
-              </View>
-              <Text style={s.count}>{item.n}</Text>
+              <GlassCard solid style={s.row} radius={theme.radius.md}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.title}>{item.title}</Text>
+                  {item.ar ? <Text style={s.ar}>{item.ar}</Text> : null}
+                </View>
+                <Text style={s.count}>{item.n}</Text>
+              </GlassCard>
             </PressableScale>
           )
         }
@@ -108,20 +103,10 @@ const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   section: { marginTop: 8, marginBottom: 10 },
   big: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 },
-  icon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1 },
   bigTitle: { color: theme.colors.text, fontSize: 16, fontWeight: "700" },
   bigSub: { color: "rgba(245,247,255,0.6)", fontSize: 12.5 },
-  bigAr: { fontSize: 16, opacity: 0.85 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.11)",
-    borderRadius: theme.radius.md,
-    padding: 15,
-    marginBottom: 8,
-  },
+  bigAr: { fontSize: 16, color: theme.colors.gold },
+  row: { flexDirection: "row", alignItems: "center", padding: 15 },
   title: { color: theme.colors.text, fontSize: 15, fontWeight: "600" },
   ar: { color: theme.colors.gold, fontSize: 15, marginTop: 3, writingDirection: "rtl", textAlign: "right" },
   count: { color: theme.colors.textFaint, fontSize: 13, marginLeft: 10 },

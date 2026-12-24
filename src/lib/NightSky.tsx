@@ -21,17 +21,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import type { PrayerName } from "./prayerTimes";
-import { SKY, STARS, WELCOME_SKY, GradientStop } from "./skin";
+import { SKY, STARS, TONES } from "./skin";
 import { useSvgId } from "./ui";
-import { Skyline } from "./Skyline";
-
-type Mode = PrayerName | "welcome" | "night";
-
-const NIGHT: GradientStop[] = [
-  { offset: 0, color: "#050826" },
-  { offset: 0.5, color: "#0C1342" },
-  { offset: 1, color: "#070B1C" },
-];
 
 function rng(seed: number) {
   return () => {
@@ -177,7 +168,7 @@ function Stars({ stars, max }: { stars: Star[]; max: number }) {
   );
 }
 
-function Orb({ color, size, x, y, dx, dy, period }: { color: string; size: number; x: number; y: number; dx: number; dy: number; period: number }) {
+export function Orb({ color, opacity = 0.55, size, x, y, dx, dy, period }: { color: string; opacity?: number; size: number; x: number; y: number; dx: number; dy: number; period: number }) {
   const id = useSvgId("orb");
   const v = useSharedValue(0);
   const reduce = useReducedMotion();
@@ -194,7 +185,7 @@ function Orb({ color, size, x, y, dx, dy, period }: { color: string; size: numbe
       <Svg width={size} height={size}>
         <Defs>
           <RadialGradient id={id} cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={color} stopOpacity={0.55} />
+            <Stop offset="0" stopColor={color} stopOpacity={opacity} />
             <Stop offset="1" stopColor={color} stopOpacity={0} />
           </RadialGradient>
         </Defs>
@@ -245,16 +236,15 @@ function ShootingStar({ w }: { w: number }) {
   );
 }
 
-export function NightSky({ mode = "night", height, skyline = false }: { mode?: Mode; height?: number; skyline?: boolean }) {
+export function NightSky({ mode, height }: { mode: PrayerName; height?: number }) {
   const win = useWindowDimensions();
   const w = win.width;
   const h = height ?? win.height;
-  const stops = mode === "welcome" ? WELCOME_SKY : mode === "night" ? NIGHT : SKY[mode];
-  const density = mode === "welcome" ? 0.7 : mode === "night" ? 1 : STARS[mode];
+  const stops = SKY[mode];
+  const density = STARS[mode];
   const stars = useMemo(() => makeStars(w, h), [w, h]);
-  const moon = mode === "isha" || mode === "fajr" || mode === "maghrib" || mode === "night" || mode === "welcome";
-  const warm = mode === "maghrib" || mode === "asr" || mode === "fajr" || mode === "welcome";
-  const reduce = useReducedMotion();
+  const moon = mode === "isha" || mode === "fajr" || mode === "maghrib";
+  const warm = mode === "maghrib" || mode === "asr" || mode === "fajr";
 
   return (
     <View style={[StyleSheet.absoluteFill, { height, bottom: height ? undefined : 0 }]} pointerEvents="none">
@@ -264,17 +254,12 @@ export function NightSky({ mode = "night", height, skyline = false }: { mode?: M
         style={StyleSheet.absoluteFill}
       />
       <Orb color={warm ? "#F4A77E" : "#7C6CFF"} size={w * 1.1} x={w * 0.15} y={h * 0.18} dx={40} dy={24} period={14000} />
-      <Orb color="#2BBF84" size={w * 0.9} x={w * 0.95} y={h * 0.42} dx={-36} dy={-30} period={18000} />
+      <Orb color={TONES[mode].accent} size={w * 0.9} x={w * 0.95} y={h * 0.42} dx={-36} dy={-30} period={18000} />
       {density > 0.05 && <Stars stars={stars.slice(0, Math.ceil(stars.length * density))} max={0.6 + density * 0.4} />}
       {moon && <Crescent x={w - 64} y={96} r={14} />}
-      {!reduce && (mode === "isha" || mode === "night") && <ShootingStar w={w} />}
-      {skyline && (
-        <View style={{ position: "absolute", left: 0, right: 0, top: h * 0.74 - (w * 130) / 400 }} pointerEvents="none">
-          <Skyline width={w} opacity={0.8} />
-        </View>
-      )}
+      {mode === "isha" && <ShootingStar w={w} />}
       {/* Fade into the base so content below reads cleanly. */}
-      <LinearGradient colors={["rgba(7,11,28,0)", "#070B1C"]} locations={[0.55, 1]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[`${TONES[mode].base}00`, TONES[mode].base]} locations={[0.55, 1]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }

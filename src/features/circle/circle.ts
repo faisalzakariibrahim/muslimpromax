@@ -38,11 +38,13 @@ export async function createCircle(name: string): Promise<Circle> {
  * can't read circles, so the client can't look the code up itself.
  */
 export async function joinByCode(code: string): Promise<Circle> {
+  const mine = await myCircles().catch(() => [] as Circle[]);
   const { data, error } = await supabase.rpc("join_circle", { code: code.trim() });
-  if (error) throw new Error(error.code === "P0002" ? "Circle not found" : error.message);
-  if (!data) throw new Error("Circle not found");
+  if (error && error.code !== "P0002") throw new Error(error.message);
+  if (error || !data) throw new Error("No circle uses that code. Check it with the person who invited you.");
   const circle = data as Circle;
-  await postToFeed(circle.id, "join", {});
+  // Joining again is harmless, but it shouldn't be announced twice.
+  if (!mine.some((c) => c.id === circle.id)) await postToFeed(circle.id, "join", {});
   return circle;
 }
 

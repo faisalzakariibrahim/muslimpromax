@@ -1,25 +1,25 @@
 /**
- * Night sky glass. Deep midnight base, frosted glass surfaces, mint for
- * success/action and gold for light, streaks and Plus.
+ * Frosted glass over the Kaaba. The prayer's own colours live in tone.ts;
+ * fills here are plain see-through white or black, so they take on whatever
+ * colour is behind them. Gold is for light, streaks and Plus; mint means done.
  */
 export const theme = {
   colors: {
-    bg: "#070B1C",
-    surface: "#10173A",
-    surface2: "#1B2450",
-    primary: "#3DDC97", // mint: actions, done states
-    primaryDark: "#070B1C",
+    /** Near-black: text on light buttons, and what shows before a screen paints. */
+    bg: "#070A12",
+    surface2: "rgba(255,255,255,0.13)",
+    /** Text boxes and wells. */
+    field: "rgba(0,0,0,0.28)",
+    primary: "#3DDC97", // mint: done states only
     gold: "#F4CD7E", // light, streaks, highlights
-    violet: "#A99BFF",
     text: "#F5F7FF",
-    textDim: "rgba(245,247,255,0.68)",
-    textFaint: "rgba(245,247,255,0.58)",
+    textDim: "rgba(245,247,255,0.72)",
+    textFaint: "rgba(245,247,255,0.45)",
     danger: "#FF7A6B",
-    glass: "rgba(255,255,255,0.06)",
-    glassStrong: "rgba(255,255,255,0.1)",
-    glassBorder: "rgba(255,255,255,0.12)",
-    glassHighlight: "rgba(255,255,255,0.28)",
+    glassBorder: "rgba(255,255,255,0.2)",
   },
+  /** Keeps a page readable on wide screens. */
+  column: { width: "100%", maxWidth: 760, alignSelf: "center" } as const,
   radius: { sm: 12, md: 18, lg: 26, pill: 999 },
   space: (n: number) => n * 4,
 };

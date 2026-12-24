@@ -4,7 +4,9 @@ import { useLocalSearchParams } from "expo-router";
 import { ContentHeader } from "@/features/content/ContentHeader";
 import { getSurah } from "@/features/content/quran";
 import { theme } from "@/lib/theme";
-import { NightSky } from "@/lib/NightSky";
+import { AccentText } from "@/lib/ui";
+import { ScreenSky } from "@/lib/KaabaSky";
+import { GlassCard } from "@/lib/glass";
 
 export default function SurahReader() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -13,8 +15,8 @@ export default function SurahReader() {
   if (!surah) {
     return (
       <View style={s.wrap}>
-        <NightSky mode="night" />
-        <ContentHeader title="Surah" />
+        <ScreenSky />
+        <ContentHeader art="quran" title="Surah" />
         <Text style={s.missing}>Surah not found.</Text>
       </View>
     );
@@ -25,28 +27,25 @@ export default function SurahReader() {
 
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
-      <ContentHeader title={surah.transliteration} subtitle={`${surah.translation} · ${surah.total} ayahs`} />
+      <ScreenSky />
+      <ContentHeader art="quran" title={surah.transliteration} subtitle={`${surah.translation} · ${surah.total} ayahs`} />
       <FlatList
         data={surah.verses}
         keyExtractor={(v) => String(v.id)}
-        contentContainerStyle={{ padding: 16 }}
+        contentContainerStyle={{ ...theme.column, padding: 16 }}
         ListHeaderComponent={
           showBasmala ? (
             <Text style={s.basmala} accessibilityLanguage="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
           ) : undefined
         }
         renderItem={({ item }) => (
-          <View style={s.ayah}>
-            <Text style={s.ayahLabel} accessibilityRole="header">
-              Ayah {item.id}
-            </Text>
-            <Text style={s.ar} accessibilityLanguage="ar">
-              {item.ar} <Text style={s.ayahNum} accessible={false}>﴿{item.id}﴾</Text>
+          <GlassCard solid style={s.ayah} radius={theme.radius.md}>
+            <Text style={s.ar}>
+              {item.ar} <AccentText style={s.ayahNum}>﴿{item.id}﴾</AccentText>
             </Text>
             <Text style={s.tr}>{item.tr}</Text>
             <Text style={s.en}>{item.en}</Text>
-          </View>
+          </GlassCard>
         )}
       />
     </View>
@@ -59,9 +58,9 @@ const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   missing: { color: theme.colors.textDim, padding: 24 },
   basmala: { color: theme.colors.gold, fontSize: 24, textAlign: "center", marginBottom: 20, writingDirection: "rtl", lineHeight: 44 },
-  ayah: { backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)", borderRadius: theme.radius.md, padding: 16, marginBottom: 10 },
+  ayah: { marginBottom: 10 },
   ar: { color: theme.colors.text, fontSize: 24, lineHeight: 46, textAlign: "right", writingDirection: "rtl" },
-  ayahNum: { color: theme.colors.primary, fontSize: 16 },
+  ayahNum: { fontSize: 16 },
   tr: { color: theme.colors.gold, fontSize: 14, marginTop: 12, fontStyle: "italic", lineHeight: 20 },
   en: { color: theme.colors.textDim, fontSize: 15, marginTop: 8, lineHeight: 22 },
 });

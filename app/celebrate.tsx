@@ -1,3 +1,5 @@
+import { FEATURES } from "@/lib/features";
+import { leave } from "@/lib/leave";
 import { useEffect, useState } from "react";
 import { useTopPad } from "@/lib/insets";
 import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
@@ -6,7 +8,9 @@ import * as Haptics from "expo-haptics";
 import { theme } from "@/lib/theme";
 import { PRAYERS, PrayerName } from "@/lib/prayerTimes";
 import { PRAYER_AR, PRAYER_LABEL } from "@/lib/skin";
-import { SkyGradient, TilePattern, Toggle, fonts } from "@/lib/ui";
+import { TilePattern, Toggle, fonts } from "@/lib/ui";
+import { ScreenSky } from "@/lib/KaabaSky";
+import { GradientButton } from "@/lib/glass";
 import { NoorLantern } from "@/features/companion/NoorLantern";
 import { sharePrayer, PrayerStatus } from "@/features/prayer/prayerLog";
 import { newBadge, seenBadges } from "@/features/prayer/milestones";
@@ -23,12 +27,6 @@ import { supabase } from "@/lib/supabase";
  * Logging callers pass share:false to logPrayer; this screen posts to the
  * circle on "Alhamdulillah" if the Share toggle is on.
  */
-const SKY = [
-  { offset: 0, color: "#1A1F4E" },
-  { offset: 0.45, color: theme.colors.surface },
-  { offset: 0.8, color: theme.colors.bg },
-  { offset: 1, color: theme.colors.bg },
-];
 
 export default function Celebrate() {
   const topPad = useTopPad(80);
@@ -72,7 +70,7 @@ export default function Celebrate() {
     if (badge) return router.replace({ pathname: "/milestone", params: { days: String(badge.days) } });
 
     if (then) then();
-    else router.back();
+    else leave();
   };
 
   const title = `${PRAYER_LABEL[prayer]}, ${verified ? "verified" : status === "on_time" ? "on time" : "logged"}`;
@@ -84,7 +82,7 @@ export default function Celebrate() {
 
   return (
     <View style={s.wrap}>
-      <SkyGradient stops={SKY} style={StyleSheet.absoluteFill} />
+      <ScreenSky />
       <TilePattern opacity={0.08} />
 
       <ScrollView contentContainerStyle={[s.top, { paddingTop: topPad }]} bounces={false}>
@@ -99,7 +97,7 @@ export default function Celebrate() {
               {gain > 0 ? `+${gain} Noor` : "Noor at full light"}
             </Text>
           </View>
-          {verified && (
+          {verified && FEATURES.appLocking && (
             <View style={[s.pill, s.greenPill]}>
               <Text style={[s.pillText, { color: theme.colors.primary, fontWeight: "700" }]}>Apps unlocked</Text>
             </View>
@@ -138,14 +136,7 @@ export default function Celebrate() {
             <Toggle value={share} onPress={() => setShare((v) => !v)} accessibilityLabel="Share with your circle" />
           </View>
         )}
-        <Pressable
-          style={({ pressed }) => [s.primary, pressed && s.pressed]}
-          onPress={() => finish()}
-          disabled={leaving}
-          accessibilityRole="button"
-        >
-          <Text style={s.primaryText}>Alhamdulillah</Text>
-        </Pressable>
+        <GradientButton label="Alhamdulillah" onPress={() => finish()} disabled={leaving} />
         <Pressable
           style={s.goldBtn}
           onPress={() => finish(() => router.replace("/tasbih"))}
@@ -173,7 +164,7 @@ export default function Celebrate() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  top: { flexGrow: 1, alignItems: "center", paddingTop: 80, paddingHorizontal: 28, gap: 6 },
+  top: { flexGrow: 1, alignItems: "center", paddingTop: 80, paddingBottom: 16, paddingHorizontal: 28, gap: 6 },
   ar: { fontSize: 32, color: theme.colors.gold, marginTop: 10, lineHeight: 44 },
   title: { fontFamily: fonts.display, fontSize: 36, lineHeight: 40, color: theme.colors.text, textAlign: "center" },
   sub: { fontSize: 15, color: "rgba(245,247,255,0.78)", textAlign: "center", maxWidth: 280 },
@@ -194,22 +185,19 @@ const s = StyleSheet.create({
   },
   dotLabel: { fontSize: 11, color: "rgba(245,247,255,0.7)" },
 
-  bottom: { paddingHorizontal: 20, paddingBottom: 40, gap: 10 },
+  bottom: { ...theme.column, maxWidth: 520, paddingHorizontal: 20, paddingBottom: 40, gap: 10 },
   shareRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "rgba(16,23,58,0.75)",
+    backgroundColor: theme.colors.field,
     borderWidth: 1,
-    borderColor: "rgba(245,247,255,0.1)",
+    borderColor: theme.colors.glassBorder,
     borderRadius: 20,
     paddingVertical: 12,
     paddingHorizontal: 14,
   },
   shareText: { flex: 1, fontSize: 14, color: "rgba(245,247,255,0.88)" },
-  primary: { backgroundColor: theme.colors.primary, borderRadius: 999, padding: 17, alignItems: "center" },
-  primaryText: { color: theme.colors.bg, fontWeight: "700", fontSize: 17 },
-  pressed: { transform: [{ scale: 0.98 }] },
   goldBtn: {
     backgroundColor: "rgba(244,205,126,0.1)",
     borderWidth: 1,

@@ -27,3 +27,29 @@ export function planDay(
   }
   return out;
 }
+
+/** An iPhone keeps only the soonest 64 alerts per app; leave room for the reopen note. */
+export const MAX_ALERTS = 60;
+
+/** As many days of alerts as fit, soonest first, so they keep coming if the app stays closed. */
+export function planDays(
+  timesFor: (day: Date) => Record<PrayerName, Date>,
+  now: Date,
+  reminderMinutes: number,
+  max = MAX_ALERTS
+): PlannedNote[] {
+  const out: PlannedNote[] = [];
+  for (let d = 0; out.length < max && d < 30; d++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, 12);
+    out.push(...planDay(timesFor(day), now, reminderMinutes));
+  }
+  out.length = Math.min(out.length, max);
+  if (out[out.length - 1]?.kind === "reminder") out.pop();
+  return out;
+}
+
+/** When to ask the person to open the app, so the next batch of alerts gets set. */
+export function renewAt(plan: PlannedNote[]): Date | null {
+  const last = plan[plan.length - 1];
+  return last ? new Date(last.at.getTime() + 30 * 60_000) : null;
+}

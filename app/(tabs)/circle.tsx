@@ -1,13 +1,14 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
-import { useTopPad } from "@/lib/insets";
-import { View, Text, Pressable, StyleSheet, ScrollView, TextInput, Alert, Share } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { theme } from "@/lib/theme";
+import { useTone } from "@/lib/tone";
 import { MARKS, PRAYER_LABEL } from "@/lib/skin";
 import { Eyebrow, Icon, fonts } from "@/lib/ui";
-import { LinearGradient } from "expo-linear-gradient";
 import Animated, { FadeInDown, FadeOutDown, ZoomIn } from "react-native-reanimated";
-import { NightSky } from "@/lib/NightSky";
-import { GlassButton, GlassCard, GradientButton } from "@/lib/glass";
+import { ScreenSky } from "@/lib/KaabaSky";
+import { GlassCard } from "@/lib/glass";
+import { Sheet } from "@/lib/Sheet";
 import { Appear, PressableScale, haptic } from "@/lib/motion";
 import { supabase } from "@/lib/supabase";
 import {
@@ -15,8 +16,6 @@ import {
   LeaderRow,
   FeedItem,
   myCircles,
-  createCircle,
-  joinByCode,
   leaderboard,
   getFeed,
   subscribeFeed,
@@ -29,6 +28,12 @@ import {
   removeReaction,
   subscribeReactions,
 } from "@/features/circle/circle";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
+import { AddCircle } from "@/features/circle/AddCircle";
+import { InviteSheet } from "@/features/circle/InviteSheet";
+import { MemberSheet, Member } from "@/features/circle/MemberSheet";
+import { CircleOptions } from "@/features/circle/CircleOptions";
+import { myHidden } from "@/features/circle/safety";
 
 /** Days the whole circle needs to pray on time for this week's challenge. */
 const CHALLENGE_NEED = 5;
@@ -82,14 +87,19 @@ function weekStart(d = new Date()): Date {
 }
 
 export default function CircleTab() {
-  const topPad = useTopPad(64);
+  const tone = useTone();
   const [circles, setCircles] = useState<Circle[]>([]);
   const [active, setActive] = useState<Circle | null>(null);
   const [board, setBoard] = useState<LeaderRow[]>([]);
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [me, setMe] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [code, setCode] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [options, setOptions] = useState(false);
+  const [member, setMember] = useState<Member | null>(null);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const { id: openId } = useLocalSearchParams<{ id?: string }>();
   const [reactions, setReactions] = useState<ReactionRow[]>([]);
   const [nudged, setNudged] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<string | null>(null);
@@ -104,11 +114,13 @@ export default function CircleTab() {
   const refresh = useCallback(async () => {
     const cs = await myCircles().catch(() => []);
     setCircles(cs);
-    setActive((a) => a ?? cs[0] ?? null);
-  }, []);
+    setActive((a) => cs.find((c) => c.id === openId) ?? cs.find((c) => c.id === a?.id) ?? cs[0] ?? null);
+    setLoaded(true);
+  }, [openId]);
 
   useEffect(() => {
     refresh();
+    myHidden().then(setHidden);
     supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
     return () => clearTimeout(toastTimer.current);
   }, [refresh]);
@@ -155,34 +167,24 @@ export default function CircleTab() {
     }
   };
 
-  const create = async () => {
-    if (!name.trim()) return;
-    try {
-      const c = await createCircle(name.trim());
-      setName("");
-      setActive(c);
-      refresh();
-    } catch (e: any) {
-      Alert.alert("Error", e.message);
-    }
-  };
-  const join = async () => {
-    try {
-      const c = await joinByCode(code.trim());
-      setCode("");
-      setActive(c);
-      refresh();
-    } catch (e: any) {
-      Alert.alert("Couldn't join", e.message);
-    }
+  const added = (c: Circle) => {
+    setAdding(false);
+    setCircles((cs) => [c, ...cs.filter((x) => x.id !== c.id)]);
+    setActive(c);
+    flash(`You're in ${c.name}`);
   };
 
-  const shareCode = () => {
-    if (!active) return;
-    Share.share({
-      message: `Join my Prayer Circle "${active.name}" on MuslimProMax. Invite code: ${active.invite_code}`,
-    }).catch(() => {});
+  const left = () => {
+    const rest = circles.filter((c) => c.id !== active?.id);
+    setOptions(false);
+    flash(`You left ${active?.name}`);
+    setCircles(rest);
+    setActive(rest[0] ?? null);
+    setBoard([]);
+    setFeed([]);
   };
+  const people = board.filter((r) => !hidden.includes(r.user_id));
+  const posts = feed.filter((f) => !hidden.includes(f.user_id));
 
   const sendNudge = async (row: LeaderRow) => {
     if (!active || nudged[row.user_id]) return;
@@ -190,57 +192,34 @@ export default function CircleTab() {
       await nudge(active.id, row.display_name ?? row.username);
       setNudged((n) => ({ ...n, [row.user_id]: true }));
       flash(`Gentle nudge sent to ${row.display_name ?? row.username}`);
-    } catch (e: any) {
-      Alert.alert("Couldn't nudge", e.message);
+    } catch {
+      flash("Couldn't send the nudge. Try again.");
     }
   };
 
   /* ---------------------------------------------------------- empty state */
+  if (!loaded) {
+    return (
+      <View style={s.wrap}>
+        <ScreenSky />
+      </View>
+    );
+  }
   if (!circles.length) {
     return (
       <View style={s.wrap}>
-      <NightSky mode="night" />
-      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} keyboardShouldPersistTaps="handled">
+      <ScreenSky />
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <Appear i={0}>
-          <View style={s.emptyHero}>
-            {["#F4CD7E", "#8EC5FF", "#C9A0DC", "#3DDC97"].map((c, i) => (
-              <View key={c} style={[s.emptyFace, { backgroundColor: c, marginLeft: i ? -14 : 0, zIndex: 4 - i }]} />
-            ))}
-          </View>
+          <ArtClock>
+            <ArtIcon id="circle" size={84} />
+          </ArtClock>
         </Appear>
         <Text style={s.h1}>Prayer Circle</Text>
         <Text style={s.p}>
-          Pray together, stay accountable. Start a circle with family or friends, or join one with a code.
+          Pray together, stay accountable. Start a circle with family or friends, or join one with an invite.
         </Text>
-        <Appear i={1}>
-        <GlassCard style={{ gap: 12 }}>
-          <Text style={s.cardTitle}>Start a circle</Text>
-          <TextInput
-            style={s.input}
-            placeholder="Circle name"
-            placeholderTextColor="rgba(245,247,255,0.4)"
-            value={name}
-            onChangeText={setName}
-            accessibilityLabel="Circle name"
-          />
-          <GradientButton label="Create circle" onPress={create} />
-        </GlassCard>
-        </Appear>
-        <Appear i={2}>
-        <GlassCard style={{ gap: 12 }}>
-          <Text style={s.cardTitle}>Join with a code</Text>
-          <TextInput
-            style={[s.input, { letterSpacing: 3 }]}
-            placeholder="6-letter invite code"
-            autoCapitalize="characters"
-            placeholderTextColor="rgba(245,247,255,0.4)"
-            value={code}
-            onChangeText={setCode}
-            accessibilityLabel="Invite code"
-          />
-          <GlassButton label="Join circle" onPress={join} />
-        </GlassCard>
-        </Appear>
+        <AddCircle onAdded={added} />
       </ScrollView>
       </View>
     );
@@ -265,11 +244,14 @@ export default function CircleTab() {
 
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
-      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} showsVerticalScrollIndicator={false}>
+      <ScreenSky />
+      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
-        <View style={s.between}>
-          <View style={{ flex: 1, paddingRight: 12 }}>
+        <View style={[s.between, { gap: 12 }]}>
+          <ArtClock>
+            <ArtIcon id="circle" size={52} />
+          </ArtClock>
+          <View style={{ flex: 1 }}>
             <Text style={s.kicker}>PRAYER CIRCLE</Text>
             <Text style={s.h1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {active?.name ?? "Circle"}
@@ -277,9 +259,9 @@ export default function CircleTab() {
           </View>
           {active && (
             <PressableScale
-              onPress={shareCode}
+              onPress={() => setInviting(true)}
               accessibilityRole="button"
-              accessibilityLabel={`Share invite code ${active.invite_code}`}
+              accessibilityLabel={`Invite people, code ${active.invite_code}`}
             >
               <GlassCard radius={18} style={s.codeChip} tint="rgba(244,205,126,0.08)">
                 <Text style={s.codeLabel}>INVITE</Text>
@@ -290,9 +272,8 @@ export default function CircleTab() {
         </View>
         </Appear>
 
-        {circles.length > 1 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {circles.map((c) => {
+          {circles.length > 1 && circles.map((c) => {
             const on = active?.id === c.id;
             return (
               <PressableScale
@@ -300,20 +281,23 @@ export default function CircleTab() {
                 onPress={() => setActive(c)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
-                style={[s.tab, on ? { backgroundColor: theme.colors.primary } : s.tabOff]}
+                style={[s.tab, on ? { backgroundColor: tone.accent } : s.tabOff]}
               >
                 <Text style={[s.tabText, { color: on ? theme.colors.bg : theme.colors.text }]}>{c.name}</Text>
               </PressableScale>
             );
           })}
+          <PressableScale onPress={() => setOptions(true)} accessibilityRole="button" style={[s.tab, s.tabOff]}>
+            <Text style={[s.tabText, { color: theme.colors.text }]}>Circle options</Text>
+          </PressableScale>
+          <PressableScale onPress={() => setAdding(true)} accessibilityRole="button" style={[s.tab, s.tabOff]}>
+            <Text style={[s.tabText, { color: tone.accent }]}>+ Join or create another</Text>
+          </PressableScale>
         </ScrollView>
-        )}
 
         {/* This week's challenge */}
         <Appear i={1}>
-        <View style={s.challenge}>
-          <LinearGradient colors={["#2B2470", "#1C3A6A", "#17595A"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-          <LinearGradient colors={["rgba(255,255,255,0.14)", "rgba(255,255,255,0)"]} locations={[0, 0.5]} style={StyleSheet.absoluteFill} />
+        <GlassCard style={s.challenge} tint="rgba(244,205,126,0.08)">
           <View style={s.between}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={s.chEyebrow}>This week's challenge</Text>
@@ -355,7 +339,7 @@ export default function CircleTab() {
             })}
           </View>
           <Text style={s.chNote}>{chNote}</Text>
-        </View>
+        </GlassCard>
         </Appear>
 
         {/* Leaderboard */}
@@ -366,11 +350,11 @@ export default function CircleTab() {
           </Text>
         </View>
         <GlassCard padded={false} style={s.board}>
-          {board.map((r, i) => {
+          {people.map((r, i) => {
             const isMe = r.user_id === me;
             const first = i === 0;
             return (
-              <View key={r.user_id} style={[s.boardRow, i === board.length - 1 && { borderBottomWidth: 0 }]}>
+              <View key={r.user_id} style={[s.boardRow, i === people.length - 1 && { borderBottomWidth: 0 }]}>
                 <View style={[s.medal, { backgroundColor: first ? theme.colors.gold : i === 1 ? "#C9D3E6" : i === 2 ? "#D9A47A" : "rgba(255,255,255,0.1)" }]}>
                   <Text style={[s.medalText, { color: i < 3 ? theme.colors.bg : theme.colors.text }]}>{i + 1}</Text>
                 </View>
@@ -378,7 +362,7 @@ export default function CircleTab() {
                   <Text
                     style={[
                       s.boardName,
-                      { fontWeight: isMe ? "800" : "600", color: isMe ? theme.colors.primary : theme.colors.text },
+                      { fontWeight: isMe ? "800" : "600", color: isMe ? tone.accent : theme.colors.text },
                     ]}
                   >
                     {isMe ? "You" : r.display_name ?? r.username}
@@ -399,6 +383,21 @@ export default function CircleTab() {
                   </PressableScale>
                 )}
                 <Text style={s.pts}>{r.noor_score}</Text>
+                {isMe ? (
+                  <View style={s.dots} />
+                ) : (
+                  <Pressable
+                    onPress={() => setMember({ id: r.user_id, name: r.display_name ?? r.username })}
+                    hitSlop={{ top: 12, bottom: 12, left: 4, right: 12 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Hide or report ${r.display_name ?? r.username}`}
+                    style={s.dots}
+                  >
+                    {[0, 1, 2].map((d) => (
+                      <View key={d} style={s.dot} />
+                    ))}
+                  </Pressable>
+                )}
               </View>
             );
           })}
@@ -407,8 +406,8 @@ export default function CircleTab() {
         {/* Activity */}
         <Eyebrow>Activity</Eyebrow>
         <View style={{ gap: 10 }}>
-          {feed.length === 0 && <Text style={s.faint}>Quiet so far. Log a prayer and your circle will see it.</Text>}
-          {feed.slice(0, FEED_SHOWN).map((f, idx) => {
+          {posts.length === 0 && <Text style={s.faint}>Quiet so far. Log a prayer and your circle will see it.</Text>}
+          {posts.slice(0, FEED_SHOWN).map((f, idx) => {
             const who = f.user_id === me ? "You" : f.profiles?.display_name ?? f.profiles?.username ?? "Someone";
             const r = reactionFor(f.kind);
             const t = tally[f.id];
@@ -442,7 +441,7 @@ export default function CircleTab() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
                     accessibilityLabel={`${r === "ameen" ? "Ameen" : "MashaAllah"}${t?.count ? `, ${t.count}` : ""}`}
-                    style={[s.react, { backgroundColor: on ? theme.colors.primary : "rgba(244,205,126,0.12)" }]}
+                    style={[s.react, { backgroundColor: on ? tone.accent : "rgba(244,205,126,0.12)" }]}
                   >
                     <Animated.Text
                       key={on ? "on" : "off"}
@@ -461,6 +460,35 @@ export default function CircleTab() {
         </View>
       </ScrollView>
 
+      {active && <InviteSheet circle={active} visible={inviting} onClose={() => setInviting(false)} />}
+      {active && (
+        <MemberSheet
+          circleId={active.id}
+          member={member}
+          onClose={() => setMember(null)}
+          onDone={(message, nowHidden) => {
+            if (nowHidden && member) setHidden((h) => [...h, member.id]);
+            setMember(null);
+            flash(message);
+          }}
+        />
+      )}
+      {active && (
+        <CircleOptions
+          circle={active}
+          mine={active.owner_id === me}
+          others={board.filter((r) => r.user_id !== me).length}
+          hidden={board.filter((r) => hidden.includes(r.user_id)).map((r) => ({ id: r.user_id, name: r.display_name ?? r.username }))}
+          visible={options}
+          onClose={() => setOptions(false)}
+          onUnhide={(id) => setHidden((h) => h.filter((x) => x !== id))}
+          onLeft={left}
+        />
+      )}
+      <Sheet visible={adding} title="Add a circle" onClose={() => setAdding(false)}>
+        <AddCircle onAdded={added} />
+      </Sheet>
+
       {toast && (
         <Animated.View entering={FadeInDown.springify().damping(16)} exiting={FadeOutDown.duration(200)} style={s.toastWrap} pointerEvents="none">
           <GlassCard radius={999} style={{ paddingVertical: 12, paddingHorizontal: 18 }} tint="rgba(255,255,255,0.12)">
@@ -474,29 +502,12 @@ export default function CircleTab() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  content: { paddingHorizontal: 18, paddingTop: 64, paddingBottom: 130, gap: 14 },
-  kicker: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.6, color: "rgba(245,247,255,0.55)" },
+  content: { ...theme.column, paddingHorizontal: 18, paddingTop: 64, paddingBottom: 130, gap: 14 },
+  kicker: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.6, color: theme.colors.gold },
   h1: { fontFamily: fonts.display, fontSize: 34, lineHeight: 40, color: theme.colors.text },
-  emptyHero: { flexDirection: "row", marginTop: 10, marginBottom: 4 },
-  emptyFace: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: "#0B1030" },
   p: { color: "rgba(245,247,255,0.7)", fontSize: 14, lineHeight: 20 },
   faint: { fontSize: 12, color: "rgba(245,247,255,0.55)" },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-
-  card: { backgroundColor: theme.colors.surface, borderRadius: 24, padding: 16 },
-  cardTitle: { fontWeight: "700", color: theme.colors.text, fontSize: 16 },
-  input: {
-    backgroundColor: "rgba(255,255,255,0.06)",
-    color: theme.colors.text,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
-    padding: 14,
-    fontSize: 16,
-  },
-  btn: { backgroundColor: theme.colors.primary, borderRadius: 999, padding: 14, alignItems: "center" },
-  btnGhost: { backgroundColor: theme.colors.surface2 },
-  btnText: { color: theme.colors.bg, fontWeight: "700" },
 
   codeChip: { paddingVertical: 8, paddingHorizontal: 14, alignItems: "center", borderColor: "rgba(244,205,126,0.35)" },
   codeLabel: { fontSize: 11, fontWeight: "800", letterSpacing: 1.2, color: "rgba(244,205,126,0.9)" },
@@ -506,12 +517,9 @@ const s = StyleSheet.create({
   tabText: { fontWeight: "600", fontSize: 14 },
 
   challenge: {
-    overflow: "hidden",
-    borderRadius: 26,
     padding: 18,
     gap: 12,
-    borderWidth: 1,
-    borderColor: "rgba(61,220,151,0.3)",
+    borderColor: "rgba(244,205,126,0.35)",
   },
   chEyebrow: { fontSize: 12, textTransform: "uppercase", letterSpacing: 1, color: theme.colors.gold },
   chTitle: { fontFamily: fonts.display, fontSize: 24, color: theme.colors.text },
@@ -537,8 +545,10 @@ const s = StyleSheet.create({
   medalText: { fontWeight: "800", fontSize: 13 },
   boardName: { fontSize: 15 },
   boardStreak: { fontSize: 12, color: "rgba(245,247,255,0.55)" },
-  pts: { fontFamily: fonts.display, fontSize: 18, width: 44, textAlign: "right", color: theme.colors.text },
-  nudge: { backgroundColor: "rgba(61,220,151,0.14)", borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
+  dots: { width: 14, height: 28, alignItems: "center", justifyContent: "center", gap: 3 },
+  dot: { width: 3.5, height: 3.5, borderRadius: 2, backgroundColor: "rgba(245,247,255,0.6)" },
+  pts: { fontFamily: fonts.display, fontSize: 18, width: 34, textAlign: "right", color: theme.colors.text },
+  nudge: { backgroundColor: theme.colors.surface2, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
   nudgeText: { fontSize: 13, fontWeight: "600", color: theme.colors.text },
 
   feedRow: {

@@ -3,13 +3,17 @@
  * minute adjustments, adhan per prayer, reciters, and a comparison with the
  * AlAdhan API. Everything is stored on the device.
  */
+import { leave } from "@/lib/leave";
 import { useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
-import * as Location from "expo-location";
+import { whereAmI } from "@/lib/whereAmI";
+import { placeAt } from "@/features/prayer/country";
 import { theme } from "@/lib/theme";
-import { fonts, Eyebrow, Toggle, Icon } from "@/lib/ui";
-import { NightSky } from "@/lib/NightSky";
+import { useTone } from "@/lib/tone";
+import { AccentText, fonts, Eyebrow, Toggle, Icon } from "@/lib/ui";
+import { ScreenSky } from "@/lib/KaabaSky";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
 import { GlassCard, GlassButton } from "@/lib/glass";
 import { haptic, PressableScale } from "@/lib/motion";
 import { clockTime, PRAYER_LABEL } from "@/lib/skin";
@@ -33,6 +37,7 @@ import { armForToday } from "@/features/blocking/salahFocus";
 const METHODS = Object.keys(METHOD_LABEL) as MethodKey[];
 
 export default function PrayerSettingsScreen() {
+  const tone = useTone();
   const s = usePrayerSettings();
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [place, setPlace] = useState<string | null>(null);
@@ -46,21 +51,14 @@ export default function PrayerSettingsScreen() {
   useEffect(() => {
     // Find where the user is (asks once if needed); the country drives the automatic settings.
     (async () => {
-      const { granted } = await Location.requestForegroundPermissionsAsync();
-      if (!granted) return;
-      const p =
-        (await Location.getLastKnownPositionAsync()) ??
-        (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
-      if (!p) return;
-      const { latitude, longitude } = p.coords;
-      setCoords({ lat: latitude, lng: longitude });
-      const [g] = await Location.reverseGeocodeAsync({ latitude, longitude }).catch(() => []);
+      const at = await whereAmI();
+      if (!at) return;
+      setCoords(at);
+      const g = await placeAt(at);
       if (g) {
-        const city = g.city ?? g.subregion ?? g.region ?? null;
-        setPlace(city ?? g.country ?? null);
-        if (city && (await getPrayerSettings()).city !== city) setPrayerSettings({ city });
-        if (g.isoCountryCode && (await getPrayerSettings()).country !== g.isoCountryCode) {
-          setPrayerSettings({ country: g.isoCountryCode });
+        if (g.city) setPlace([g.city, g.countryName].filter(Boolean).join(", "));
+        if (g.country && (await getPrayerSettings()).country !== g.country) {
+          setPrayerSettings({ country: g.country });
         }
       }
     })().catch(() => {});
@@ -114,19 +112,21 @@ export default function PrayerSettingsScreen() {
 
   return (
     <View style={st.wrap}>
-      <NightSky mode="night" />
+      <ScreenSky />
+      <ArtClock>
       <ScrollView contentContainerStyle={st.content} showsVerticalScrollIndicator={false}>
         <View style={st.header}>
+          <ArtIcon id="salat" size={44} />
           <Text style={st.title}>Prayer times & adhan</Text>
-          <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
-            <Text style={st.close}>Done</Text>
+          <Pressable onPress={() => leave()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
+            <AccentText style={st.close}>Done</AccentText>
           </Pressable>
         </View>
 
-        <GlassCard style={st.auto} tint="rgba(61,220,151,0.08)">
+        <GlassCard style={st.auto} tint="rgba(255,255,255,0.05)">
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Icon name="location" size={16} color={theme.colors.primary} strokeWidth={2} />
-            <Text style={st.autoTitle}>Automatic for {place ?? s.city ?? "your location"}</Text>
+            <Icon name="location" size={16} color={tone.accent} strokeWidth={2} />
+            <Text style={st.autoTitle}>Automatic for {place ?? (s.country ? s.country : "your location")}</Text>
           </View>
           <Text style={st.autoLine}>Method · {METHOD_LABEL[effectiveMethod(s)]}{s.method === "auto" ? "" : " (you chose)"}</Text>
           <Text style={st.autoLine}>
@@ -164,10 +164,10 @@ export default function PrayerSettingsScreen() {
                     accessibilityState={{ selected: on }}
                     style={st.methodRow}
                   >
-                    <Text style={[st.methodText, on && { color: theme.colors.primary }]}>
+                    <Text style={[st.methodText, on && { color: tone.accent }]}>
                       {m === "auto" ? `Automatic (by country) · ${METHOD_LABEL[recommendedMethod(s.country)]}` : METHOD_LABEL[m]}
                     </Text>
-                    {on && <Text style={st.check}>✓</Text>}
+                    {on && <AccentText style={st.check}>✓</AccentText>}
                   </PressableScale>
                 );
               })}
@@ -207,6 +207,7 @@ export default function PrayerSettingsScreen() {
             };
             return (
               <View key={p} style={[st.row, i > 0 && st.border]}>
+                <ArtIcon id={p} size={38} />
                 <View style={{ flex: 1 }}>
                   <Text style={st.rowTitle}>{PRAYER_LABEL[p]}</Text>
                   <Text style={st.rowSub}>{times ? clockTime(times[p]) : "Allow location to preview"}</Text>
@@ -227,6 +228,7 @@ export default function PrayerSettingsScreen() {
         <GlassCard padded={false}>
           {PRAYERS.map((p, i) => (
             <View key={p} style={[st.row, i > 0 && st.border]}>
+              <ArtIcon id={p} size={38} />
               <Text style={[st.rowTitle, { flex: 1 }]}>{PRAYER_LABEL[p]}</Text>
               <Toggle
                 value={s.adhan[p]}
@@ -308,6 +310,7 @@ export default function PrayerSettingsScreen() {
           <Text style={st.creditsText}>Credits & licenses</Text>
         </Pressable>
       </ScrollView>
+      </ArtClock>
     </View>
   );
 }
@@ -329,10 +332,11 @@ function ReciterRow({
   onPreview: () => void;
   border: boolean;
 }) {
+  const tone = useTone();
   return (
     <View style={[st.row, border && st.border]}>
       <Pressable onPress={onSelect} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10 }} accessibilityRole="radio" accessibilityState={{ selected }}>
-        <View style={[st.radio, selected && st.radioOn]} />
+        <View style={[st.radio, selected && { borderColor: tone.accent, backgroundColor: tone.accent }]} />
         <View style={{ flex: 1 }}>
           <Text style={st.rowTitle}>{name}</Text>
           <Text style={st.rowSub}>{note}</Text>
@@ -347,12 +351,12 @@ function ReciterRow({
 
 const st = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  content: { paddingHorizontal: 18, paddingTop: 28, paddingBottom: 60, gap: 8 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 },
-  title: { fontFamily: fonts.display, fontSize: 28, color: theme.colors.text, flex: 1 },
-  close: { color: theme.colors.primary, fontWeight: "700", fontSize: 16 },
+  content: { ...theme.column, paddingHorizontal: 18, paddingTop: 28, paddingBottom: 60, gap: 8 },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 6 },
+  title: { fontFamily: fonts.display, fontSize: 25, lineHeight: 29, color: theme.colors.text, flex: 1 },
+  close: { fontWeight: "700", fontSize: 16 },
   eyebrow: { marginTop: 14, marginBottom: 4 },
-  auto: { gap: 6, borderColor: "rgba(61,220,151,0.35)" },
+  auto: { gap: 6 },
   autoTitle: { color: theme.colors.text, fontWeight: "700", fontSize: 15, flex: 1 },
   autoLine: { color: "rgba(245,247,255,0.8)", fontSize: 13.5 },
   autoNote: { color: "rgba(245,247,255,0.6)", fontSize: 12, marginTop: 2 },
@@ -365,13 +369,12 @@ const st = StyleSheet.create({
   methods: { paddingHorizontal: 8, paddingBottom: 8 },
   methodRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, paddingHorizontal: 10, borderRadius: 12 },
   methodText: { flex: 1, color: theme.colors.text, fontSize: 14 },
-  check: { color: theme.colors.primary, fontWeight: "900" },
+  check: { fontWeight: "900" },
   stepBtn: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.08)" },
   stepText: { color: theme.colors.text, fontSize: 18, fontWeight: "600" },
   stepVal: { width: 34, textAlign: "center", color: theme.colors.text, fontWeight: "700", fontVariant: ["tabular-nums"] },
   hint: { color: "rgba(245,247,255,0.6)", fontSize: 12, lineHeight: 17, paddingHorizontal: 16, paddingBottom: 14 },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: "rgba(245,247,255,0.35)" },
-  radioOn: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
   play: {
     width: 38,
     height: 38,

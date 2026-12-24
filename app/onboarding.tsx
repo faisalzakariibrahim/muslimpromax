@@ -1,3 +1,4 @@
+import { notice } from "@/lib/notice";
 import { useEffect, useState } from "react";
 import { useTopPad } from "@/lib/insets";
 import {
@@ -6,7 +7,6 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -15,11 +15,15 @@ import { router } from "expo-router";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { theme } from "@/lib/theme";
+import { useTone } from "@/lib/tone";
+import { FEATURES } from "@/lib/features";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
 import { MARKS } from "@/lib/skin";
-import { Icon, IconName, fonts } from "@/lib/ui";
-import { NightSky } from "@/lib/NightSky";
+import { fonts } from "@/lib/ui";
+import { ScreenSky } from "@/lib/KaabaSky";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
+import type { ToolId } from "@/features/tools/art";
 import { GlassCard, GradientButton } from "@/lib/glass";
 import { Appear, Breathe, PressableScale, haptic } from "@/lib/motion";
 import Animated, { FadeInRight, FadeOutLeft, ZoomIn, LinearTransition } from "react-native-reanimated";
@@ -33,32 +37,31 @@ import { schedulePrayerNotifications } from "@/features/notifications/prayerNoti
 type PermKey = "st" | "notif" | "loc";
 type PermState = "idle" | "granted" | "declined" | "unavailable";
 
-const PERMS: { key: PermKey; title: string; why: string; icon: IconName; tint: string }[] = [
+const ALL_PERMS: { key: PermKey; title: string; why: string; art: ToolId }[] = [
   {
     key: "st",
     title: "Screen Time",
     why: "Locks apps during salah. Apple never tells us which.",
-    icon: "focus",
-    tint: theme.colors.primary,
+    art: "focus",
   },
   {
     key: "notif",
     title: "Notifications",
     why: "Prayer-time reminders and a gentle nudge to verify.",
-    icon: "bell",
-    tint: theme.colors.gold,
+    art: "bell",
   },
   {
     key: "loc",
     title: "Location",
-    why: "Accurate prayer times and Qibla. Never shared.",
-    icon: "location",
-    tint: theme.colors.text,
+    why: "Accurate prayer times and Qibla. Your circle never sees it.",
+    art: "mosques",
   },
 ];
+// A website can't send prayer alerts, so it doesn't ask to.
+const PERMS = ALL_PERMS.filter((p) => (FEATURES.appLocking || p.key !== "st") && (Platform.OS !== "web" || p.key !== "notif"));
 
 export default function Onboarding() {
-  const topPad = useTopPad(78);
+  const tone = useTone();
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [mark, setMark] = useState(0);
@@ -102,7 +105,7 @@ export default function Onboarding() {
   const goPerms = () => {
     if (!name.trim()) {
       haptic("warning");
-      return Alert.alert("Add your name", "Add a name your circle will see.");
+      return notice("Add your name", "Add a name your circle will see.");
     }
     setStep(1);
   };
@@ -125,12 +128,13 @@ export default function Onboarding() {
       }
       setOnboarded(true);
       router.replace("/(tabs)");
-      // Prepare the spoken alerts in the background, then reschedule with them.
+      // Set the alerts now; once the spoken ones are ready, set them again with those.
+      schedulePrayerNotifications().catch(() => {});
       ensureVoiceClips()
         .then((ok) => (ok ? schedulePrayerNotifications() : 0))
         .catch(() => {});
     } catch (e: any) {
-      Alert.alert("Could not save", e.message);
+      notice("Could not save", e.message);
     } finally {
       setBusy(false);
     }
@@ -142,7 +146,7 @@ export default function Onboarding() {
   if (step === 2) {
     return (
       <View style={[s.wrap, s.doneWrap]}>
-        <NightSky mode="night" />
+        <ScreenSky />
         <Animated.View entering={ZoomIn.springify().damping(14)}>
           <Breathe amount={0.05} period={3600}>
             <NoorLantern state={{ glow: 1 }} size={220} rays />
@@ -155,7 +159,7 @@ export default function Onboarding() {
         </Appear>
         <Appear i={3}>
           <Text style={s.doneSub}>
-            Keep your Noor bright: pray on time, scroll less. Start a Prayer Circle with family to stay accountable together.
+            Keep your Noor bright: {FEATURES.appLocking ? "pray on time, scroll less" : "pray on time"}. Start a Prayer Circle with family to stay accountable together.
           </Text>
         </Appear>
         <Appear i={4} style={{ alignSelf: "stretch", marginTop: 24 }}>
@@ -167,11 +171,11 @@ export default function Onboarding() {
 
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <NightSky mode="welcome" />
-      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} keyboardShouldPersistTaps="handled">
+      <ScreenSky />
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <View style={s.dots} accessibilityLabel={`Step ${step + 1} of 3`}>
           {[0, 1, 2].map((i) => (
-            <Animated.View layout={LinearTransition.springify().damping(16)} key={i} style={[s.dot, i === step && s.dotActive, i < step && s.dotDone]} />
+            <Animated.View layout={LinearTransition.springify().damping(16)} key={i} style={[s.dot, i <= step && { backgroundColor: tone.accent }, i === step && s.dotActive, i < step && s.dotDone]} />
           ))}
         </View>
 
@@ -211,14 +215,14 @@ export default function Onboarding() {
               ))}
             </View>
             <Text style={s.label}>Who should call you to prayer?</Text>
-            <VoicePicker />
-            <Text style={s.fine}>Your alerts will say: “As-salamu alaykum, {name.trim() || "…"}. It's time for Dhuhr.”</Text>
+            <VoicePicker sample />
+            <Text style={s.fine}>▶ plays a sample. Your own alerts will say: “As-salamu alaykum, {name.trim() || "…"}. It's time for Dhuhr.” Then the adhan plays. ElevenLabs, a voice service, uses your name to make them.</Text>
           </Animated.View>
         )}
 
         {step === 1 && (
           <Animated.View key="perms" entering={FadeInRight.duration(380)} style={[s.body, { gap: 12 }]}>
-            <Text style={s.h1}>Three quick permissions</Text>
+            <Text style={s.h1}>{["One quick permission", "Two quick permissions", "Three quick permissions"][PERMS.length - 1]}</Text>
             <Text style={s.p}>We ask only for what each feature needs, and explain why first.</Text>
             {PERMS.map((p, idx) => {
               const st = perms[p.key];
@@ -227,9 +231,9 @@ export default function Onboarding() {
               return (
                 <Appear key={p.key} i={idx + 1}>
                 <GlassCard style={[s.perm, granted && { borderColor: "rgba(61,220,151,0.45)" }]} radius={22}>
-                  <View style={[s.permIcon, { backgroundColor: String(p.tint) + "1F" }]}>
-                    <Icon name={p.icon} color={p.tint} size={20} />
-                  </View>
+                  <ArtClock>
+                    <ArtIcon id={p.art} size={46} />
+                  </ArtClock>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={s.permTitle}>{p.title}</Text>
                     <Text style={s.permWhy}>
@@ -275,12 +279,12 @@ export default function Onboarding() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  content: { flexGrow: 1, paddingTop: 78, paddingHorizontal: 26, paddingBottom: 40 },
+  content: { ...theme.column, maxWidth: 560, flexGrow: 1, paddingTop: 78, paddingHorizontal: 26, paddingBottom: 40 },
   body: { flex: 1, gap: 14, marginTop: 30 },
   dots: { flexDirection: "row", gap: 8, justifyContent: "center" },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.surface2 },
-  dotActive: { width: 26, backgroundColor: theme.colors.primary },
-  dotDone: { backgroundColor: "rgba(61,220,151,0.5)" },
+  dotActive: { width: 26 },
+  dotDone: { opacity: 0.55 },
   preview: {
     width: 84,
     height: 84,
@@ -301,10 +305,10 @@ const s = StyleSheet.create({
   label: { fontSize: 14, color: "rgba(245,247,255,0.7)", textAlign: "center", marginTop: 12 },
   fine: { fontSize: 12, color: "rgba(245,247,255,0.55)", textAlign: "center", marginTop: 4 },
   input: {
-    backgroundColor: "rgba(255,255,255,0.07)",
+    backgroundColor: theme.colors.field,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.16)",
+    borderColor: theme.colors.glassBorder,
     padding: 17,
     fontSize: 18,
     textAlign: "center",
@@ -321,22 +325,11 @@ const s = StyleSheet.create({
     gap: 12,
     padding: 14,
   },
-  permIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   permTitle: { fontWeight: "700", color: theme.colors.text, fontSize: 15 },
   permWhy: { fontSize: 12, lineHeight: 16, color: "rgba(245,247,255,0.68)" },
   allow: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, minWidth: 44, alignItems: "center" },
   allowText: { fontWeight: "700", fontSize: 14 },
 
-  btn: { backgroundColor: theme.colors.primary, borderRadius: 999, padding: 17, alignItems: "center", marginTop: 24 },
-  btnText: { color: theme.colors.bg, fontWeight: "700", fontSize: 17 },
-  disabled: { opacity: 0.6 },
-  pressed: { transform: [{ scale: 0.98 }] },
 
   doneWrap: { alignItems: "center", justifyContent: "center", paddingHorizontal: 28, paddingBottom: 40, gap: 10 },
   doneTitle: { fontFamily: fonts.display, fontSize: 34, color: theme.colors.text, textAlign: "center", marginTop: 10 },

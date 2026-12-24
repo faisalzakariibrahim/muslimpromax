@@ -2,12 +2,14 @@ import { useMemo, useState } from "react";
 import { View, Text, StyleSheet, FlatList } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { ContentHeader } from "@/features/content/ContentHeader";
+import { duaArt } from "@/features/content/duaArt";
 import { getDuaCategory, getSourcedCollection, SourcedDua } from "@/features/content/dua";
 import Animated, { FadeIn, LinearTransition, ZoomIn } from "react-native-reanimated";
 import { GlassCard } from "@/lib/glass";
 import { PressableScale, haptic } from "@/lib/motion";
 import { theme } from "@/lib/theme";
-import { NightSky } from "@/lib/NightSky";
+import { AccentText } from "@/lib/ui";
+import { ScreenSky } from "@/lib/KaabaSky";
 
 export default function DuaCategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -17,12 +19,12 @@ export default function DuaCategoryScreen() {
   if (sourced) {
     return (
       <View style={s.wrap}>
-        <NightSky mode="night" />
-        <ContentHeader title={sourced.title} subtitle={`\u200E${sourced.items.length} du'as · ${sourced.titleAr}`} />
+        <ScreenSky />
+        <ContentHeader art={duaArt(sourced.slug)} title={sourced.title} subtitle={`\u200E${sourced.items.length} du'as · ${sourced.titleAr}`} />
         <FlatList
           data={sourced.items}
           keyExtractor={(_, i) => String(i)}
-          contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
+          contentContainerStyle={{ ...theme.column, padding: 16, paddingBottom: 48 }}
           renderItem={({ item, index }) => <SourcedCard dua={item} index={index} />}
           ListHeaderComponent={<Text style={s.hint}>Tap a du'a for its source and benefit.</Text>}
         />
@@ -33,8 +35,8 @@ export default function DuaCategoryScreen() {
   if (!cat) {
     return (
       <View style={s.wrap}>
-        <NightSky mode="night" />
-        <ContentHeader title="Dua" />
+        <ScreenSky />
+        <ContentHeader art="dua" title="Dua" />
         <Text style={s.missing}>Category not found.</Text>
       </View>
     );
@@ -42,21 +44,21 @@ export default function DuaCategoryScreen() {
 
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
-      <ContentHeader title={cat.titleEn ?? cat.title} subtitle={cat.titleEn ? cat.title : undefined} />
+      <ScreenSky />
+      <ContentHeader art="dua" title={cat.titleEn ?? cat.title} subtitle={cat.titleEn ? cat.title : undefined} />
       <FlatList
         data={cat.items}
         keyExtractor={(_, i) => String(i)}
-        contentContainerStyle={{ padding: 16 }}
+        contentContainerStyle={{ ...theme.column, padding: 16 }}
         renderItem={({ item, index }) => (
-          <View style={s.card}>
+          <GlassCard solid style={s.card} radius={theme.radius.md}>
             <View style={[s.head, { marginBottom: 10 }]}>
-              <Text style={s.idx}>{index + 1}</Text>
+              <AccentText style={s.idx}>{index + 1}</AccentText>
               {item.count > 1 ? <Text style={s.count}>×{item.count}</Text> : null}
             </View>
             <Text style={s.ar}>{item.ar}</Text>
             {item.note ? <Text style={s.note}>{item.note}</Text> : null}
-          </View>
+          </GlassCard>
         )}
       />
     </View>
@@ -83,9 +85,9 @@ function SourcedCard({ dua, index }: { dua: SourcedDua; index: number }) {
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${dua.title}. ${open ? "Hide" : "Show"} source and benefit`}
       >
-        <GlassCard style={[{ gap: 12 }, done && { borderColor: "rgba(61,220,151,0.45)" }]}>
+        <GlassCard solid style={[{ gap: 12 }, done && { borderColor: "rgba(61,220,151,0.45)" }]}>
           <View style={s.head}>
-            <Text style={s.idx}>{index + 1}</Text>
+            <AccentText style={s.idx}>{index + 1}</AccentText>
             <Text style={s.duaTitle} numberOfLines={2}>
               {dua.title}
             </Text>
@@ -116,7 +118,7 @@ function SourcedCard({ dua, index }: { dua: SourcedDua; index: number }) {
           <Text style={s.en}>{dua.en}</Text>
           {open && (
             <Animated.View entering={FadeIn.duration(260)} style={s.details}>
-              {dua.notes ? <Text style={s.detailNote}>{dua.notes}</Text> : null}
+              {dua.notes ? <AccentText style={s.detailNote}>{dua.notes}</AccentText> : null}
               {dua.benefit ? (
                 <>
                   <Text style={s.detailLabel}>BENEFIT</Text>
@@ -140,9 +142,9 @@ function SourcedCard({ dua, index }: { dua: SourcedDua; index: number }) {
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   missing: { color: theme.colors.textDim, padding: 24 },
-  card: { backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)", borderRadius: theme.radius.md, padding: 16, marginBottom: 10 },
+  card: { marginBottom: 10 },
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  idx: { color: theme.colors.primary, fontWeight: "700", fontSize: 13 },
+  idx: { fontWeight: "700", fontSize: 13 },
   count: { color: theme.colors.gold, fontSize: 13, fontWeight: "700" },
   ar: { color: theme.colors.text, fontSize: 22, lineHeight: 44, textAlign: "right", writingDirection: "rtl" },
   hint: { color: theme.colors.textFaint, fontSize: 12.5, textAlign: "center", marginBottom: 12 },
@@ -162,8 +164,8 @@ const s = StyleSheet.create({
   counterDone: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   counterText: { color: theme.colors.gold, fontWeight: "800", fontSize: 13, fontVariant: ["tabular-nums"] },
   details: { gap: 4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.14)" },
-  detailNote: { color: theme.colors.primary, fontSize: 13, fontWeight: "700", marginBottom: 6 },
-  detailLabel: { color: "rgba(245,247,255,0.6)", fontSize: 11, fontWeight: "800", letterSpacing: 1.2, marginTop: 6 },
+  detailNote: { fontSize: 13, fontWeight: "700", marginBottom: 6 },
+  detailLabel: { color: theme.colors.gold, fontSize: 10.5, fontWeight: "800", letterSpacing: 1.4, marginTop: 6 },
   detailText: { color: "rgba(245,247,255,0.8)", fontSize: 13, lineHeight: 19 },
   note: { color: theme.colors.textDim, fontSize: 13, marginTop: 12, lineHeight: 19, writingDirection: "rtl", textAlign: "right" },
 });

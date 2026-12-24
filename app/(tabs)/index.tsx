@@ -1,6 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { useTopPad } from "@/lib/insets";
-import { View, Text, StyleSheet, Alert, LayoutChangeEvent } from "react-native";
+import { View, Text, StyleSheet, LayoutChangeEvent } from "react-native";
 import Animated, {
   FadeInDown,
   FadeOutDown,
@@ -12,13 +11,17 @@ import Animated, {
   Extrapolation,
 } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
-import * as Location from "expo-location";
+import { locationHelp, notice } from "@/lib/notice";
+import { whereAmI } from "@/lib/whereAmI";
+import { placeAt } from "@/features/prayer/country";
 import { router, useFocusEffect } from "expo-router";
 import Svg, { G, Path, Line, Circle as SvgCircle, Text as SvgText, Defs, LinearGradient as SvgLinear, RadialGradient, Stop } from "react-native-svg";
 import { theme } from "@/lib/theme";
-import { PRAYERS, PrayerName, currentPrayer } from "@/lib/prayerTimes";
+import { setToneTimes, useTone } from "@/lib/tone";
+import { PRAYERS, PrayerName, currentPrayer, qiblaDirection } from "@/lib/prayerTimes";
+import { norm } from "@/features/qibla/qibla";
 import { prayerTimesWithFallback } from "@/lib/aladhan";
-import { schedulePrayerNotifications } from "@/features/notifications/prayerNotifications";
+import { schedulePrayerNotifications, syncPause } from "@/features/notifications/prayerNotifications";
 import { getPrayerSettings, setPrayerSettings, toConfig, usePrayerSettings } from "@/features/prayer/prayerSettings";
 import {
   PRAYER_LABEL,
@@ -35,16 +38,19 @@ import {
   hijriLabel,
   rowState,
 } from "@/lib/skin";
-import { Eyebrow, Icon, IconName, fonts, useSvgId } from "@/lib/ui";
-import { NightSky } from "@/lib/NightSky";
+import { Eyebrow, Icon, fonts, useSvgId } from "@/lib/ui";
+import { ArtButton, ArtClock, ArtIcon } from "@/features/tools/ArtTile";
+import type { ToolId } from "@/features/tools/art";
+import { KaabaSky } from "@/lib/KaabaSky";
 import { PlusBadge } from "@/features/plus/PlusBadge";
-import { GlassCard } from "@/lib/glass";
-import { Appear, Breathe, PressableScale, Pulse, haptic, useReduceMotion } from "@/lib/motion";
+import { GlassCard, GradientButton } from "@/lib/glass";
+import { Appear, Breathe, PressableScale, Pulse, haptic } from "@/lib/motion";
 import { computeNoor } from "@/features/companion/noor";
 import { NoorLantern } from "@/features/companion/NoorLantern";
 import { readShieldCounters } from "@/features/blocking/salahFocus";
 import { logPrayer, todaysPrayers, recomputeStreak } from "@/features/prayer/prayerLog";
 import { myCircles } from "@/features/circle/circle";
+import { FEATURES } from "@/lib/features";
 import { supabase } from "@/lib/supabase";
 import ScreenTime from "@modules/screen-time";
 import { getAppPrefs } from "@/features/settings/appPrefs";
@@ -70,6 +76,7 @@ export default function Today() {
   const [source, setSource] = useState<"device" | "aladhan">("device");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const settings = usePrayerSettings();
+  const tone = useTone();
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const flash = (msg: string) => {
@@ -79,23 +86,19 @@ export default function Today() {
   };
 
   const load = useCallback(async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status === "granted") {
-      const pos =
-        (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({}));
-      const { latitude: lat, longitude: lng } = pos.coords;
-      setCoords({ lat, lng });
+    const at = await whereAmI();
+    if (at) {
+      const { lat, lng } = at;
+      setCoords(at);
       // City + country (on-device geocoder); the country picks the "automatic" method.
-      Location.reverseGeocodeAsync({ latitude: lat, longitude: lng })
-        .then(async ([g]) => {
+      placeAt(at)
+        .then(async (g) => {
           if (!g) return;
-          setPlace([g.city ?? g.subregion ?? g.region, g.isoCountryCode].filter(Boolean).join(", "));
+          if (g.city) setPlace([g.city, g.country].filter(Boolean).join(", "));
           const cur = await getPrayerSettings();
-          const city = g.city ?? g.subregion ?? g.region ?? null;
-          if (city && cur.city !== city) await setPrayerSettings({ city });
-          if (g.isoCountryCode && cur.country !== g.isoCountryCode) {
+          if (g.country && cur.country !== g.country) {
             // New country (first run or travel): automatic rules change, so re-plan alerts.
-            await setPrayerSettings({ country: g.isoCountryCode });
+            await setPrayerSettings({ country: g.country });
             schedulePrayerNotifications().catch(() => {});
           }
         })
@@ -103,6 +106,7 @@ export default function Today() {
       const r = await prayerTimesWithFallback(lat, lng, new Date(), toConfig(await getPrayerSettings()));
       if (r) {
         setTimes(r.times);
+        setToneTimes(r.times);
         setSource(r.source);
       }
     }
@@ -120,13 +124,23 @@ export default function Today() {
         .eq("id", u.user.id)
         .single();
       setName(prof?.display_name ?? "");
-      setPaused(!!prof?.period_pause);
       if (prof?.mark_color) setMarkColor(prof.mark_color);
     }
+    await syncPause()
+      .then(setPaused)
+      .catch(() => {});
     const circles = await myCircles().catch(() => []);
     setCircleName(circles[0]?.name ?? null);
     setRamadan((await getAppPrefs()).ramadan);
   }, []);
+
+  const [locating, setLocating] = useState(false);
+  const allowLocation = async () => {
+    setLocating(true);
+    if (await whereAmI()) await load();
+    else locationHelp();
+    setLocating(false);
+  };
 
   // Reload whenever Today regains focus (e.g. back from a celebration or Proof Mode).
   useFocusEffect(
@@ -141,6 +155,7 @@ export default function Today() {
     prayerTimesWithFallback(coords.lat, coords.lng, new Date(), toConfig(settings)).then((r) => {
       if (r) {
         setTimes(r.times);
+        setToneTimes(r.times);
         setSource(r.source);
       }
     });
@@ -201,7 +216,7 @@ export default function Today() {
         },
       });
     } catch (e: any) {
-      Alert.alert("Could not log prayer", e.message);
+      notice("Could not log prayer", e.message);
     }
   };
 
@@ -255,19 +270,22 @@ export default function Today() {
   }));
 
   const done = values.length;
-  const tools: { icon: IconName; label: string; href: string; tint: string; plus?: boolean }[] = [
-    { icon: "proof", label: "Proof", href: "/verify", tint: "#F4CD7E", plus: true },
-    { icon: "beads", label: "Tasbih", href: "/tasbih", tint: "#3DDC97" },
-    { icon: "compass", label: "Qibla", href: "/qibla", tint: "#A99BFF" },
-    { icon: "book", label: "Qur'an", href: "/quran", tint: "#8EC5FF" },
+  const tools: { id: ToolId; label: string; href: string; plus?: boolean }[] = [
+    { id: "proof", label: "Proof", href: "/verify", plus: true },
+    { id: "tasbih", label: "Tasbih", href: "/tasbih" },
+    { id: "qibla", label: "Qibla", href: "/qibla" },
+    { id: "quran", label: "Qur'an", href: "/quran" },
   ];
+  const bearing = coords ? Math.round(norm(qiblaDirection(coords.lat, coords.lng))) : null;
 
   return (
     <View style={s.wrap}>
-      <Animated.View style={[StyleSheet.absoluteFill, skyStyle]}>
-        <NightSky mode={cur} skyline />
+      {/* Taller than the screen, so nothing shows underneath as it drifts up. */}
+      <Animated.View style={[StyleSheet.absoluteFill, { bottom: -80 }, skyStyle]}>
+        <KaabaSky />
       </Animated.View>
 
+      <ArtClock>
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -352,7 +370,7 @@ export default function Today() {
 
         {ramadan && times && (
           <Appear i={2}>
-            <GlassCard tint="rgba(169,155,255,0.12)" style={s.ramadan}>
+            <GlassCard tint="rgba(244,205,126,0.08)" style={s.ramadan}>
               <View style={{ gap: 2 }}>
                 <Text style={s.ramadanAr}>رمضان كريم</Text>
                 <Text style={s.ramadanLabel}>
@@ -393,13 +411,14 @@ export default function Today() {
             </View>
             <View style={s.track}>
               <LinearGradient
-                colors={["#3DDC97", "#F4CD7E"]}
+                colors={[tone.accent, theme.colors.gold]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={[s.trackFill, { width: `${Math.round(windowPct * 100)}%` }]}
               />
             </View>
             <DayArc logged={logged} sun={sun} />
+            {FEATURES.appLocking && (
             <PressableScale
               onPress={() => router.navigate("/focus")}
               accessibilityRole="button"
@@ -410,6 +429,7 @@ export default function Today() {
               <Text style={[s.focusNote, { color: blocked && !paused ? theme.colors.primary : theme.colors.gold }]}>{focusNote}</Text>
               <Icon name="chevron" size={12} color="rgba(245,247,255,0.5)" strokeWidth={2} />
             </PressableScale>
+            )}
           </GlassCard>
         </Appear>
 
@@ -417,21 +437,16 @@ export default function Today() {
         <Appear i={3}>
           <View style={s.tools}>
             {tools.map((t) => (
-              <PressableScale
-                key={t.label}
+              <ArtButton
+                key={t.id}
+                id={t.id}
+                label={t.label}
+                size={72}
+                bearing={t.id === "qibla" ? bearing : undefined}
+                badge={t.plus && <PlusBadge small />}
                 onPress={() => router.push(t.href as any)}
-                accessibilityRole="button"
-                accessibilityLabel={t.label}
-                outerStyle={{ flex: 1 }}
-              >
-                <GlassCard style={s.tool} padded={false} radius={22}>
-                  <View style={[s.toolIcon, { backgroundColor: t.tint + "26", borderColor: t.tint + "55" }]}>
-                    <Icon name={t.icon} size={21} color={t.tint} strokeWidth={1.9} />
-                  </View>
-                  <Text style={s.toolLabel}>{t.label}</Text>
-                  {t.plus && <PlusBadge small style={{ position: "absolute", top: 8, right: 8 }} />}
-                </GlassCard>
-              </PressableScale>
+                style={{ flex: 1 }}
+              />
             ))}
           </View>
         </Appear>
@@ -440,11 +455,12 @@ export default function Today() {
           <Eyebrow style={{ marginTop: 8, marginBottom: 8 }}>Today's prayers</Eyebrow>
           {!times && (
             <GlassCard>
-              <Text style={s.hint}>Allow location for accurate prayer times. They never leave your phone.</Text>
+              <Text style={s.hint}>Allow location for accurate prayer times. Your location is used only for prayer times and the Qibla.</Text>
+              <GradientButton label={locating ? "Finding you…" : "Allow location"} disabled={locating} onPress={allowLocation} style={{ marginTop: 12 }} />
             </GlassCard>
           )}
           {times && (
-            <GlassCard padded={false} style={{ paddingVertical: 4 }}>
+            <GlassCard padded={false} style={{ overflow: "hidden" }}>
               {PRAYERS.map((p, i) => {
                 const l = logged[p];
                 const started = now >= times[p];
@@ -461,22 +477,14 @@ export default function Today() {
                     accessibilityLabel={`${PRAYER_LABEL[p]} at ${clockTime(times[p])}. ${st.label || "Not started"}`}
                     style={[s.row, i > 0 && s.rowBorder, live && s.rowLive, !started && !isNext && { opacity: 0.6 }]}
                   >
-                    <View
-                      style={[
-                        s.dot,
-                        {
-                          borderColor: l ? theme.colors.primary : live ? theme.colors.primary : "rgba(245,247,255,0.25)",
-                        },
-                      ]}
-                    >
+                    <View>
+                      <ArtIcon id={p} size={44} />
                       {l ? (
-                        <Animated.View entering={ZoomIn.springify().damping(12)} style={[s.dotFill, l.verified && { backgroundColor: theme.colors.gold }]}>
+                        <Animated.View entering={ZoomIn.springify().damping(12)} style={[s.mark, l.verified && { backgroundColor: theme.colors.gold }]}>
                           <Text style={s.check}>✓</Text>
                         </Animated.View>
                       ) : live ? (
-                        <Pulse from={0.2} period={1600}>
-                          <View style={s.livePip} />
-                        </Pulse>
+                        <Pulse from={0.35} period={1600} style={[s.livePip, { backgroundColor: tone.accent }]} />
                       ) : null}
                     </View>
                     <View style={{ flex: 1 }}>
@@ -485,7 +493,7 @@ export default function Today() {
                     </View>
                     <Text style={s.rowTime}>{clockTime(times[p])}</Text>
                     {live ? (
-                      <View style={s.logPill}>
+                      <View style={[s.logPill, { backgroundColor: tone.accent }]}>
                         <Text style={s.logPillText}>Log</Text>
                       </View>
                     ) : (
@@ -501,21 +509,18 @@ export default function Today() {
         {/* Circle teaser */}
         <Appear i={5}>
           <PressableScale onPress={() => router.navigate("/circle")} accessibilityRole="button" accessibilityLabel="Open Prayer Circle">
-            <GlassCard style={s.circleCard} tint="rgba(61,220,151,0.06)">
-              <View style={{ flexDirection: "row" }}>
-                {["#F4CD7E", "#8EC5FF", "#C9A0DC"].map((c, i) => (
-                  <View key={c} style={[s.face, { backgroundColor: c, marginLeft: i ? -10 : 0 }]} />
-                ))}
-              </View>
+            <GlassCard style={s.circleCard}>
+              <ArtIcon id="circle" size={48} />
               <View style={{ flex: 1 }}>
                 <Text style={s.circleTitle}>{circleName ?? "Pray together"}</Text>
                 <Text style={s.circleText}>{circleName ? "See who's prayed and cheer them on" : "Start a Prayer Circle with friends"}</Text>
               </View>
-              <Icon name="chevron" size={16} color={theme.colors.primary} strokeWidth={2.2} />
+              <Icon name="chevron" size={16} color={tone.accent} strokeWidth={2.2} />
             </GlassCard>
           </PressableScale>
         </Appear>
       </Animated.ScrollView>
+      </ArtClock>
 
       {toast && (
         <Animated.View entering={FadeInDown.springify().damping(16)} exiting={FadeOutDown.duration(200)} style={s.toastWrap} pointerEvents="none">
@@ -553,19 +558,20 @@ function CountUp({ value, style }: { value: number; style: any }) {
 /** The day arc with the five prayers and the sun, scaled to the card width. */
 function DayArc({ logged, sun }: { logged: Logged; sun: { x: number; y: number } | null }) {
   const [w, setW] = useState(0);
+  const { accent } = useTone();
   const arcId = useSvgId("arc");
   const sunId = useSvgId("sun");
   const k = w / 350;
   return (
-    <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={{ height: w ? 108 * k : 108, marginTop: 6 }}>
+    <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={{ width: "100%", maxWidth: 460, alignSelf: "center", height: w ? 108 * k : 108, marginTop: 6 }}>
       {!!w && (
         <>
           <Svg width={w} height={108 * k} viewBox="0 0 350 108">
             <Defs>
               <SvgLinear id={arcId} x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor="#A99BFF" stopOpacity={0.7} />
+                <Stop offset="0" stopColor={accent} stopOpacity={0.7} />
                 <Stop offset="0.5" stopColor="#F4CD7E" stopOpacity={0.8} />
-                <Stop offset="1" stopColor="#A99BFF" stopOpacity={0.7} />
+                <Stop offset="1" stopColor={accent} stopOpacity={0.7} />
               </SvgLinear>
             </Defs>
             <Path d={ARC_PATH} fill="none" stroke={`url(#${arcId})`} strokeWidth={1.6} strokeDasharray="2 6" strokeLinecap="round" />
@@ -579,11 +585,11 @@ function DayArc({ logged, sun }: { logged: Logged; sun: { x: number; y: number }
                     cx={d.x}
                     cy={d.y}
                     r={5}
-                    fill={isDone ? theme.colors.primary : "#0B1030"}
+                    fill={isDone ? theme.colors.primary : theme.colors.bg}
                     stroke={isDone ? theme.colors.primary : "rgba(245,247,255,0.5)"}
                     strokeWidth={1.5}
                   />
-                  <SvgText x={d.x} y={d.labelY} fontSize={11} fontWeight="600" fill="rgba(245,247,255,0.72)" textAnchor="middle">
+                  <SvgText x={d.x} y={d.labelY} fontSize={10} fontWeight="600" fontFamily="sans-serif" fill="rgba(245,247,255,0.7)" textAnchor="middle">
                     {PRAYER_LABEL[d.name]}
                   </SvgText>
                 </G>
@@ -621,7 +627,7 @@ function SvgRadial({ id }: { id: string }) {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  content: { paddingHorizontal: 18, paddingTop: 58, paddingBottom: 130, gap: 12 },
+  content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 18, paddingTop: 58, paddingBottom: 130, gap: 12 },
 
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   date: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.4, color: "rgba(245,247,255,0.6)" },
@@ -656,23 +662,22 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: "rgba(255,255,255,0.07)",
+    backgroundColor: theme.colors.field,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
+    borderColor: theme.colors.glassBorder,
   },
-  statGold: { backgroundColor: "rgba(244,205,126,0.1)", borderColor: "rgba(244,205,126,0.35)" },
+  statGold: { borderColor: "rgba(244,205,126,0.35)" },
   statText: { fontSize: 13, fontWeight: "700", color: theme.colors.text },
   miniDots: { flexDirection: "row", gap: 3 },
   miniDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(245,247,255,0.22)" },
 
-  ramadan: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderColor: "rgba(169,155,255,0.35)" },
+  ramadan: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderColor: "rgba(244,205,126,0.35)" },
   ramadanAr: { fontSize: 20, color: theme.colors.gold, lineHeight: 28 },
   ramadanLabel: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase", color: "rgba(245,247,255,0.65)" },
   ramadanCd: { fontFamily: fonts.display, fontSize: 30, color: theme.colors.gold, fontVariant: ["tabular-nums"] },
 
   nextRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
-  nextLabel: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.6, color: "rgba(245,247,255,0.6)" },
-  countUnit: { fontSize: 24, color: "rgba(245,247,255,0.6)" },
+  nextLabel: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.6, color: "rgba(244,205,126,0.92)" },
   countdown: { fontFamily: fonts.display, fontSize: 44, lineHeight: 50, color: theme.colors.text, fontVariant: ["tabular-nums"] },
   nextAr: { fontSize: 15, color: "rgba(244,205,126,0.9)" },
   nextAt: { fontWeight: "700", color: theme.colors.text, fontSize: 15 },
@@ -704,28 +709,35 @@ const s = StyleSheet.create({
   },
   focusNote: { fontSize: 12.5, fontWeight: "700" },
 
-  tools: { flexDirection: "row", gap: 10 },
-  tool: { alignItems: "center", paddingVertical: 14, gap: 8 },
-  toolIcon: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", borderWidth: 1 },
-  toolLabel: { fontSize: 12.5, fontWeight: "700", color: theme.colors.text },
+  tools: { flexDirection: "row", marginTop: 6 },
 
   hint: { color: theme.colors.textDim, fontSize: 14, lineHeight: 20 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
   rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.1)" },
-  rowLive: { backgroundColor: "rgba(61,220,151,0.08)" },
-  dot: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  dotFill: { width: 26, height: 26, borderRadius: 13, backgroundColor: theme.colors.primary, alignItems: "center", justifyContent: "center" },
-  livePip: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.colors.primary },
-  check: { color: theme.colors.bg, fontSize: 13, fontWeight: "900" },
+  rowLive: { backgroundColor: "rgba(255,255,255,0.08)" },
+  mark: {
+    position: "absolute",
+    right: -5,
+    bottom: -4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: theme.colors.bg,
+    backgroundColor: theme.colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  livePip: { position: "absolute", right: -3, bottom: -3, width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: theme.colors.bg },
+  check: { color: theme.colors.bg, fontSize: 10, lineHeight: 13, fontWeight: "900" },
   rowName: { fontSize: 16, fontWeight: "700", color: theme.colors.text },
   rowAr: { fontSize: 11.5, color: "rgba(245,247,255,0.6)", marginTop: 1, textAlign: "left", alignSelf: "flex-start" },
   rowTime: { color: "rgba(245,247,255,0.75)", fontSize: 14.5, fontVariant: ["tabular-nums"] },
   rowState: { width: 70, textAlign: "right", fontSize: 12.5, fontWeight: "700" },
-  logPill: { width: 70, alignItems: "center", paddingVertical: 6, borderRadius: 999, backgroundColor: theme.colors.primary },
+  logPill: { width: 70, alignItems: "center", paddingVertical: 6, borderRadius: 999 },
   logPillText: { color: theme.colors.bg, fontWeight: "800", fontSize: 13 },
 
   circleCard: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 },
-  face: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: "#10173A" },
   circleTitle: { fontSize: 15, fontWeight: "700", color: theme.colors.text },
   circleText: { fontSize: 12.5, color: "rgba(245,247,255,0.65)", marginTop: 1 },
 

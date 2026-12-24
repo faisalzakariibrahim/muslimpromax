@@ -1,21 +1,24 @@
+import { notice } from "@/lib/notice";
 import { useCallback, useState } from "react";
-import { useTopPad } from "@/lib/insets";
-import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { View, Text, Platform, Pressable, StyleSheet, ScrollView } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { theme } from "@/lib/theme";
 import { supabase } from "@/lib/supabase";
 import { MARKS } from "@/lib/skin";
-import { Toggle, Eyebrow, Icon, fonts } from "@/lib/ui";
-import { NightSky } from "@/lib/NightSky";
+import { FEATURES } from "@/lib/features";
+import { AccentText, Toggle, Eyebrow, Icon, fonts } from "@/lib/ui";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassCard, GlassButton } from "@/lib/glass";
+import { ArtClock, ArtIcon } from "@/features/tools/ArtTile";
+import type { ToolId } from "@/features/tools/art";
 import { PlanCompare, EarlyAccessNote } from "@/features/plus/PlusBadge";
 import { VoiceSettings } from "@/features/notifications/VoiceSettings";
 import { Appear, PressableScale, haptic } from "@/lib/motion";
-import { signOut } from "@/features/auth/useSession";
+import { signOut } from "@/features/auth/account";
+import { ConfirmSheet } from "@/lib/ConfirmSheet";
 import { startPeriodPause, endPeriodPause } from "@/features/prayer/prayerLog";
 import { getNotificationPrefs, setNotificationPrefs } from "@/features/notifications/prefs";
-import { schedulePrayerNotifications } from "@/features/notifications/prayerNotifications";
+import { schedulePrayerNotifications, syncPause } from "@/features/notifications/prayerNotifications";
 import { getAppPrefs, setAppPrefs } from "@/features/settings/appPrefs";
 import { usePlus, purchasesEnabled } from "@/features/plus/plus";
 
@@ -31,6 +34,7 @@ export default function More() {
   const [notify, setNotify] = useState(true);
   const [reminder, setReminder] = useState(10);
   const [ramadan, setRamadan] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -38,10 +42,10 @@ export default function More() {
         if (!data.user) return;
         const { data: p } = await supabase.from("profiles").select("*").eq("id", data.user.id).single();
         setName(p?.display_name ?? "");
-        setPaused(!!p?.period_pause);
         setStreak(p?.current_streak ?? 0);
         if (p?.mark_color) setMark(p.mark_color);
       });
+      syncPause().then(setPaused).catch(() => {});
       getNotificationPrefs().then((p) => {
         setNotify(p.enabled);
         setReminder(p.reminderMinutes);
@@ -68,9 +72,9 @@ export default function More() {
     haptic("light");
     try {
       paused ? await endPeriodPause() : await startPeriodPause();
-      setPaused(!paused);
+      setPaused(await syncPause());
     } catch (e: any) {
-      Alert.alert("Couldn't update Period Pause", e.message);
+      notice("Couldn't update Period Pause", e.message);
     }
   };
   const toggleRamadan = async () => {
@@ -79,18 +83,13 @@ export default function More() {
     setRamadan(next);
     await setAppPrefs({ ramadan: next });
   };
-  const confirmSignOut = () =>
-    Alert.alert("Sign out?", "Your prayers and circles stay saved to your account.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: () => signOut() },
-    ]);
-
   const initial = (name.trim() || "Y")[0].toUpperCase();
 
   return (
     <View style={s.wrap}>
-      <NightSky mode="night" />
-      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} showsVerticalScrollIndicator={false}>
+      <ScreenSky />
+      <ArtClock>
+      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
           <GlassCard style={s.profile} radius={28}>
             <View style={[s.avatarRing, { borderColor: mark }]}>
@@ -102,7 +101,7 @@ export default function More() {
               <Text style={s.name} numberOfLines={1}>
                 {name || "Your profile"}
               </Text>
-              <Text style={s.plan}>{plus.isPlus ? "Plus member" : "Free plan"}</Text>
+              {FEATURES.plus && <Text style={s.plan}>{plus.isPlus ? "Plus member" : "Free plan"}</Text>}
             </View>
             <View style={s.streak}>
               <Icon name="flame" size={16} color={theme.colors.gold} strokeWidth={2} />
@@ -111,28 +110,26 @@ export default function More() {
           </GlassCard>
         </Appear>
 
-        {purchasesEnabled && !plus.isPlus && (
+        {FEATURES.plus && purchasesEnabled && !plus.isPlus && (
           <Appear i={1}>
             <PressableScale
               onPress={() => router.push({ pathname: "/paywall", params: { reason: "Guard every salah, together." } })}
               accessibilityRole="button"
               accessibilityLabel="Try Plus free for 7 days"
             >
-              <View style={s.upsell}>
-                <LinearGradient colors={["#3A2C5E", "#4A3A3A", "#5C4426"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-                <View style={s.upsellIcon}>
-                  <Icon name="sparkle" size={22} color={theme.colors.gold} strokeWidth={1.8} />
-                </View>
+              <GlassCard style={s.upsell} radius={24} tint="rgba(244,205,126,0.14)">
+                <ArtIcon id="premium" size={48} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={s.upsellTitle}>Try Plus free for 7 days</Text>
                   <Text style={s.upsellSub}>Proof Mode, Brick Mode, unlimited circles</Text>
                 </View>
                 <Icon name="chevron" size={16} color={theme.colors.gold} strokeWidth={2.2} />
-              </View>
+              </GlassCard>
             </PressableScale>
           </Appear>
         )}
 
+        {FEATURES.plus && (
         <Appear i={2}>
           <Eyebrow style={{ marginTop: 6, marginBottom: 8 }}>Your plan</Eyebrow>
           <GlassCard style={{ gap: 12 }}>
@@ -148,19 +145,20 @@ export default function More() {
             )}
           </GlassCard>
         </Appear>
+        )}
 
         <Appear i={3}>
           <Eyebrow style={{ marginTop: 6, marginBottom: 8 }}>Reminders</Eyebrow>
           <GlassCard padded={false}>
-            <Row title="Prayer times & adhan" sub="Method, Asr time, adjustments, reciters" onPress={() => router.push("/prayer-settings")}>
+            <Row art="salat" title="Prayer times & adhan" sub="Method, Asr time, adjustments, reciters" onPress={() => router.push("/prayer-settings")}>
               <Icon name="chevron" size={14} color="rgba(245,247,255,0.5)" strokeWidth={2} />
             </Row>
-            <Row title="Prayer reminders" sub="Alerts with “I prayed” and “Verify now”">
+            <Row art="bell" title="Prayer reminders" sub={Platform.OS === "web" ? "Your greeting and the adhan when each prayer begins" : "Alerts with “I prayed” and “Verify now”"}>
               <Toggle value={notify} onPress={toggleNotify} accessibilityLabel="Prayer reminders" />
             </Row>
-            <Row title="Heads-up before prayer" sub="A quiet alert before each salah" onPress={notify ? cycleReminder : undefined} dim={!notify} last>
+            <Row art="hourglass" title="Heads-up before prayer" sub="A quiet alert before each salah" onPress={notify ? cycleReminder : undefined} dim={!notify} last>
               <View style={s.valuePill}>
-                <Text style={s.value}>{reminder ? `${reminder} min` : "Off"}</Text>
+                <AccentText style={s.value}>{reminder ? `${reminder} min` : "Off"}</AccentText>
               </View>
             </Row>
           </GlassCard>
@@ -177,29 +175,55 @@ export default function More() {
         <Appear i={3}>
           <Eyebrow style={{ marginTop: 6, marginBottom: 8 }}>Modes</Eyebrow>
           <GlassCard padded={false}>
-            <Row title="Period Pause" sub="Hold your streak and silence reminders. No guilt.">
+            <Row art="evening" title="Period Pause" sub="Hold your streak and silence reminders. No guilt.">
               <Toggle value={paused} onPress={togglePause} activeColor={theme.colors.gold} accessibilityLabel="Period Pause" />
             </Row>
-            <Row title="Ramadan mode" sub="Iftar and suhoor countdowns on Today" last>
+            <Row art="fasting" title="Ramadan mode" sub="Iftar and suhoor countdowns on Today" last>
               <Toggle value={ramadan} onPress={toggleRamadan} accessibilityLabel="Ramadan mode" />
             </Row>
           </GlassCard>
         </Appear>
 
         <Appear i={4}>
-          <Pressable style={s.signout} onPress={() => router.push("/credits")} accessibilityRole="link">
-            <Text style={[s.signoutText, { color: "rgba(245,247,255,0.6)" }]}>Credits & licenses</Text>
-          </Pressable>
-          <Pressable style={s.signout} onPress={confirmSignOut} accessibilityRole="button">
-            <Text style={s.signoutText}>Sign out</Text>
-          </Pressable>
+          <Eyebrow style={{ marginTop: 6, marginBottom: 8 }}>About & account</Eyebrow>
+          <GlassCard padded={false}>
+            {(
+              [
+                ["Privacy policy", "/privacy"],
+                ["Terms of use", "/terms"],
+                ["Credits & licenses", "/credits"],
+              ] as const
+            ).map(([label, href]) => (
+              <Pressable key={href} style={[s.link, s.rowBorder]} onPress={() => router.push(href)} accessibilityRole="link">
+                <Text style={s.linkText}>{label}</Text>
+                <Icon name="chevron" size={14} color="rgba(245,247,255,0.5)" strokeWidth={2} />
+              </Pressable>
+            ))}
+            <Pressable style={[s.link, s.rowBorder]} onPress={() => setLeaving(true)} accessibilityRole="button">
+              <Text style={s.linkText}>Sign out</Text>
+            </Pressable>
+            <Pressable style={s.link} onPress={() => router.push("/delete-account")} accessibilityRole="button">
+              <Text style={[s.linkText, { color: theme.colors.danger }]}>Delete my account</Text>
+            </Pressable>
+          </GlassCard>
         </Appear>
       </ScrollView>
+      </ArtClock>
+      <ConfirmSheet
+        visible={leaving}
+        title="Sign out?"
+        body="Your prayers and circles stay saved to your account. Prayer alerts stop on this phone until you sign in again."
+        action="Sign out"
+        busyLabel="Signing out…"
+        onConfirm={signOut}
+        onClose={() => setLeaving(false)}
+      />
     </View>
   );
 }
 
 function Row({
+  art,
   title,
   sub,
   children,
@@ -207,6 +231,7 @@ function Row({
   dim,
   last,
 }: {
+  art: ToolId;
   title: string;
   sub: string;
   children: React.ReactNode;
@@ -214,31 +239,35 @@ function Row({
   dim?: boolean;
   last?: boolean;
 }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? "button" : undefined}
-      style={[s.row, !last && s.rowBorder, dim && { opacity: 0.5 }]}
-    >
+  const style = [s.row, !last && s.rowBorder, dim && { opacity: 0.5 }];
+  const inside = (
+    <>
+      <ArtIcon id={art} size={42} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={s.rowTitle}>{title}</Text>
         <Text style={s.rowSub}>{sub}</Text>
       </View>
       {children}
+    </>
+  );
+  // A row that only holds a switch isn't a button; a disabled one would make the switch read as disabled too.
+  if (!onPress) return <View style={style}>{inside}</View>;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={style}>
+      {inside}
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
-  content: { paddingHorizontal: 18, paddingTop: 64, paddingBottom: 130, gap: 12 },
+  content: { ...theme.column, paddingHorizontal: 18, paddingTop: 64, paddingBottom: 130, gap: 12 },
   profile: { flexDirection: "row", alignItems: "center", gap: 14, padding: 18 },
   avatarRing: { width: 60, height: 60, borderRadius: 30, borderWidth: 1.5, padding: 3 },
   avatar: { flex: 1, borderRadius: 26, alignItems: "center", justifyContent: "center" },
   avatarText: { color: theme.colors.bg, fontWeight: "800", fontSize: 22 },
   name: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: theme.colors.text },
-  plan: { fontSize: 13, color: "rgba(245,247,255,0.6)" },
+  plan: { fontSize: 13, color: theme.colors.gold },
   planTitle: { fontFamily: fonts.display, fontSize: 20, color: theme.colors.text },
   streak: {
     alignItems: "center",
@@ -253,22 +282,10 @@ const s = StyleSheet.create({
   streakNum: { color: theme.colors.gold, fontWeight: "800", fontSize: 16, fontVariant: ["tabular-nums"] },
 
   upsell: {
-    overflow: "hidden",
-    borderRadius: 24,
-    padding: 16,
-    borderWidth: 1,
     borderColor: "rgba(244,205,126,0.4)",
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-  },
-  upsellIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(244,205,126,0.14)",
   },
   upsellTitle: { fontWeight: "800", color: theme.colors.gold, fontSize: 15 },
   upsellSub: { fontSize: 13, color: "rgba(245,247,255,0.75)" },
@@ -277,9 +294,9 @@ const s = StyleSheet.create({
   rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.1)" },
   rowTitle: { fontWeight: "600", color: theme.colors.text, fontSize: 15.5 },
   rowSub: { fontSize: 12.5, lineHeight: 17, color: "rgba(245,247,255,0.6)" },
-  valuePill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: "rgba(61,220,151,0.12)" },
-  value: { color: theme.colors.primary, fontWeight: "700" },
+  valuePill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: theme.colors.surface2 },
+  value: { fontWeight: "700" },
 
-  signout: { alignItems: "center", padding: 16 },
-  signoutText: { color: theme.colors.danger, fontWeight: "600", fontSize: 15 },
+  link: { flexDirection: "row", alignItems: "center", paddingVertical: 15, paddingHorizontal: 16 },
+  linkText: { flex: 1, color: theme.colors.text, fontWeight: "600", fontSize: 15.5 },
 });

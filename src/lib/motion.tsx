@@ -112,7 +112,7 @@ export function Breathe({ children, amount = 0.04, period = 3200, style }: { chi
 }
 
 /** Pulse an opacity between `from` and 1 forever. */
-export function Pulse({ children, from = 0.45, period = 1800, style }: { children: ReactNode; from?: number; period?: number; style?: StyleProp<ViewStyle> }) {
+export function Pulse({ children, from = 0.45, period = 1800, style }: { children?: ReactNode; from?: number; period?: number; style?: StyleProp<ViewStyle> }) {
   const v = useSharedValue(from);
   const reduce = useReducedMotion();
   useEffect(() => {

@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
+import { router } from "expo-router";
 import * as AppleAuthentication from "expo-apple-authentication";
 import {
   signInWithApple,
@@ -17,8 +18,10 @@ import {
   verifyOtp,
 } from "@/features/auth/useSession";
 import { theme } from "@/lib/theme";
+import { FEATURES } from "@/lib/features";
+import { useTone } from "@/lib/tone";
 import { fonts } from "@/lib/ui";
-import { NightSky } from "@/lib/NightSky";
+import { ScreenSky } from "@/lib/KaabaSky";
 import { GlassButton, GradientButton } from "@/lib/glass";
 import { Appear, Breathe, haptic } from "@/lib/motion";
 import { NoorLantern } from "@/features/companion/NoorLantern";
@@ -94,7 +97,7 @@ export default function Auth() {
 
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <NightSky mode="welcome" />
+      <ScreenSky />
 
       <View style={[s.top, { paddingTop: topPad }]}>
         <Appear i={0} style={{ alignItems: "center" }}>
@@ -110,12 +113,12 @@ export default function Auth() {
           <>
             <Appear i={1}>
               <Text style={s.tagline}>
-                Pray on time.{"\n"}Scroll less.{"\n"}
+                Pray on time.{"\n"}{FEATURES.appLocking ? "Scroll less." : "Stay close."}{"\n"}
                 <Text style={{ color: theme.colors.gold }}>Keep your light.</Text>
               </Text>
             </Appear>
             <Appear i={2}>
-              <Text style={s.sub}>Apps pause when it's time for salah. Your circle keeps you going.</Text>
+              <Text style={s.sub}>{FEATURES.appLocking ? "Apps pause when it's time for salah. Your circle keeps you going." : "Prayer times where you are, gentle reminders, and a circle that keeps you going."}</Text>
             </Appear>
           </>
         )}
@@ -211,7 +214,17 @@ export default function Auth() {
           )}
         </View>
 
-        <Text style={s.legal}>Passwordless. Your blocked apps stay private, even from us.</Text>
+        <Text style={s.legal}>
+          By continuing you agree to our{" "}
+          <Text style={s.legalLink} onPress={() => router.push("/terms")} accessibilityRole="link">
+            Terms
+          </Text>{" "}
+          and{" "}
+          <Text style={s.legalLink} onPress={() => router.push("/privacy")} accessibilityRole="link">
+            Privacy policy
+          </Text>
+          .
+        </Text>
       </View>
     </KeyboardAvoidingView>
   );
@@ -219,6 +232,7 @@ export default function Auth() {
 
 /** Six glass boxes over one hidden input, so iOS code autofill still works. */
 function CodeBoxes({ code, onChange, onDone }: { code: string; onChange: (c: string) => void; onDone: () => void }) {
+  const tone = useTone();
   const ref = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(true);
   const n = Math.max(6, code.length);
@@ -227,7 +241,7 @@ function CodeBoxes({ code, onChange, onDone }: { code: string; onChange: (c: str
       {Array.from({ length: n }, (_, i) => {
         const active = focused && (i === code.length || (i === n - 1 && code.length === n));
         return (
-          <View key={i} style={[s.box, n > 6 && { width: 36 }, !!code[i] && s.boxFilled, active && s.boxActive]}>
+          <View key={i} style={[s.box, n > 6 && { width: 36 }, !!code[i] && { borderColor: tone.accent }, active && s.boxActive]}>
             <Text style={s.boxText}>{code[i] ?? ""}</Text>
           </View>
         );
@@ -259,39 +273,23 @@ function CodeBoxes({ code, onChange, onDone }: { code: string; onChange: (c: str
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: theme.colors.bg },
   top: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 54, gap: 4 },
-  brand: { fontSize: 12, fontWeight: "800", letterSpacing: 4, color: "rgba(245,247,255,0.7)", marginTop: 6 },
-  bottom: { paddingHorizontal: 28, paddingBottom: 40, gap: 14 },
+  brand: { fontSize: 12, fontWeight: "800", letterSpacing: 4, color: theme.colors.gold, marginTop: 6 },
+  bottom: { ...theme.column, maxWidth: 520, paddingHorizontal: 28, paddingBottom: 40, gap: 14 },
   tagline: { fontFamily: fonts.display, fontSize: 42, lineHeight: 47, color: theme.colors.text },
   sub: { fontSize: 16, lineHeight: 23, color: "rgba(245,247,255,0.8)" },
   actions: { gap: 10, marginTop: 10 },
   apple: { width: "100%", height: 54 },
-  whiteBtn: { backgroundColor: "#FFFFFF", borderRadius: 999, padding: 17, alignItems: "center" },
-  whiteText: { color: "#000", fontWeight: "600", fontSize: 17 },
-  glassBtn: {
-    backgroundColor: "rgba(245,247,255,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(245,247,255,0.2)",
-    borderRadius: 999,
-    padding: 16,
-    alignItems: "center",
-  },
-  glassText: { color: theme.colors.text, fontWeight: "600", fontSize: 16 },
-  greenBtn: { backgroundColor: theme.colors.primary, borderRadius: 999, padding: 17, alignItems: "center" },
-  greenText: { color: theme.colors.bg, fontWeight: "700", fontSize: 17 },
-  disabled: { opacity: 0.5 },
-  pressed: { transform: [{ scale: 0.98 }] },
   formTitle: { fontFamily: fonts.display, fontSize: 30, color: theme.colors.text },
   formSub: { fontSize: 15, color: "rgba(245,247,255,0.75)", marginBottom: 4 },
   input: {
-    backgroundColor: "rgba(16,23,58,0.85)",
+    backgroundColor: theme.colors.field,
     color: theme.colors.text,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: theme.colors.surface2,
+    borderColor: theme.colors.glassBorder,
     padding: 16,
     fontSize: 17,
   },
-  codeInput: { fontSize: 26, letterSpacing: 10, textAlign: "center", fontVariant: ["tabular-nums"] },
   link: { padding: 8, alignItems: "center" },
   linkText: { color: "rgba(245,247,255,0.8)", fontWeight: "600" },
   boxes: { flexDirection: "row", justifyContent: "center", gap: 8, marginVertical: 6 },
@@ -301,14 +299,14 @@ const s = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: theme.colors.field,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
+    borderColor: theme.colors.glassBorder,
   },
-  boxFilled: { backgroundColor: "rgba(61,220,151,0.1)", borderColor: "rgba(61,220,151,0.45)" },
   boxActive: { borderColor: theme.colors.gold, borderWidth: 1.5, shadowColor: theme.colors.gold, shadowOpacity: 0.6, shadowRadius: 10 },
   boxText: { fontSize: 24, fontWeight: "700", color: theme.colors.text, fontVariant: ["tabular-nums"] },
   hiddenInput: { position: "absolute", width: 1, height: 1, opacity: 0.01 },
   error: { color: "#F4A08C", fontSize: 14, lineHeight: 19, textAlign: "center" },
+  legalLink: { textDecorationLine: "underline", color: "rgba(245,247,255,0.85)" },
   legal: { fontSize: 12, textAlign: "center", color: "rgba(245,247,255,0.6)" },
 });

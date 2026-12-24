@@ -1,10 +1,12 @@
 import { StyleSheet, Text, View, ViewStyle, StyleProp } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { theme } from "@/lib/theme";
+import { FEATURES } from "@/lib/features";
 import { PLAN_FEATURES, EARLY_ACCESS, usePlus } from "./plus";
 
 /** Small gold "PLUS" tag for features that belong to MuslimProMax Plus. */
 export function PlusBadge({ style, small }: { style?: StyleProp<ViewStyle>; small?: boolean }) {
+  if (!FEATURES.plus) return null;
   return (
     <LinearGradient
       colors={["#FBE3A6", "#F4CD7E", "#E3A85A"]}
@@ -63,7 +65,7 @@ const b = StyleSheet.create({
   small: { paddingHorizontal: 4.5, paddingVertical: 1.5, borderRadius: 5 },
   text: { color: theme.colors.bg, fontWeight: "900", fontSize: 11, letterSpacing: 0.8 },
   table: { borderRadius: 18, overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" },
-  row: { flexDirection: "row", alignItems: "center", paddingVertical: 10, paddingHorizontal: 12 },
+  row: { flexDirection: "row", alignItems: "center", paddingVertical: 8, paddingHorizontal: 12 },
   headRow: { backgroundColor: "rgba(255,255,255,0.08)" },
   zebra: { backgroundColor: "rgba(255,255,255,0.03)" },
   cell: { flex: 1 },

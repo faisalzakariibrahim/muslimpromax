@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "muslimpromax",
+  "compatibility_date": "2026-12-17",
+  "build": { "command": "npx expo export -p web --clear" },
+  "assets": {
+    "directory": "./dist",
+    // The web build is a single page, so links such as /auth-callback must
+    // load index.html and let expo-router show the right screen.
+    "not_found_handling": "single-page-application"
+  }
+}
