@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, StyleSheet, LayoutChangeEvent } from "react-native";
 import Animated, {
   FadeInDown,
@@ -44,7 +45,7 @@ import type { ToolId } from "@/features/tools/art";
 import { KaabaSky } from "@/lib/KaabaSky";
 import { PlusBadge } from "@/features/plus/PlusBadge";
 import { GlassCard, GradientButton } from "@/lib/glass";
-import { Appear, Breathe, PressableScale, Pulse, haptic } from "@/lib/motion";
+import { Appear, Breathe, PressableScale, Pulse, haptic, useReduceMotion } from "@/lib/motion";
 import { computeNoor } from "@/features/companion/noor";
 import { NoorLantern } from "@/features/companion/NoorLantern";
 import { readShieldCounters } from "@/features/blocking/salahFocus";
@@ -96,6 +97,7 @@ export default function Today() {
           if (!g) return;
           if (g.city) setPlace([g.city, g.country].filter(Boolean).join(", "));
           const cur = await getPrayerSettings();
+          if (g.city && cur.city !== g.city) await setPrayerSettings({ city: g.city });
           if (g.country && cur.country !== g.country) {
             // New country (first run or travel): automatic rules change, so re-plan alerts.
             await setPrayerSettings({ country: g.country });
@@ -678,6 +680,7 @@ const s = StyleSheet.create({
 
   nextRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
   nextLabel: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.6, color: "rgba(244,205,126,0.92)" },
+  countUnit: { fontSize: 24, color: "rgba(245,247,255,0.6)" },
   countdown: { fontFamily: fonts.display, fontSize: 44, lineHeight: 50, color: theme.colors.text, fontVariant: ["tabular-nums"] },
   nextAr: { fontSize: 15, color: "rgba(244,205,126,0.9)" },
   nextAt: { fontWeight: "700", color: theme.colors.text, fontSize: 15 },

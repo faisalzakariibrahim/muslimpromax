@@ -1,4 +1,5 @@
 import { notice } from "@/lib/notice";
+import { useTopPad } from "@/lib/insets";
 import { useEffect, useState } from "react";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -14,6 +15,7 @@ import { myCircles, postToFeed } from "@/features/circle/circle";
 import { supabase } from "@/lib/supabase";
 
 export default function Milestone() {
+  const topPad = useTopPad(90);
   const tone = useTone();
   const { days } = useLocalSearchParams<{ days: string }>();
   const badge = badgeFor(Number(days)) ?? BADGES[0];
@@ -52,7 +54,7 @@ export default function Milestone() {
     <View style={s.wrap}>
       <ScreenSky />
       <TilePattern opacity={0.08} />
-      <ScrollView contentContainerStyle={s.top} bounces={false}>
+      <ScrollView contentContainerStyle={[s.top, { paddingTop: topPad }]} bounces={false}>
         <Text style={s.eyebrow}>Badge unlocked</Text>
 
         <View style={s.badge} accessibilityRole="image" accessibilityLabel={`${badge.title} badge, ${badge.days} days`}>

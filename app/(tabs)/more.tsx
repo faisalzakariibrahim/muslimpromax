@@ -1,4 +1,5 @@
 import { notice } from "@/lib/notice";
+import { useTopPad } from "@/lib/insets";
 import { useCallback, useState } from "react";
 import { View, Text, Platform, Pressable, StyleSheet, ScrollView } from "react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -89,7 +90,7 @@ export default function More() {
     <View style={s.wrap}>
       <ScreenSky />
       <ArtClock>
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
           <GlassCard style={s.profile} radius={28}>
             <View style={[s.avatarRing, { borderColor: mark }]}>

@@ -56,7 +56,8 @@ export default function PrayerSettingsScreen() {
       setCoords(at);
       const g = await placeAt(at);
       if (g) {
-        if (g.city) setPlace([g.city, g.countryName].filter(Boolean).join(", "));
+        if (g.city) setPlace(g.city);
+        if (g.city && (await getPrayerSettings()).city !== g.city) setPrayerSettings({ city: g.city });
         if (g.country && (await getPrayerSettings()).country !== g.country) {
           setPrayerSettings({ country: g.country });
         }
@@ -126,7 +127,7 @@ export default function PrayerSettingsScreen() {
         <GlassCard style={st.auto} tint="rgba(255,255,255,0.05)">
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Icon name="location" size={16} color={tone.accent} strokeWidth={2} />
-            <Text style={st.autoTitle}>Automatic for {place ?? (s.country ? s.country : "your location")}</Text>
+            <Text style={st.autoTitle}>Automatic for {place ?? s.city ?? "your location"}</Text>
           </View>
           <Text style={st.autoLine}>Method · {METHOD_LABEL[effectiveMethod(s)]}{s.method === "auto" ? "" : " (you chose)"}</Text>
           <Text style={st.autoLine}>

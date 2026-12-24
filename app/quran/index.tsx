@@ -33,8 +33,17 @@ export default function QuranList() {
         data={data}
         keyExtractor={(x) => String(x.id)}
         contentContainerStyle={{ ...theme.column, padding: 16, paddingTop: 0 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        ListEmptyComponent={<Text style={s.empty}>No surah matches “{q}”.</Text>}
         renderItem={({ item }) => (
-          <Pressable style={{ marginBottom: 8 }} onPress={() => router.push(`/quran/${item.id}`)} accessibilityRole="button">
+          <Pressable
+            style={{ marginBottom: 8 }}
+            onPress={() => router.push(`/quran/${item.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel={`Surah ${item.id}, ${item.transliteration}, ${item.translation}, ${item.total} ayahs`}
+            accessibilityHint="Opens the surah"
+          >
             <GlassCard solid style={s.row} radius={theme.radius.md}>
             <View style={s.num}><Text style={s.numText}>{item.id}</Text></View>
             <View style={{ flex: 1 }}>

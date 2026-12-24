@@ -36,6 +36,7 @@ export default function FocusRoute() {
 }
 
 function Focus() {
+  const topPad = useTopPad(62);
   const tone = useTone();
   const supported = ScreenTime.isSupported();
   const plus = usePlus();
@@ -170,7 +171,7 @@ function Focus() {
   return (
     <View style={s.wrap}>
       <ScreenSky />
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} showsVerticalScrollIndicator={false}>
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <ArtClock>

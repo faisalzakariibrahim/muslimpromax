@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { theme } from "@/lib/theme";
@@ -87,6 +88,7 @@ function weekStart(d = new Date()): Date {
 }
 
 export default function CircleTab() {
+  const topPad = useTopPad(64);
   const tone = useTone();
   const [circles, setCircles] = useState<Circle[]>([]);
   const [active, setActive] = useState<Circle | null>(null);
@@ -209,7 +211,7 @@ export default function CircleTab() {
     return (
       <View style={s.wrap}>
       <ScreenSky />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} keyboardShouldPersistTaps="handled">
         <Appear i={0}>
           <ArtClock>
             <ArtIcon id="circle" size={84} />
@@ -245,7 +247,7 @@ export default function CircleTab() {
   return (
     <View style={s.wrap}>
       <ScreenSky />
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
         <View style={[s.between, { gap: 12 }]}>
           <ArtClock>

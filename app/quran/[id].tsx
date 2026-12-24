@@ -40,8 +40,11 @@ export default function SurahReader() {
         }
         renderItem={({ item }) => (
           <GlassCard solid style={s.ayah} radius={theme.radius.md}>
-            <Text style={s.ar}>
-              {item.ar} <AccentText style={s.ayahNum}>﴿{item.id}﴾</AccentText>
+            <Text style={s.ayahLabel} accessibilityRole="header">
+              Ayah {item.id}
+            </Text>
+            <Text style={s.ar} accessibilityLanguage="ar">
+              {item.ar} <AccentText style={s.ayahNum} accessible={false}>﴿{item.id}﴾</AccentText>
             </Text>
             <Text style={s.tr}>{item.tr}</Text>
             <Text style={s.en}>{item.en}</Text>

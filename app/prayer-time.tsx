@@ -6,6 +6,7 @@
  * itself is a time-sensitive notification and this page is the full-screen part.
  */
 import { leave } from "@/lib/leave";
+import { useTopPad } from "@/lib/insets";
 import { useCallback, useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";

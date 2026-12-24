@@ -1,4 +1,4 @@
-import { arcPoint, arcDots, sunT, countdown, clockTime, rowState, dayLabel, SKY, TONES, tonePrayer } from "../skin";
+import { arcPoint, arcDots, sunT, countdown, countdownSpoken, clockTime, rowState, dayLabel, SKY, TONES, tonePrayer } from "../skin";
 import { PRAYERS, type PrayerName } from "../prayerTimes";
 
 const at = (h: number, m: number) => {

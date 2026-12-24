@@ -26,6 +26,7 @@ const TICKS = Array.from({ length: 60 }, (_, i) => i * 6);
 type Fix = { lat: number; lng: number; city: string | null };
 
 export default function Qibla() {
+  const topPad = useTopPad(58);
   const tone = useTone();
   const [fix, setFix] = useState<Fix | null>(null);
   const [denied, setDenied] = useState(false);
@@ -95,7 +96,7 @@ export default function Qibla() {
   return (
     <View style={s.wrap}>
       <ScreenSky />
-      <View style={s.header}>
+      <View style={[s.header, { paddingTop: topPad }]}>
         <BackButton />
         <ArtClock>
           <ArtIcon id="qibla" size={44} />

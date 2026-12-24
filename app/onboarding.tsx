@@ -61,6 +61,7 @@ const ALL_PERMS: { key: PermKey; title: string; why: string; art: ToolId }[] = [
 const PERMS = ALL_PERMS.filter((p) => (FEATURES.appLocking || p.key !== "st") && (Platform.OS !== "web" || p.key !== "notif"));
 
 export default function Onboarding() {
+  const topPad = useTopPad(78);
   const tone = useTone();
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
@@ -172,7 +173,7 @@ export default function Onboarding() {
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScreenSky />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} keyboardShouldPersistTaps="handled">
         <View style={s.dots} accessibilityLabel={`Step ${step + 1} of 3`}>
           {[0, 1, 2].map((i) => (
             <Animated.View layout={LinearTransition.springify().damping(16)} key={i} style={[s.dot, i <= step && { backgroundColor: tone.accent }, i === step && s.dotActive, i < step && s.dotDone]} />

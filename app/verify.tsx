@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useReduceMotion } from "@/lib/motion";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, Pressable, StyleSheet, ActivityIndicator, Animated, AppState, Easing, Linking, Platform } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImageManipulator from "expo-image-manipulator";
@@ -88,6 +90,7 @@ async function creditAndCelebrate(win: Window, method: VerifyMethod, verified: b
 }
 
 export default function Verify() {
+  const topPad = useTopPad(72);
   const [perm, requestPerm, readPerm] = useCameraPermissions();
   const [problem, setProblem] = useState<CameraProblem | null>(null);
   const [asking, setAsking] = useState(false);
