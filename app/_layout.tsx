@@ -23,6 +23,7 @@ import { getNotificationPrefs } from "@/features/notifications/prefs";
 import { theme } from "@/lib/theme";
 import { useToneClock } from "@/lib/tone";
 import { Spinner } from "@/lib/ui";
+import { startPurchases } from "@/features/plus/purchases";
 
 // Install the foreground-notification handler once, before any component mounts.
 configureNotificationHandler();
@@ -35,6 +36,11 @@ export default function RootLayout() {
 
   // Every screen wears the current prayer's colours.
   useToneClock();
+
+  // RevenueCat: configure once, then follow sign-in/sign-out.
+  useEffect(() => {
+    startPurchases();
+  }, []);
 
   // Register the prayer notification category/actions once.
   useEffect(() => {

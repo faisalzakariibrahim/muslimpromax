@@ -12,7 +12,8 @@ import { cameraHelp, CameraProblem, openWebCamera } from "@/features/verify/came
 import { locationHelp } from "@/lib/notice";
 import { whereAmI } from "@/lib/whereAmI";
 import { leave } from "@/lib/leave";
-import { verifyPrayerImage, VerifyError } from "@/features/verify/verifyPrayer";
+import { verifyPrayerImage, VerifyError, PLUS_REQUIRED, openPlusPaywall } from "@/features/verify/verifyPrayer";
+import { usePlus, gateDecision } from "@/features/plus/plus";
 import { GlassCard, GlassButton, GradientButton } from "@/lib/glass";
 import { PlusBadge } from "@/features/plus/PlusBadge";
 import { prayerTimesFor, currentPrayer, PrayerName } from "@/lib/prayerTimes";
@@ -89,6 +90,7 @@ async function creditAndCelebrate(win: Window, method: VerifyMethod, verified: b
 
 export default function Verify() {
   const [perm, requestPerm, readPerm] = useCameraPermissions();
+  const plus = usePlus();
   const [problem, setProblem] = useState<CameraProblem | null>(null);
   const [asking, setAsking] = useState(false);
   const [ready, setReady] = useState(false);
@@ -203,6 +205,8 @@ export default function Verify() {
 
   const capture = async () => {
     if (!win) return;
+    // Plus only, once enforced. The server checks too.
+    if (gateDecision(plus) !== "allow") return openPlusPaywall();
     try {
       setPhase("checking");
       const shot = await cam.current?.takePictureAsync({ quality: 0.7, skipProcessing: true });
@@ -226,6 +230,7 @@ export default function Verify() {
       }
       await creditAndCelebrate(win, "proof_ai", true, res.reason);
     } catch (e: any) {
+      if (e instanceof VerifyError && e.code === PLUS_REQUIRED) return setPhase("camera"); // paywall is open
       setOffline(e instanceof VerifyError && e.code === "not_configured");
       setReason(e?.message || "Couldn't verify right now. Try again in a moment.");
       setPhase("fail");

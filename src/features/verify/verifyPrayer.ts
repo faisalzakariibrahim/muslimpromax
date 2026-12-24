@@ -1,5 +1,13 @@
+import { router } from "expo-router";
 import { supabase } from "../../lib/supabase";
 import { unblockNow } from "../blocking/salahFocus";
+
+/** Proof Mode is part of Plus: the server says so once Plus is enforced there. */
+export const PLUS_REQUIRED = "plus_required";
+
+export function openPlusPaywall(reason = "Proof Mode is part of Plus. Try it free for 7 days.") {
+  router.push({ pathname: "/paywall", params: { reason } });
+}
 
 export type VerifyResult = { passed: boolean; confidence: number; reason: string };
 
@@ -11,6 +19,7 @@ const ERRORS: Record<string, string> = {
   unauthorized: "Please sign in again to use Proof Mode.",
   model_error: "The AI verifier had a hiccup. Try again in a moment.",
   server_error: "Something went wrong on our side. Try again in a moment.",
+  plus_required: "Proof Mode is part of MuslimProMax Plus.",
 };
 
 /** A verifier failure with a code the screen can act on. */
@@ -50,6 +59,7 @@ export async function verifyPrayerImage(
     } catch {
       /* non-JSON error body */
     }
+    if (code === PLUS_REQUIRED) openPlusPaywall();
     throw new VerifyError((code && ERRORS[code]) || "Couldn't verify right now. Try again in a moment.", code ?? `http_${ctx.status}`);
   }
   const result = data as VerifyResult;
