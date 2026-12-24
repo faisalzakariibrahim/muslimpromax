@@ -39,3 +39,7 @@ it("reports a failed save instead of pretending it worked", async () => {
   failure = new Error("offline");
   await expect(startPeriodPause()).rejects.toThrow("offline");
 });
+it("treats 'a pause is already on' from the server as done", async () => {
+  failure = { code: "23505", message: "pause_already_on" };
+  await expect(startPeriodPause()).resolves.toBeUndefined();
+});

@@ -197,10 +197,12 @@ export default function Today() {
     }
     haptic("success");
     const onTime = now.getTime() - times[p].getTime() < ON_TIME_MS;
-    const status = onTime ? "on_time" : "late";
+    let status: "on_time" | "late" = onTime ? "on_time" : "late";
     try {
       // The celebration screen asks before sharing with the circle.
-      await logPrayer({ name: p, scheduledAt: times[p], status, method: "honor", verified: false, share: false });
+      const saved = await logPrayer({ name: p, scheduledAt: times[p], status, method: "honor", verified: false, share: false });
+      // The server's clock decides; it only ever turns on time into late.
+      if (saved.status === "late") status = "late";
       const nextLogged = { ...logged, [p]: { status, verified: false } };
       setLogged(nextLogged);
       const newStreak = await recomputeStreak().catch(() => streak);

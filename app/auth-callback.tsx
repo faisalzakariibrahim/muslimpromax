@@ -34,10 +34,12 @@ export default function AuthCallback() {
     if (!code && !failure) return; // wait for the URL that carries the result
     done.current = true;
     if (failure) {
+      // Never show text from the link itself: anyone can craft a link that
+      // opens this screen with their own words in it.
       setError(
         /expired|invalid/i.test(failure)
           ? "That sign-in link has expired or was already used. Request a new one."
-          : failure.replace(/\+/g, " ")
+          : "That sign-in link didn't work. Request a new one."
       );
       return;
     }

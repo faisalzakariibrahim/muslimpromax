@@ -64,15 +64,18 @@ async function creditAndCelebrate(win: Window, method: VerifyMethod, verified: b
     verified: !!r.verified,
   }));
   const prev = before.find((r) => r.name === win.name);
-  const status: PrayerStatus =
+  let status: PrayerStatus =
     prev && (prev.status === "on_time" || prev.status === "late")
       ? (prev.status as PrayerStatus)
       : Date.now() - win.at.getTime() < ON_TIME_MS
         ? "on_time"
         : "late";
 
-  await logPrayer({ name: win.name, scheduledAt: win.at, status, method, verified, share: false });
-  const streak = await recomputeStreak().catch(() => 0);
+  // The server has the final say on late vs on time and on whether the proof counted.
+  const saved = await logPrayer({ name: win.name, scheduledAt: win.at, status, method, verified, share: false });
+  status = saved.status;
+  verified = saved.verified;
+  const streak = await recomputeStreak().catch(() => saved.current_streak);
 
   const after: Row[] = [...before.filter((r) => r.name !== win.name), { name: win.name, status, verified }];
   router.replace({

@@ -11,7 +11,7 @@ import { Keys, newKeys, pushHeaders } from "./vapid.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info, x-cron-secret",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
@@ -20,6 +20,15 @@ const json = (body: unknown, status = 200) =>
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
 });
+
+/** Compares without stopping at the first different character. */
+function timingSafeEqual(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
 
 let cached: Keys | null = null;
 /** Made here on first use and kept in a table only the server can read. */
@@ -44,6 +53,10 @@ Deno.serve(async (req) => {
   try {
     if (req.method === "GET") return json({ key: (await keys()).publicKey });
     if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+    // Optional shared secret for the scheduler (see supabase/live/push_schedule.sql).
+    // Unset, anyone may ask for due alerts to go out, which can't send early or twice.
+    const secret = Deno.env.get("PUSH_CRON_SECRET");
+    if (secret && !timingSafeEqual(req.headers.get("x-cron-secret") ?? "", secret)) return json({ error: "unauthorized" }, 401);
 
     const { data, error } = await admin.rpc("take_due_push");
     if (error) throw error;
