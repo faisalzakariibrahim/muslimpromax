@@ -23,26 +23,46 @@ export type LeaderRow = {
 export async function createCircle(name: string): Promise<Circle> {
   const { data: u } = await supabase.auth.getUser();
   const uid = u.user!.id;
+  // The server makes the invite code and trims the name (1-60 characters).
   const { data, error } = await supabase
     .from("circles")
-    .insert({ name, owner_id: uid })
+    .insert({ name: name.trim(), owner_id: uid })
     .select()
     .single();
-  if (error) throw error;
-  await supabase.from("circle_members").insert({ circle_id: data.id, user_id: uid, role: "owner" });
+  if (error) throw new Error(circleErrorMessage(error) ?? error.message);
+  const { error: memberError } = await supabase
+    .from("circle_members")
+    .insert({ circle_id: data.id, user_id: uid, role: "owner" });
+  if (memberError) throw new Error(circleErrorMessage(memberError) ?? memberError.message);
   return data as Circle;
+}
+
+/** Plain words for the server's circle limits. Null when it's something else. */
+export function circleErrorMessage(error: { code?: string; message?: string } | null | undefined): string | null {
+  const m = error?.message ?? "";
+  if (/too_many_attempts/.test(m)) return "Too many codes that didn't match. Wait an hour, then try again.";
+  if (/circle_full/.test(m)) return "That circle is full (50 people).";
+  if (/too_many_circles/.test(m)) return "You're in as many circles as the app allows. Leave one to join or start another.";
+  return null;
 }
 
 /**
  * Join by invite code. Runs server-side (join_circle RPC) because non-members
- * can't read circles, so the client can't look the code up itself.
+ * can't read circles, so the client can't look the code up itself. The server
+ * returns no rows for an unknown code and locks joining for an hour after 10
+ * codes that didn't match.
  */
 export async function joinByCode(code: string): Promise<Circle> {
   const mine = await myCircles().catch(() => [] as Circle[]);
   const { data, error } = await supabase.rpc("join_circle", { code: code.trim() });
-  if (error && error.code !== "P0002") throw new Error(error.message);
-  if (error || !data) throw new Error("No circle uses that code. Check it with the person who invited you.");
-  const circle = data as Circle;
+  if (error) {
+    const friendly = circleErrorMessage(error);
+    if (friendly) throw new Error(friendly);
+    if (error.code !== "P0002") throw new Error(error.message);
+  }
+  // Older servers returned the circle itself; newer ones a list of 0 or 1.
+  const circle = (Array.isArray(data) ? data[0] : data) as Circle | undefined;
+  if (error || !circle?.id) throw new Error("No circle uses that code. Check it with the person who invited you.");
   // Joining again is harmless, but it shouldn't be announced twice.
   if (!mine.some((c) => c.id === circle.id)) await postToFeed(circle.id, "join", {});
   return circle;
@@ -84,16 +104,15 @@ export async function postToFeed(
     .insert({ circle_id: circleId, user_id: u.user!.id, kind, payload });
 }
 
-/** Leaderboard = members joined to their profile score, ranked. */
+/**
+ * Leaderboard from the server (circle_leaderboard RPC): Noor and streak are
+ * worked out from each member's prayer log there, so nobody can post their
+ * own numbers. Members only.
+ */
 export async function leaderboard(circleId: string): Promise<LeaderRow[]> {
-  const { data, error } = await supabase
-    .from("circle_members")
-    .select("user_id, profiles(username, display_name, avatar_emoji, noor_score, current_streak)")
-    .eq("circle_id", circleId);
+  const { data, error } = await supabase.rpc("circle_leaderboard", { circle: circleId });
   if (error) throw error;
-  return (data ?? [])
-    .map((r: any) => ({ user_id: r.user_id, ...r.profiles }))
-    .sort((a: LeaderRow, b: LeaderRow) => b.noor_score - a.noor_score);
+  return ((data ?? []) as LeaderRow[]).slice().sort((a, b) => b.noor_score - a.noor_score);
 }
 
 /** Gentle nudge to a circle-mate ("your circle is waiting for Fajr"). */

@@ -20,8 +20,11 @@ const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 /** The app sends a 768px-wide JPEG (~100–300 KB). Anything far larger is misuse. */
 const MAX_BASE64_CHARS = 2_000_000;
 const MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-/** Per-user cap; each call costs a model request. */
+/** Per-user caps; each call costs a model request. */
 const MAX_PER_HOUR = 20;
+const MAX_PER_DAY = 60;
+/** Refuse oversized bodies before reading them (base64 limit plus JSON overhead). */
+const MAX_BODY_BYTES = MAX_BASE64_CHARS + 4096;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const SYSTEM = `You verify a photo for a Muslim prayer-accountability app's optional "Proof Mode".
@@ -70,6 +73,7 @@ Deno.serve(async (req) => {
     const user = userData.user;
     if (!user) return json({ error: "unauthorized" }, 401);
 
+    if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return json({ error: "image_too_large" }, 413);
     const body = await req.json().catch(() => null);
     const imageBase64: unknown = body?.imageBase64;
     const mediaType: string = typeof body?.mediaType === "string" ? body.mediaType : "image/jpeg";
@@ -87,6 +91,12 @@ Deno.serve(async (req) => {
       .eq("user_id", user.id)
       .gte("created_at", since);
     if ((count ?? 0) >= MAX_PER_HOUR) return json({ error: "rate_limited" }, 429);
+    const { count: today } = await admin
+      .from("verifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString());
+    if ((today ?? 0) >= MAX_PER_DAY) return json({ error: "rate_limited" }, 429);
 
     // Only link a prayer the caller actually owns.
     let prayerId: string | null = null;

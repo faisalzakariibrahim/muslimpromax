@@ -45,7 +45,7 @@ select pg_temp.act_as('cem');
 select pg_temp.ok((select count(*) from public.member_blocks) = 0, 'the hidden person is not told');
 -- Internal function and private pause
 select pg_temp.ok(pg_temp.fails($$select public.remove_from_circle(md5('fam')::uuid, md5('bilal')::uuid)$$) = '42501', 'nobody can remove another member');
-select pg_temp.ok(pg_temp.fails($$update public.profiles set period_pause = true$$) = '23514', 'a pause can never land on the shared profile');
+select pg_temp.ok(pg_temp.fails($$update public.profiles set period_pause = true$$) in ('23514', '42501'), 'a pause can never land on the shared profile');
 -- Leaving
 select pg_temp.act_as('dina');
 select public.leave_circle(pg_temp.id('fam'));

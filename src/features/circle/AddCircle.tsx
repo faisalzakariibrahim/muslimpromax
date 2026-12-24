@@ -35,7 +35,7 @@ export function AddCircle({ onAdded }: { onAdded: (c: Circle) => void }) {
 
   const join = () => {
     const parsed = parseInviteCode(code);
-    if (!parsed) return setError({ in: "join", text: "That doesn't look like an invite. Enter the 6-character code, or paste the link." });
+    if (!parsed) return setError({ in: "join", text: "That doesn't look like an invite. Enter the 10-character code, or paste the link." });
     run("join", () => joinByCode(parsed));
   };
 
@@ -72,6 +72,7 @@ export function AddCircle({ onAdded }: { onAdded: (c: Circle) => void }) {
           <TextInput
             style={s.input}
             placeholder="Circle name"
+            maxLength={60}
             placeholderTextColor="rgba(245,247,255,0.4)"
             value={name}
             onChangeText={setName}

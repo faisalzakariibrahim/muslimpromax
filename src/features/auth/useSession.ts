@@ -68,7 +68,8 @@ export async function signInWithApple(): Promise<void> {
   if (credential.fullName?.givenName) {
     const display = [credential.fullName.givenName, credential.fullName.familyName]
       .filter(Boolean)
-      .join(" ");
+      .join(" ")
+      .slice(0, 40); // the server keeps names to 40 characters
     const { data: u } = await supabase.auth.getUser();
     if (u.user) {
       await supabase.from("profiles").update({ display_name: display }).eq("id", u.user.id);
