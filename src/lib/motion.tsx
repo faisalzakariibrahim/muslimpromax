@@ -14,7 +14,13 @@ import Animated, {
   withSpring,
   withTiming,
   Easing,
+  useReducedMotion,
 } from "react-native-reanimated";
+
+/** True when the user asked the system to reduce motion: skip slides, springs and loops. */
+export function useReduceMotion(): boolean {
+  return useReducedMotion();
+}
 
 export type HapticKind = "selection" | "light" | "medium" | "heavy" | "success" | "warning";
 

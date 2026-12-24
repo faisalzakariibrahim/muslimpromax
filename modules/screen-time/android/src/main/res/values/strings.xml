@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Name shown in Settings > Accessibility. -->
+  <string name="salah_focus_a11y_label">MuslimProMax Salah Focus</string>
+  <string name="salah_focus_a11y_summary">Pauses the apps you chose during prayer times.</string>
+  <!-- Shown in Settings when the user switches the service on. Keep in step with the in-app disclosure and docs/ANDROID_APP_BLOCKING.md. -->
+  <string name="salah_focus_a11y_description">Salah Focus pauses the apps you chose in MuslimProMax during each prayer window. To do that, it uses this accessibility service to see which app is open on your screen. It does not read what is on the screen, what you type, or anything inside other apps. Nothing it sees is stored, collected, or sent off your phone. You can turn it off here at any time.</string>
+  <string name="salah_focus_block_label">Time to pray</string>
+</resources>
