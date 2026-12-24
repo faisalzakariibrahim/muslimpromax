@@ -22,7 +22,7 @@ import { getNotificationPrefs, setNotificationPrefs } from "@/features/notificat
 import { schedulePrayerNotifications, syncPause } from "@/features/notifications/prayerNotifications";
 import { allowExactAlarms, exactAlarmsAllowed } from "@/features/notifications/exactAlarms";
 import { getAppPrefs, setAppPrefs } from "@/features/settings/appPrefs";
-import { usePlus, purchasesEnabled } from "@/features/plus/plus";
+import { usePlus } from "@/features/plus/plus";
 
 const REMINDER_OPTIONS = [0, 5, 10, 15];
 
@@ -121,7 +121,7 @@ export default function More() {
           </GlassCard>
         </Appear>
 
-        {FEATURES.plus && purchasesEnabled && !plus.isPlus && (
+        {FEATURES.plus && !plus.isPlus && (
           <Appear i={1}>
             <PressableScale
               onPress={() => router.push({ pathname: "/paywall", params: { reason: "Guard every salah, together." } })}
@@ -132,7 +132,7 @@ export default function More() {
                 <ArtIcon id="premium" size={48} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={s.upsellTitle}>Try Plus free for 7 days</Text>
-                  <Text style={s.upsellSub}>Proof Mode, Brick Mode, unlimited circles</Text>
+                  <Text style={s.upsellSub}>AI Proof Mode and Salah Focus</Text>
                 </View>
                 <Icon name="chevron" size={16} color={theme.colors.gold} strokeWidth={2.2} />
               </GlassCard>

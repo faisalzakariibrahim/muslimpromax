@@ -49,10 +49,10 @@ export function PlanCompare() {
   );
 }
 
-/** "Plus is free during early access" note; hidden once Plus is enforced. */
+/** "Early access" note while Plus isn't enforced; hidden once it is, and for subscribers. */
 export function EarlyAccessNote({ style }: { style?: StyleProp<ViewStyle> }) {
   const plus = usePlus();
-  if (plus.enforced) return null;
+  if (plus.enforced || plus.isPlus) return null;
   return (
     <View style={[b.early, style]}>
       <Text style={b.earlyText}>✦ {EARLY_ACCESS}</Text>

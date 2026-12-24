@@ -6,7 +6,7 @@
  * own Privacy screen). Keep them identical: tests/appPrivacy.test.ts fails
  * when they drift. Change the app's file first, then paste it here.
  */
-export const UPDATED = "23 December 2026";
+export const UPDATED = "24 December 2026";
 
 export type Section = { title: string; body: string[] };
 
@@ -26,6 +26,7 @@ export const PRIVACY: Section[] = [
       "Period Pause: the dates you turn it on and off, so your streak is kept. Only you can see this. Your circle never does.",
       "Prayer Circles: the circles you're in, your posts and reactions, the people you hide, and any reports you send us.",
       "Proof Mode: whether a photo passed, how sure the check was, and when. Never the photo.",
+      "MuslimProMax Plus: whether you subscribe, which plan, whether you're in the free trial, and when it ends or renews. Never your card or bank details.",
     ],
   },
   {
@@ -49,6 +50,7 @@ export const PRIVACY: Section[] = [
     body: [
       "Supabase stores your account and app data. Hostinger and Cloudflare serve the website. Google delivers our sign-in emails.",
       "Anthropic checks Proof Mode photos with Claude, its AI. A photo is sent only when you take one in Proof Mode. We don't save it. Anthropic may hold it for a short time under its own rules.",
+      "Google Play and Apple's App Store take payment for Plus. RevenueCat manages Plus subscriptions for us: it gets your account number (not your name or email) and the purchase details the store shares, and tells us whether you're subscribed.",
       "ElevenLabs makes the spoken prayer alerts. It receives your name and the words of the alert, so the voice can greet you.",
       "Apple, Google, Mozilla or Microsoft, whichever makes your browser, delivers the website's notifications. We send them empty: your browser fills in your name and the prayer.",
       "These companies may handle information in countries other than yours. They get only what their part needs.",

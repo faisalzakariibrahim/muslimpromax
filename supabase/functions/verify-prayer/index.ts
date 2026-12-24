@@ -74,6 +74,14 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: "unauthorized" }, 401);
 
     if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return json({ error: "image_too_large" }, 413);
+
+    // Proof Mode is part of Plus once the PLUS_ENFORCED secret is "true" (0013_entitlements.sql).
+    if (Deno.env.get("PLUS_ENFORCED") === "true") {
+      const { data: plus, error: plusError } = await admin.rpc("is_plus", { uid: user.id });
+      if (plusError) throw plusError;
+      if (plus !== true) return json({ error: "plus_required" }, 402);
+    }
+
     const body = await req.json().catch(() => null);
     const imageBase64: unknown = body?.imageBase64;
     const mediaType: string = typeof body?.mediaType === "string" ? body.mediaType : "image/jpeg";
