@@ -16,6 +16,12 @@ const CREDITS: { section: string; items: Credit[] }[] = [
     ],
   },
   {
+    section: "Qur'an",
+    items: [
+      { title: "Quran API · transliteration", by: "fawazahmed0 (originally quran411.com)", license: "Public domain (Unlicense)", url: "https://github.com/fawazahmed0/quran-api", note: "Read-along transliteration of every ayah." },
+    ],
+  },
+  {
     section: "Du'a & Adhkar",
     items: [
       { title: "Dua & Dhikr", by: "Fitrahive", license: "MIT License", url: "https://github.com/fitrahive/dua-dhikr", note: "Translations, transliterations and sources." },
@@ -89,5 +95,5 @@ const s = StyleSheet.create({
   border: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.1)" },
   itemTitle: { color: theme.colors.text, fontWeight: "700", fontSize: 14.5 },
   itemSub: { color: "rgba(245,247,255,0.6)", fontSize: 12.5 },
-  itemNote: { color: "rgba(245,247,255,0.5)", fontSize: 12 },
+  itemNote: { color: "rgba(245,247,255,0.6)", fontSize: 12 },
 });

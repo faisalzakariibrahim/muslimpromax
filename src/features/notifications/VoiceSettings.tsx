@@ -165,7 +165,7 @@ const s = StyleSheet.create({
   segOn: { backgroundColor: "rgba(255,255,255,0.16)" },
   segText: { color: "rgba(245,247,255,0.65)", fontWeight: "700", fontSize: 13.5 },
   segTextOn: { color: theme.colors.text },
-  segTag: { color: theme.colors.gold, fontSize: 9.5, fontWeight: "800", letterSpacing: 0.8, marginTop: 1 },
+  segTag: { color: theme.colors.gold, fontSize: 11, fontWeight: "800", letterSpacing: 0.6, marginTop: 1 },
   pickRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   play: {
     width: 42,

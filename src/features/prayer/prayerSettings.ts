@@ -22,6 +22,8 @@ export type PrayerSettings = {
   fajrReciter: ReciterId;
   /** Last known country, for "auto" method. */
   country: string | null;
+  /** Last known city, shown as "Automatic for Bayonne" before a fresh location arrives. */
+  city: string | null;
 };
 
 const KEY = "mpm.prayerSettings";
@@ -35,6 +37,7 @@ export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
   reciter: "qatami",
   fajrReciter: "alafasy-fajr",
   country: null,
+  city: null,
 };
 
 let cache: PrayerSettings | null = null;

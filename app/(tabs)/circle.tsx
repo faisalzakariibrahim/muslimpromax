@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, Pressable, StyleSheet, ScrollView, TextInput, Alert, Share } from "react-native";
 import { theme } from "@/lib/theme";
 import { MARKS, PRAYER_LABEL } from "@/lib/skin";
@@ -81,6 +82,7 @@ function weekStart(d = new Date()): Date {
 }
 
 export default function CircleTab() {
+  const topPad = useTopPad(64);
   const [circles, setCircles] = useState<Circle[]>([]);
   const [active, setActive] = useState<Circle | null>(null);
   const [board, setBoard] = useState<LeaderRow[]>([]);
@@ -198,7 +200,7 @@ export default function CircleTab() {
     return (
       <View style={s.wrap}>
       <NightSky mode="night" />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} keyboardShouldPersistTaps="handled">
         <Appear i={0}>
           <View style={s.emptyHero}>
             {["#F4CD7E", "#8EC5FF", "#C9A0DC", "#3DDC97"].map((c, i) => (
@@ -264,7 +266,7 @@ export default function CircleTab() {
   return (
     <View style={s.wrap}>
       <NightSky mode="night" />
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
         <View style={s.between}>
           <View style={{ flex: 1, paddingRight: 12 }}>
@@ -391,7 +393,7 @@ export default function CircleTab() {
                     accessibilityLabel={`Nudge ${r.display_name ?? r.username}`}
                     style={[s.nudge, nudged[r.user_id] && { backgroundColor: "transparent" }]}
                   >
-                    <Text style={[s.nudgeText, nudged[r.user_id] && { color: "rgba(245,247,255,0.5)" }]}>
+                    <Text style={[s.nudgeText, nudged[r.user_id] && { color: "rgba(245,247,255,0.6)" }]}>
                       {nudged[r.user_id] ? "Nudged ✓" : "Nudge"}
                     </Text>
                   </PressableScale>
@@ -497,7 +499,7 @@ const s = StyleSheet.create({
   btnText: { color: theme.colors.bg, fontWeight: "700" },
 
   codeChip: { paddingVertical: 8, paddingHorizontal: 14, alignItems: "center", borderColor: "rgba(244,205,126,0.35)" },
-  codeLabel: { fontSize: 9.5, fontWeight: "800", letterSpacing: 1.4, color: "rgba(244,205,126,0.75)" },
+  codeLabel: { fontSize: 11, fontWeight: "800", letterSpacing: 1.2, color: "rgba(244,205,126,0.9)" },
   code: { fontWeight: "800", letterSpacing: 3, color: theme.colors.gold, fontSize: 16 },
   tab: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999 },
   tabOff: { backgroundColor: "rgba(255,255,255,0.07)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" },

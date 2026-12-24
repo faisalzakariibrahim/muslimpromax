@@ -13,7 +13,7 @@ export const theme = {
     violet: "#A99BFF",
     text: "#F5F7FF",
     textDim: "rgba(245,247,255,0.68)",
-    textFaint: "rgba(245,247,255,0.4)",
+    textFaint: "rgba(245,247,255,0.58)",
     danger: "#FF7A6B",
     glass: "rgba(255,255,255,0.06)",
     glassStrong: "rgba(255,255,255,0.1)",

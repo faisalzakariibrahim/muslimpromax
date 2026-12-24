@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, Pressable, StyleSheet, ScrollView, Alert, Linking } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { theme } from "@/lib/theme";
@@ -23,6 +24,7 @@ const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL;
 const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL;
 
 export default function Paywall() {
+  const topPad = useTopPad(54);
   const { reason } = useLocalSearchParams<{ reason?: string }>();
   const [plan, setPlan] = useState<PlanId>("year");
   const [busy, setBusy] = useState(false);
@@ -49,7 +51,7 @@ export default function Paywall() {
     <View style={s.wrap}>
       <NightSky mode="maghrib" />
 
-      <View style={s.closeRow}>
+      <View style={[s.closeRow, { paddingTop: topPad }]}>
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
           <Text style={s.close}>×</Text>
         </Pressable>

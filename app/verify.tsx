@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useTopPad } from "@/lib/insets";
+import { useReduceMotion } from "@/lib/motion";
 import { View, Text, Pressable, StyleSheet, ActivityIndicator, Animated, Easing } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImageManipulator from "expo-image-manipulator";
@@ -84,6 +86,7 @@ async function creditAndCelebrate(win: Window, method: VerifyMethod, verified: b
 }
 
 export default function Verify() {
+  const topPad = useTopPad(72);
   const [perm, requestPerm] = useCameraPermissions();
   const cam = useRef<CameraView>(null);
   const [phase, setPhase] = useState<Phase>("camera");
@@ -101,8 +104,14 @@ export default function Verify() {
   }, []);
 
   // Sweep the scan line while the photo is being checked.
+  const reduceMotion = useReduceMotion();
   useEffect(() => {
     if (phase !== "checking") return;
+    // Reduce Motion: hold the line still mid-frame; the "Checking" text carries the state.
+    if (reduceMotion) {
+      scan.setValue(0.5);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(scan, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
@@ -111,7 +120,7 @@ export default function Verify() {
     );
     loop.start();
     return () => loop.stop();
-  }, [phase, scan]);
+  }, [phase, scan, reduceMotion]);
 
   if (!perm) return <Center><ActivityIndicator color={GREEN} /></Center>;
   if (!perm.granted) {
@@ -189,7 +198,7 @@ export default function Verify() {
       <View style={[s.shade, { top: 0, height: "22%", backgroundColor: "rgba(0,0,0,0.4)" }]} pointerEvents="none" />
       <View style={[s.shade, { bottom: 0, height: "38%", backgroundColor: "rgba(0,0,0,0.55)" }]} pointerEvents="none" />
 
-      <View style={s.overlay}>
+      <View style={[s.overlay, { paddingTop: topPad }]}>
         <View style={s.hintRow}>
           <Text style={s.hint}>{phase === "fail" ? (offline ? "Proof Mode is offline" : "Not quite there yet") : "Point at your prayer mat or spot"}</Text>
           <PlusBadge />

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, Pressable, StyleSheet, Alert } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -10,6 +11,7 @@ import { myCircles, postToFeed } from "@/features/circle/circle";
 import { supabase } from "@/lib/supabase";
 
 export default function Milestone() {
+  const topPad = useTopPad(90);
   const { days } = useLocalSearchParams<{ days: string }>();
   const badge = badgeFor(Number(days)) ?? BADGES[0];
   const [posting, setPosting] = useState(false);
@@ -46,7 +48,7 @@ export default function Milestone() {
   return (
     <View style={s.wrap}>
       <TilePattern opacity={0.08} />
-      <View style={s.top}>
+      <View style={[s.top, { paddingTop: topPad }]}>
         <Text style={s.eyebrow}>Badge unlocked</Text>
 
         <View style={s.badge} accessibilityRole="image" accessibilityLabel={`${badge.title} badge, ${badge.days} days`}>

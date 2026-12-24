@@ -14,7 +14,7 @@ export function PlusBadge({ style, small }: { style?: StyleProp<ViewStyle>; smal
       accessible
       accessibilityLabel="Plus feature"
     >
-      <Text style={[b.text, small && { fontSize: 8.5 }]}>PLUS</Text>
+      <Text style={[b.text, small && { fontSize: 11, letterSpacing: 0.5 }]}>PLUS</Text>
     </LinearGradient>
   );
 }
@@ -61,7 +61,7 @@ export function EarlyAccessNote({ style }: { style?: StyleProp<ViewStyle> }) {
 const b = StyleSheet.create({
   badge: { paddingHorizontal: 6, paddingVertical: 2.5, borderRadius: 6, alignSelf: "center" },
   small: { paddingHorizontal: 4.5, paddingVertical: 1.5, borderRadius: 5 },
-  text: { color: theme.colors.bg, fontWeight: "900", fontSize: 10, letterSpacing: 1 },
+  text: { color: theme.colors.bg, fontWeight: "900", fontSize: 11, letterSpacing: 0.8 },
   table: { borderRadius: 18, overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" },
   row: { flexDirection: "row", alignItems: "center", paddingVertical: 10, paddingHorizontal: 12 },
   headRow: { backgroundColor: "rgba(255,255,255,0.08)" },
@@ -72,7 +72,7 @@ const b = StyleSheet.create({
   label: { color: theme.colors.text, fontSize: 13.5, flexShrink: 1 },
   col: { width: 48, textAlign: "center", fontSize: 15, fontWeight: "800" },
   yes: { color: theme.colors.primary },
-  no: { color: "rgba(245,247,255,0.3)" },
+  no: { color: "rgba(245,247,255,0.6)" },
   early: {
     alignSelf: "center",
     paddingHorizontal: 12,

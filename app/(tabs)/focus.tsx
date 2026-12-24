@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-native";
 import * as Location from "expo-location";
 import { router } from "expo-router";
@@ -26,6 +27,7 @@ import { PlusBadge } from "@/features/plus/PlusBadge";
 const WINDOW_MIN = DEFAULT_CONFIG.focusMinutes;
 
 export default function Focus() {
+  const topPad = useTopPad(62);
   const supported = ScreenTime.isSupported();
   const plus = usePlus();
   const plusTag = plus.enforced && !plus.isPlus ? " · Plus" : "";
@@ -165,7 +167,7 @@ export default function Focus() {
   return (
     <View style={s.wrap}>
       <NightSky mode="night" />
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} showsVerticalScrollIndicator={false}>
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <Text style={s.h1}>Salah Focus</Text>
@@ -347,7 +349,7 @@ const s = StyleSheet.create({
   h1: { fontFamily: fonts.display, fontSize: 32, color: theme.colors.text },
   title: { color: theme.colors.text, fontSize: 20, fontWeight: "700", textAlign: "center" },
   p: { color: "rgba(245,247,255,0.7)", fontSize: 14, lineHeight: 20 },
-  faint: { fontSize: 13, color: "rgba(245,247,255,0.5)" },
+  faint: { fontSize: 13, color: "rgba(245,247,255,0.6)" },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
 
   card: { backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.11)", borderRadius: 24, padding: 16 },

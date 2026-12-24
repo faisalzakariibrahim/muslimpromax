@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
@@ -21,6 +22,7 @@ import { usePlus, purchasesEnabled } from "@/features/plus/plus";
 const REMINDER_OPTIONS = [0, 5, 10, 15];
 
 export default function More() {
+  const topPad = useTopPad(64);
   const plus = usePlus();
   const [name, setName] = useState("");
   const [mark, setMark] = useState(MARKS[0]);
@@ -88,7 +90,7 @@ export default function More() {
   return (
     <View style={s.wrap}>
       <NightSky mode="night" />
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
           <GlassCard style={s.profile} radius={28}>
             <View style={[s.avatarRing, { borderColor: mark }]}>

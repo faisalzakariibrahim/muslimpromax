@@ -131,13 +131,30 @@ export function sunT(times: Record<PrayerName, Date>, now = new Date()): number 
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** h:mm:ss when an hour or more remains, else m:ss. */
+/**
+ * Time left, with units so it can't be mistaken for a clock time:
+ * "1h 02m" with an hour or more to go, "23m 05s" under an hour, "45s" in the last minute.
+ */
 export function countdown(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const x = s % 60;
-  return h ? `${h}:${pad(m)}:${pad(x)}` : `${m}:${pad(x)}`;
+  if (h) return `${h}h ${pad(m)}m`;
+  if (m) return `${m}m ${pad(x)}s`;
+  return `${x}s`;
+}
+
+/** The same, as VoiceOver should say it: "1 hour 2 minutes". */
+export function countdownSpoken(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const x = s % 60;
+  const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  if (h) return [unit(h, "hour"), m ? unit(m, "minute") : ""].filter(Boolean).join(" ");
+  if (m) return unit(m, "minute");
+  return unit(x, "second");
 }
 
 export function clockTime(d: Date, withMeridiem = true): string {

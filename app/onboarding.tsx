@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTopPad } from "@/lib/insets";
 import {
   View,
   Text,
@@ -57,6 +58,7 @@ const PERMS: { key: PermKey; title: string; why: string; icon: IconName; tint: s
 ];
 
 export default function Onboarding() {
+  const topPad = useTopPad(78);
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [mark, setMark] = useState(0);
@@ -166,7 +168,7 @@ export default function Onboarding() {
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <NightSky mode="welcome" />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} keyboardShouldPersistTaps="handled">
         <View style={s.dots} accessibilityLabel={`Step ${step + 1} of 3`}>
           {[0, 1, 2].map((i) => (
             <Animated.View layout={LinearTransition.springify().damping(16)} key={i} style={[s.dot, i === step && s.dotActive, i < step && s.dotDone]} />

@@ -163,7 +163,7 @@ const s = StyleSheet.create({
   counterText: { color: theme.colors.gold, fontWeight: "800", fontSize: 13, fontVariant: ["tabular-nums"] },
   details: { gap: 4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.14)" },
   detailNote: { color: theme.colors.primary, fontSize: 13, fontWeight: "700", marginBottom: 6 },
-  detailLabel: { color: "rgba(245,247,255,0.5)", fontSize: 10.5, fontWeight: "800", letterSpacing: 1.4, marginTop: 6 },
+  detailLabel: { color: "rgba(245,247,255,0.6)", fontSize: 11, fontWeight: "800", letterSpacing: 1.2, marginTop: 6 },
   detailText: { color: "rgba(245,247,255,0.8)", fontSize: 13, lineHeight: 19 },
   note: { color: theme.colors.textDim, fontSize: 13, marginTop: 12, lineHeight: 19, writingDirection: "rtl", textAlign: "right" },
 });

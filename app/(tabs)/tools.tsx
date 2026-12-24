@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as Location from "expo-location";
@@ -16,6 +17,7 @@ import { PlusBadge } from "@/features/plus/PlusBadge";
 type Tool = { ar: string; label: string; sub: string; href: string; icon: IconName; tint: string; soon?: boolean; plus?: boolean };
 
 export default function Tools() {
+  const topPad = useTopPad(64);
   const [qibla, setQibla] = useState<string | null>(null);
 
   useFocusEffect(
@@ -53,7 +55,7 @@ export default function Tools() {
   return (
     <View style={s.wrap}>
       <NightSky mode="night" />
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]} showsVerticalScrollIndicator={false}>
         <Appear i={0}>
           <Text style={s.kicker}>YOUR TOOLKIT</Text>
           <Text style={s.title}>Tools</Text>
@@ -181,5 +183,5 @@ const s = StyleSheet.create({
   tileLabel: { fontWeight: "700", fontSize: 16, color: theme.colors.text },
   tileSub: { fontSize: 12.5, color: "rgba(245,247,255,0.62)" },
   soon: { position: "absolute", right: 12, bottom: 14, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, backgroundColor: "rgba(201,160,220,0.18)" },
-  soonText: { fontSize: 9.5, fontWeight: "800", letterSpacing: 1, color: "#C9A0DC" },
+  soonText: { fontSize: 11, fontWeight: "800", letterSpacing: 0.8, color: "#C9A0DC" },
 });

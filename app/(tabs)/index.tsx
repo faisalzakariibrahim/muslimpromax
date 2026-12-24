@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
+import { useTopPad } from "@/lib/insets";
 import { View, Text, StyleSheet, Alert, LayoutChangeEvent } from "react-native";
 import Animated, {
   FadeInDown,
@@ -28,6 +29,7 @@ import {
   arcPoint,
   sunT,
   countdown,
+  countdownSpoken,
   clockTime,
   dayLabel,
   hijriLabel,
@@ -37,7 +39,7 @@ import { Eyebrow, Icon, IconName, fonts, useSvgId } from "@/lib/ui";
 import { NightSky } from "@/lib/NightSky";
 import { PlusBadge } from "@/features/plus/PlusBadge";
 import { GlassCard } from "@/lib/glass";
-import { Appear, Breathe, PressableScale, Pulse, haptic } from "@/lib/motion";
+import { Appear, Breathe, PressableScale, Pulse, haptic, useReduceMotion } from "@/lib/motion";
 import { computeNoor } from "@/features/companion/noor";
 import { NoorLantern } from "@/features/companion/NoorLantern";
 import { readShieldCounters } from "@/features/blocking/salahFocus";
@@ -53,6 +55,7 @@ const ON_TIME_MS = 30 * 60_000;
 const DOTS = arcDots();
 
 export default function Today() {
+  const topPad = useTopPad(58);
   const [times, setTimes] = useState<Record<PrayerName, Date> | null>(null);
   const [logged, setLogged] = useState<Logged>({});
   const [streak, setStreak] = useState(0);
@@ -88,6 +91,8 @@ export default function Today() {
           if (!g) return;
           setPlace([g.city ?? g.subregion ?? g.region, g.isoCountryCode].filter(Boolean).join(", "));
           const cur = await getPrayerSettings();
+          const city = g.city ?? g.subregion ?? g.region ?? null;
+          if (city && cur.city !== city) await setPrayerSettings({ city });
           if (g.isoCountryCode && cur.country !== g.isoCountryCode) {
             // New country (first run or travel): automatic rules change, so re-plan alerts.
             await setPrayerSettings({ country: g.isoCountryCode });
@@ -232,18 +237,21 @@ export default function Today() {
 
   // Gentle parallax: the lantern drifts up and fades as you scroll.
   const y = useSharedValue(0);
+  const still = useReduceMotion(); // Reduce Motion: fade only, no drifting.
   const onScroll = useAnimatedScrollHandler((e) => {
     y.value = e.contentOffset.y;
   });
   const heroStyle = useAnimatedStyle(() => ({
     opacity: interpolate(y.value, [0, 220], [1, 0.2], Extrapolation.CLAMP),
-    transform: [
-      { translateY: interpolate(y.value, [-120, 0, 300], [-30, 0, 90], Extrapolation.CLAMP) },
-      { scale: interpolate(y.value, [-120, 0], [1.08, 1], Extrapolation.CLAMP) },
-    ],
+    transform: still
+      ? []
+      : [
+          { translateY: interpolate(y.value, [-120, 0, 300], [-30, 0, 90], Extrapolation.CLAMP) },
+          { scale: interpolate(y.value, [-120, 0], [1.08, 1], Extrapolation.CLAMP) },
+        ],
   }));
   const skyStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: interpolate(y.value, [0, 400], [0, -80], Extrapolation.CLAMP) }],
+    transform: still ? [] : [{ translateY: interpolate(y.value, [0, 400], [0, -80], Extrapolation.CLAMP) }],
   }));
 
   const done = values.length;
@@ -263,7 +271,7 @@ export default function Today() {
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={s.content}
+        contentContainerStyle={[s.content, { paddingTop: topPad }]}
         showsVerticalScrollIndicator={false}
       >
         <Appear i={0}>
@@ -364,7 +372,19 @@ export default function Today() {
             <View style={s.nextRow}>
               <View style={{ flex: 1 }}>
                 <Text style={s.nextLabel}>NEXT · {nextName ? PRAYER_LABEL[nextName].toUpperCase() : "FAJR"}</Text>
-                <Text style={s.countdown}>{times ? countdown(secsLeft) : "--:--"}</Text>
+                <Text
+                  style={s.countdown}
+                  accessibilityLabel={times ? `${countdownSpoken(secsLeft)} until ${PRAYER_LABEL[nextName ?? "fajr"]}` : "Loading prayer times"}
+                >
+                  {times
+                    ? countdown(secsLeft)
+                        .split(/(\d+)/)
+                        .filter(Boolean)
+                        .map((part, i) =>
+                          /\d/.test(part) ? part : <Text key={i} style={s.countUnit}>{part}</Text>
+                        )
+                    : "--"}
+                </Text>
               </View>
               <View style={{ alignItems: "flex-end", gap: 6 }}>
                 <Text style={s.nextAr}>{PRAYER_AR[nextName ?? "fajr"]}</Text>
@@ -563,7 +583,7 @@ function DayArc({ logged, sun }: { logged: Logged; sun: { x: number; y: number }
                     stroke={isDone ? theme.colors.primary : "rgba(245,247,255,0.5)"}
                     strokeWidth={1.5}
                   />
-                  <SvgText x={d.x} y={d.labelY} fontSize={10} fontWeight="600" fill="rgba(245,247,255,0.6)" textAnchor="middle">
+                  <SvgText x={d.x} y={d.labelY} fontSize={11} fontWeight="600" fill="rgba(245,247,255,0.72)" textAnchor="middle">
                     {PRAYER_LABEL[d.name]}
                   </SvgText>
                 </G>
@@ -652,6 +672,7 @@ const s = StyleSheet.create({
 
   nextRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
   nextLabel: { fontSize: 11.5, fontWeight: "700", letterSpacing: 1.6, color: "rgba(245,247,255,0.6)" },
+  countUnit: { fontSize: 24, color: "rgba(245,247,255,0.6)" },
   countdown: { fontFamily: fonts.display, fontSize: 44, lineHeight: 50, color: theme.colors.text, fontVariant: ["tabular-nums"] },
   nextAr: { fontSize: 15, color: "rgba(244,205,126,0.9)" },
   nextAt: { fontWeight: "700", color: theme.colors.text, fontSize: 15 },
@@ -697,7 +718,7 @@ const s = StyleSheet.create({
   livePip: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.colors.primary },
   check: { color: theme.colors.bg, fontSize: 13, fontWeight: "900" },
   rowName: { fontSize: 16, fontWeight: "700", color: theme.colors.text },
-  rowAr: { fontSize: 11.5, color: "rgba(245,247,255,0.45)", marginTop: 1, textAlign: "left", alignSelf: "flex-start" },
+  rowAr: { fontSize: 11.5, color: "rgba(245,247,255,0.6)", marginTop: 1, textAlign: "left", alignSelf: "flex-start" },
   rowTime: { color: "rgba(245,247,255,0.75)", fontSize: 14.5, fontVariant: ["tabular-nums"] },
   rowState: { width: 70, textAlign: "right", fontSize: 12.5, fontWeight: "700" },
   logPill: { width: 70, alignItems: "center", paddingVertical: 6, borderRadius: 999, backgroundColor: theme.colors.primary },
