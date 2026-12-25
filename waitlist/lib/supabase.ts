@@ -1,11 +1,9 @@
 /**
  * Server-side calls to the waitlist functions in Supabase.
  *
- * - Public (publishable key): join_waitlist, waitlist_status. The key is public
- *   by design; the table itself is private and only these functions touch it.
- * - Server only (service-role key, SUPABASE_SERVICE_ROLE_KEY in Vercel):
- *   mark_waitlist_confirmation_sent, waitlist_ip_allowed. Never expose this key
- *   to the browser (no NEXT_PUBLIC_ prefix).
+ * Every waitlist function is server only (migration 0014): they run with the
+ * service-role key, SUPABASE_SERVICE_ROLE_KEY in Vercel, which must never reach
+ * the browser (no NEXT_PUBLIC_ prefix). Visitors' browsers can't look anyone up.
  */
 const DEFAULT_URL = "https://fuyvrcfejiwwqttcqdfa.supabase.co";
 const DEFAULT_ANON = "sb_publishable_u8NCKn25BzwU73yPQfMlaA_aPJ2arAP";
@@ -57,7 +55,7 @@ export async function joinWaitlist(p: {
   country?: string;
   ref?: string;
 }) {
-  const res = await rpc<JoinResult[]>("join_waitlist", {
+  const res = await adminRpc<JoinResult[]>("join_waitlist", {
     p_email: p.email,
     p_first_name: p.firstName || null,
     p_platform: p.platform || null,
@@ -70,7 +68,7 @@ export async function joinWaitlist(p: {
 
 export async function waitlistStatus(code: string) {
   if (!/^[A-Z0-9]{6,12}$/i.test(code)) return null;
-  const res = await rpc<Status[]>("waitlist_status", { p_code: code });
+  const res = await adminRpc<Status[]>("waitlist_status", { p_code: code });
   return res.data?.[0] ?? null;
 }
 

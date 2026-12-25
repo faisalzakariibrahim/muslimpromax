@@ -59,32 +59,34 @@ const configure = () => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = "service_test";
 };
 
-describe("handleJoin without email/service keys", () => {
-  it("still signs people up, skips the IP limit and the email, and warns once", async () => {
-    const net = fakeNetwork({ join_waitlist: joinRow(false) });
+describe("handleJoin without the service key", () => {
+  it("refuses politely and calls nothing (lookups are server-only)", async () => {
+    const net = fakeNetwork({});
     const d = deferrer();
     const r = await handleJoin(req({ email: "a@b.co", firstName: "Sara" }), d.defer);
-    expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ code: "AB12CD34", already: false });
+    expect(r.status).toBe(503);
+    expect((await r.json()).error).toMatch(/isn't open yet/);
     await d.run();
-    expect(net.fns()).toEqual(["join_waitlist"]);
-    // Second sign-up: no new warnings.
-    const warns = (console.warn as any).mock.calls.length;
-    const d2 = deferrer();
-    await handleJoin(req({ email: "c@d.co" }), d2.defer);
-    await d2.run();
-    expect((console.warn as any).mock.calls.length).toBe(warns);
-    // The anon key is used for join, never a service key.
-    expect(net.calls[0].headers.Authorization).not.toContain("service_test");
+    expect(net.fns()).toEqual([]);
   });
 
-  it("skips the email when only the Resend key is set", async () => {
+  it("still refuses when only the Resend key is set", async () => {
     process.env.RESEND_API_KEY = "re_test";
-    const net = fakeNetwork({ join_waitlist: joinRow(false) });
+    const net = fakeNetwork({});
+    const r = await handleJoin(req({ email: "a@b.co" }), deferrer().defer);
+    expect(r.status).toBe(503);
+    expect(net.fns()).toEqual([]);
+  });
+
+  it("signs people up without emails when only the service key is set", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service_test";
+    const net = fakeNetwork({ waitlist_ip_allowed: [200, true], join_waitlist: joinRow(false) });
     const d = deferrer();
-    await handleJoin(req({ email: "a@b.co" }), d.defer);
+    const r = await handleJoin(req({ email: "a@b.co" }), d.defer);
+    expect(await r.json()).toEqual({ code: "AB12CD34" });
     await d.run();
-    expect(net.fns()).toEqual(["join_waitlist"]);
+    expect(net.fns()).toEqual(["waitlist_ip_allowed", "join_waitlist"]);
+    expect(net.calls[1].headers.Authorization).toBe("Bearer service_test");
   });
 });
 
@@ -123,14 +125,36 @@ describe("handleJoin with everything configured", () => {
     expect(mail.body.text).toContain("https://muslimpromax.app/?ref=AB12CD34");
   });
 
-  it("does not email someone who had already joined", async () => {
-    const net = fakeNetwork({ waitlist_ip_allowed: [200, true], join_waitlist: joinRow(true) });
+  it("never returns the code of an email already on the list; emails them their link instead", async () => {
+    const net = fakeNetwork({
+      waitlist_ip_allowed: [200, true],
+      join_waitlist: joinRow(true),
+      mark_waitlist_link_resent: [200, true],
+    });
     const d = deferrer();
     const r = await handleJoin(req({ email: "a@b.co" }), d.defer);
-    expect(await r.json()).toEqual({ code: "AB12CD34", already: true });
-    expect(d.tasks).toHaveLength(0);
+    const body = await r.json();
+    expect(body).toEqual({ already: true, emailed: true });
+    expect(JSON.stringify(body)).not.toContain("AB12CD34");
     await d.run();
-    expect(net.fns()).toEqual(["waitlist_ip_allowed", "join_waitlist"]);
+    expect(net.fns()).toEqual(["waitlist_ip_allowed", "join_waitlist", "mark_waitlist_link_resent", "resend"]);
+    const mail = net.calls[3];
+    expect(mail.body.to).toEqual(["a@b.co"]);
+    expect(mail.body.subject).toBe("Your MuslimProMax waitlist link");
+    expect(mail.body.text).toContain("https://muslimpromax.app/w/AB12CD34");
+    expect(mail.headers["Idempotency-Key"]).toMatch(/^waitlist-link\/AB12CD34\/\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("sends the reminder at most once a day (claim refused means no email)", async () => {
+    const net = fakeNetwork({
+      waitlist_ip_allowed: [200, true],
+      join_waitlist: joinRow(true),
+      mark_waitlist_link_resent: [200, false],
+    });
+    const d = deferrer();
+    await handleJoin(req({ email: "a@b.co" }), d.defer);
+    await d.run();
+    expect(net.fns()).toEqual(["waitlist_ip_allowed", "join_waitlist", "mark_waitlist_link_resent"]);
   });
 
   it("returns a friendly 429 when the IP is over the limit, without joining", async () => {

@@ -7,6 +7,7 @@ export function JoinForm({ cta = "Join the waitlist" }: { cta?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [already, setAlready] = useState<"emailed" | "on-list" | null>(null);
   const [ref, setRef] = useState("");
 
   // ?ref=CODE from a friend's link; remembered so it survives navigating around.
@@ -38,15 +39,27 @@ export function JoinForm({ cta = "Join the waitlist" }: { cta?: string }) {
         try {
           localStorage.setItem("mpm.code", j.code);
         } catch {}
-        router.push(`/w/${j.code}${j.already ? "?back=1" : ""}`);
-      } else setDone(true);
+        router.push(`/w/${j.code}`);
+      } else {
+        setAlready(j.already ? (j.emailed ? "emailed" : "on-list") : null);
+        setDone(true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setBusy(false);
     }
   }
 
-  if (done) return <p className="lede">You're on the list. We'll email you when it's your turn.</p>;
+  if (done)
+    return (
+      <p className="lede" role="status">
+        {already === "emailed"
+          ? "You're already on the list. We've sent your personal link to that email address. Check your inbox (and spam folder)."
+          : already === "on-list"
+            ? "You're already on the list. Your personal link is in the email we sent when you joined."
+            : "You're on the list. We'll email you when it's your turn."}
+      </p>
+    );
 
   return (
     <form className="join card" onSubmit={submit} noValidate={false}>

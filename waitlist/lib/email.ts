@@ -13,6 +13,8 @@ export type ConfirmationInput = {
   total: number;
   siteUrl: string;
   contactEmail: string;
+  /** "reminder": someone entered an email that's already on the list, so they get their link again. */
+  kind?: "welcome" | "reminder";
 };
 
 export type RenderedEmail = { subject: string; html: string; text: string };
@@ -59,12 +61,16 @@ export function renderConfirmation(input: ConfirmationInput): RenderedEmail {
   const host = site.replace(/^https?:\/\//, "");
   const contact = input.contactEmail;
 
-  const subject = `You're ${place} on the MuslimProMax waitlist`;
+  const reminder = input.kind === "reminder";
+  const subject = reminder ? "Your MuslimProMax waitlist link" : `You're ${place} on the MuslimProMax waitlist`;
+  const intro = reminder
+    ? "Someone (hopefully you) entered this email on the MuslimProMax waitlist. You're already on the list, so here are your links again. Your place in line:"
+    : "You're on the MuslimProMax waitlist. Your place in line:";
 
   const text = [
     `As-salamu alaykum, ${name},`,
     "",
-    `You're on the MuslimProMax waitlist. Your place in line: ${place} of ${total}.`,
+    `${intro} ${place} of ${total}.`,
     "",
     "Move up the list: every 3 friends who join with your personal link moves you up a level.",
     "",
@@ -115,7 +121,7 @@ export function renderConfirmation(input: ConfirmationInput): RenderedEmail {
 <tr><td style="padding:0 4px 20px;font-family:${font};font-size:13px;font-weight:700;letter-spacing:3px;color:${C.gold};">MUSLIMPROMAX</td></tr>
 <tr><td bgcolor="${C.card}" style="background:${C.card};border:1px solid ${C.line};border-radius:18px;padding:32px 28px;">
 ${p(`As-salamu alaykum, ${e(name)},`, `font-size:20px;line-height:28px;font-weight:700;color:${C.gold};`)}
-${p("You&rsquo;re on the MuslimProMax waitlist. Your place in line:")}
+${p(e(intro).replace(/&#39;/g, "&rsquo;"))}
 <p style="margin:0 0 4px;font-family:${font};font-size:44px;line-height:52px;font-weight:800;color:${C.gold};">${e(place)}</p>
 ${p(`of ${e(total)} people waiting`, `font-size:14px;color:${C.muted};margin-bottom:24px;`)}
 ${p(`<strong style="color:${C.emerald};">Move up the list:</strong> every 3 friends who join with your personal link moves you up a level.`)}

@@ -4,20 +4,15 @@ import { notFound } from "next/navigation";
 import { waitlistStatus, EARLY_ACCESS } from "@/lib/supabase";
 import { configuredSiteUrl } from "@/lib/site";
 import { Share } from "./Share";
+import { lookupAllowed } from "@/lib/join";
 
 export const dynamic = "force-dynamic";
 // Personal page: keep it out of search engines.
 export const metadata: Metadata = { title: "Your place in line · MuslimProMax", robots: { index: false, follow: false } };
 
-export default async function StatusPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ code: string }>;
-  searchParams: Promise<{ back?: string }>;
-}) {
+export default async function StatusPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const { back } = await searchParams;
+  if (!(await lookupAllowed(await headers()))) return <TooMany />;
   const s = await waitlistStatus(code);
   if (!s) notFound();
 
@@ -43,7 +38,7 @@ export default async function StatusPage({
         </a>
       </nav>
       <div className="status card">
-        <div className="kicker">{back ? `Welcome back${name}` : `You're on the list${name}`}</div>
+        <div className="kicker">{`You're on the list${name}`}</div>
         <p className="lede" style={{ margin: "10px auto 0" }}>
           Your place in line
         </p>
@@ -67,6 +62,17 @@ export default async function StatusPage({
           Bookmark this page to check your place. It&rsquo;s your personal link, so keep it to yourself and share the invite
           link above instead.
         </p>
+      </div>
+    </main>
+  );
+}
+
+function TooMany() {
+  return (
+    <main className="wrap">
+      <div className="status card" style={{ marginTop: 80 }}>
+        <h2>Too many lookups</h2>
+        <p className="sub">Please wait a few minutes, then open your link again.</p>
       </div>
     </main>
   );
