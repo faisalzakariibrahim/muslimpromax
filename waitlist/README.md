@@ -32,15 +32,16 @@ It's a Next.js app (`waitlist/` folder) meant for Vercel, on **muslimpromax.app*
   IP itself, and deletes rows after a day. Visitors over the limit get a friendly "wait a few minutes" message (429).
   Needs `SUPABASE_SERVICE_ROLE_KEY`; if the check can't run, sign-ups go through (fail open).
 - A cap of 60 new sign-ups a minute across everyone (in `join_waitlist`).
-- Limit: the per-IP limit protects the website's form. `join_waitlist` can still be called directly with the public
-  key, which only the 60-a-minute cap slows. See "Optional: lock join_waitlist to the server" below.
+- Every waitlist function is server-only (migration 0014), so the per-IP limit can't be skipped, and nobody can
+  look up someone else's code: an email already on the list gets its link by email (max once a day), never on screen.
+- Status pages (`/w/CODE`): 30 lookups per 10 minutes per IP, so codes can't be guessed there either.
 
 ## Environment variables (Vercel → Project → Settings → Environment Variables)
 | Name | Where | Value |
 |---|---|---|
 | `NEXT_PUBLIC_SITE_URL` | Production | `https://muslimpromax.app` (link previews, sitemap, invite links). Defaults to that. |
 | `RESEND_API_KEY` | Production, **sensitive** | The Resend API key (sending access, `mail.muslimpromax.app` only). |
-| `SUPABASE_SERVICE_ROLE_KEY` | Production, **sensitive** | Supabase → Project Settings → API keys → `service_role` / secret key. Server only. **Never** prefix it with `NEXT_PUBLIC_`. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Production, **sensitive**, **required** | Supabase → Project Settings → API keys → `service_role` / secret key. Every waitlist lookup is server-only (0014), so sign-ups are off without it. **Never** prefix it with `NEXT_PUBLIC_`. |
 | `CONTACT_EMAIL` | Production | Optional. Removal and reply address. Defaults to `hello@muslimpromax.app`. |
 | `IP_HASH_SECRET` | Production, sensitive | Optional. Key for hashing IPs; defaults to the service-role key. Any long random string. |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | | Optional. Default to the MuslimProMax project. |
@@ -50,15 +51,20 @@ It's a Next.js app (`waitlist/` folder) meant for Vercel, on **muslimpromax.app*
 ## Go live checklist
 Do these in order. Your DNS for muslimpromax.app is on Cloudflare.
 
-> **Decide first: who owns muslimpromax.app?** Today the root domain serves the Expo **web app** (Hostinger,
-> `website/server.js`). The app's circle invite links (`https://muslimpromax.app/join/CODE`), email sign-in
-> (`/auth-callback`) and website notifications all use that address. Pointing the root at Vercel takes those
-> over. Either move the web app to a subdomain first (e.g. `app.muslimpromax.app`: change `EXPO_PUBLIC_WEB_URL`,
-> the Supabase Auth redirect URLs and `HOME` in `website/server.js`, and rebuild the apps), or run the waitlist on
-> a subdomain such as `join.muslimpromax.app` (use that name in step 2 and in `NEXT_PUBLIC_SITE_URL`;
-> nothing else changes).
+**Domain layout (decided):** `muslimpromax.app` is this waitlist (Vercel). The Expo **web app** moves to
+`app.muslimpromax.app` (Hostinger, `website/server.js`). Old app links on the root (`/join/CODE`,
+`/auth-callback`, `/terms`, `/delete-account`) forward there automatically (`next.config.mjs`), so invites
+already shared keep working.
 
-**0. Database (once).** Apply `supabase/migrations/0012_waitlist_email_and_limits.sql` (Supabase SQL editor, or `supabase db push`).
+**0. Database.** Done: `0012` and `0014` are applied on the live project.
+
+**0b. Move the web app to `app.muslimpromax.app` first** (so nothing is offline in between):
+1. Hostinger → your Node.js site → add the domain `app.muslimpromax.app` (or change the site's domain to it).
+2. Cloudflare → DNS: add the record Hostinger asks for on `app` (usually a CNAME or A record), **DNS only**.
+3. Supabase → Authentication → URL Configuration: set **Site URL** to `https://app.muslimpromax.app` and add
+   `https://app.muslimpromax.app/auth-callback` to **Redirect URLs** (keep `muslimpromax://auth-callback` for the apps).
+4. Rebuild and redeploy the web app (`EXPO_PUBLIC_WEB_URL` now defaults to `https://app.muslimpromax.app`).
+5. Check https://app.muslimpromax.app opens and email sign-in works there.
 
 **1. Vercel project.**
 1. Vercel → Add New → Project → import `faisalzakariibrahim/muslimpromax`.
@@ -104,19 +110,12 @@ If you use another address, set `CONTACT_EMAIL`.
 1. Open https://muslimpromax.app, join with an address you can read, and a first name.
 2. You should land on your place-in-line page and get the email within a minute. Check it in Gmail and Apple Mail,
    and that "Show original" in Gmail says SPF, DKIM and DMARC: PASS.
-3. Join again with the same email: you see "Welcome back" and get **no** second email.
+3. Join again with the same email: the page says you're already on the list (no code shown) and you get a
+   "Your MuslimProMax waitlist link" email, at most once a day.
 4. In Supabase: `select email, confirmation_sent_at from waitlist order by id desc limit 5;` shows the time it was sent.
 5. Vercel → Project → Logs: no `[waitlist]` warnings. A warning about a missing key means step 5 isn't done.
 6. Check https://muslimpromax.app/privacy, /robots.txt and /sitemap.xml load, then put
    `https://muslimpromax.app/privacy` in Google Play Console (App content → Privacy policy) and App Store Connect.
-
-### Optional: lock join_waitlist to the server
-Once `SUPABASE_SERVICE_ROLE_KEY` is set and working, you can make the website the only way in, so the per-IP limit
-can't be skipped. This needs a small code change too (`joinWaitlist` must use `adminRpc`), so do it as its own change:
-```sql
-revoke execute on function public.join_waitlist(text, text, text, text, text, text) from anon, authenticated;
-grant execute on function public.join_waitlist(text, text, text, text, text, text) to service_role;
-```
 
 ## Tests
 ```

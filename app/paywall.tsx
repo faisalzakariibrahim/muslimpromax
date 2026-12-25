@@ -26,7 +26,7 @@ import {
 
 // The stores require working Terms and Privacy links on subscription screens.
 const LINKS = [
-  ["Terms", "https://muslimpromax.app/terms"],
+  ["Terms", "https://app.muslimpromax.app/terms"],
   ["Privacy", "https://muslimpromax.app/privacy"],
 ] as const;
 

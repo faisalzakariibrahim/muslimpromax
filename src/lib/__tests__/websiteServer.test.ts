@@ -13,7 +13,7 @@ let port: number;
 type Reply = { status: number; headers: http.IncomingHttpHeaders; body: string };
 function get(url: string, headers: http.OutgoingHttpHeaders = {}, method = "GET"): Promise<Reply> {
   return new Promise((resolve, reject) => {
-    const req = http.request({ host: "127.0.0.1", port, path: url, method, headers: { Host: "muslimpromax.app", ...headers } }, (res) => {
+    const req = http.request({ host: "127.0.0.1", port, path: url, method, headers: { Host: "app.muslimpromax.app", ...headers } }, (res) => {
       let body = "";
       res.on("data", (d) => (body += d));
       res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body }));
@@ -55,14 +55,14 @@ it.each(["/", "/join/1BD3F0", "/auth-callback?code=abc", "/privacy"])("opens the
 });
 
 it("sends www to the main address and keeps the rest of the link", async () => {
-  const r = await get("/join/1BD3F0?x=1", { Host: "www.muslimpromax.app" });
+  const r = await get("/join/1BD3F0?x=1", { Host: "www.app.muslimpromax.app" });
   expect(r.status).toBe(301);
-  expect(r.headers.location).toBe("https://muslimpromax.app/join/1BD3F0?x=1");
+  expect(r.headers.location).toBe("https://app.muslimpromax.app/join/1BD3F0?x=1");
 });
 
 it("never redirects www to another website", async () => {
-  const r = await get("//example.org/x", { Host: "www.muslimpromax.app" });
-  expect(new URL(r.headers.location ?? "").host).toBe("muslimpromax.app");
+  const r = await get("//example.org/x", { Host: "www.app.muslimpromax.app" });
+  expect(new URL(r.headers.location ?? "").host).toBe("app.muslimpromax.app");
 });
 
 it("answers a missing file with 404, not the app", async () => {

@@ -1,6 +1,7 @@
 "use strict";
 /**
- * Serves the exported web app (dist/) at muslimpromax.app, on Hostinger. No dependencies.
+ * Serves the exported web app (dist/) at app.muslimpromax.app, on Hostinger. No dependencies.
+ * (muslimpromax.app itself is the waitlist site on Vercel; it forwards old app links here.)
  * App links such as /join/ABC123 or /auth-callback get index.html, and
  * expo-router shows the right screen. Missing files get a real 404.
  */
@@ -10,7 +11,7 @@ const path = require("node:path");
 
 const ROOT = path.join(__dirname, "dist");
 const PORT = process.env.PORT || 3000;
-const HOME = "https://muslimpromax.app";
+const HOME = "https://app.muslimpromax.app";
 
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
