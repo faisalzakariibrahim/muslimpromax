@@ -31,7 +31,7 @@ const offering: SdkOffering = {
     identifier: "$rc_annual",
     packageType: "ANNUAL",
     product: {
-      identifier: "com.flicktek.muslimpromax.plus.yearly",
+      identifier: "app.muslimpromax.plus.yearly",
       price: 29.99,
       priceString: "$29.99",
       currencyCode: "USD",

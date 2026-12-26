@@ -31,7 +31,7 @@ const LINKS = [
 ] as const;
 
 const MANAGE_URL: Partial<Record<StorePlatform, string>> = {
-  android: "https://play.google.com/store/account/subscriptions?package=com.flicktek.muslimpromax",
+  android: "https://play.google.com/store/account/subscriptions?package=app.muslimpromax",
   ios: "https://apps.apple.com/account/subscriptions",
 };
 

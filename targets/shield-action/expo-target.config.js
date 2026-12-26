@@ -4,7 +4,7 @@ module.exports = {
   name: "SalahShieldAction",
   entitlements: {
     "com.apple.security.application-groups": [
-      "group.com.flicktek.muslimpromax",
+      "group.app.muslimpromax",
     ],
     "com.apple.developer.family-controls": true,
   },

@@ -21,7 +21,7 @@ function manifest() {
 }
 
 describe("Salah Focus manifest entries", () => {
-  const m = addSalahFocusToManifest(addSalahFocusToManifest(manifest(), "com.flicktek.muslimpromax"), "com.flicktek.muslimpromax");
+  const m = addSalahFocusToManifest(addSalahFocusToManifest(manifest(), "app.muslimpromax"), "app.muslimpromax");
   const app = m.manifest.application[0];
 
   it("registers the accessibility service once, bound only by the system", () => {
@@ -36,7 +36,7 @@ describe("Salah Focus manifest entries", () => {
     expect(acts).toHaveLength(1);
     expect(acts[0].$!["android:exported"]).toBe("false");
     expect(acts[0].$!["android:excludeFromRecents"]).toBe("true");
-    expect(acts[0].$!["android:taskAffinity"]).toBe("com.flicktek.muslimpromax.salahfocus");
+    expect(acts[0].$!["android:taskAffinity"]).toBe("app.muslimpromax.salahfocus");
   });
 
   it("asks to see launcher apps via <queries>, never QUERY_ALL_PACKAGES", () => {

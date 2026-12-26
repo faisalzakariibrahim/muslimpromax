@@ -15,7 +15,7 @@ class BlockRulesTest {
   private val armed = FocusState(windows = listOf(dhuhr, asr), blocked = setOf("com.insta"), armed = true)
 
   private fun decide(pkg: String, s: FocusState, now: Long) =
-    BlockRules.decide(pkg, s, setOf("com.flicktek.muslimpromax"), setOf("com.insta", "com.game"), now)
+    BlockRules.decide(pkg, s, setOf("app.muslimpromax"), setOf("com.insta", "com.game"), now)
 
   @Test fun blocksChosenAppInsideWindow() {
     val d = decide("com.insta", armed, t0 + 5 * min)
@@ -30,9 +30,9 @@ class BlockRulesTest {
   }
 
   @Test fun neverBlocksExemptPackages() {
-    val s = armed.copy(blocked = setOf("com.android.settings", "com.flicktek.muslimpromax"), brick = true)
+    val s = armed.copy(blocked = setOf("com.android.settings", "app.muslimpromax"), brick = true)
     assertFalse(decide("com.android.settings", s, t0 + 5 * min).blocked)
-    assertFalse(decide("com.flicktek.muslimpromax", s, t0 + 5 * min).blocked)
+    assertFalse(decide("app.muslimpromax", s, t0 + 5 * min).blocked)
   }
 
   @Test fun unlockLastsUntilWindowEnd() {

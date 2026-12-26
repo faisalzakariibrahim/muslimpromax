@@ -2,7 +2,7 @@ import ManagedSettings
 import Foundation
 
 private enum MPM {
-    static let appGroup = "group.com.flicktek.muslimpromax"
+    static let appGroup = "group.app.muslimpromax"
     static let honorModeKey = "mpm.honorMode"
     static let resistKey = "mpm.count.resist"
     static let bypassKey = "mpm.count.bypass"

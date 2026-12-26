@@ -3,7 +3,7 @@
 This is the owner's checklist. Everything in the repo is already set up; the
 steps below need your accounts, so only you can do them. Do them in order.
 
-App id: `com.flicktek.muslimpromax` (same as iPhone). It can never change once
+App id: `app.muslimpromax` (same as iPhone). It can never change once
 the app is on Google Play.
 
 ---
