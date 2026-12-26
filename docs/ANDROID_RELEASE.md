@@ -37,16 +37,17 @@ Change the visible version (`version: "0.1.0"`) in `app.config.ts` when you want
 | `RECEIVE_BOOT_COMPLETED`, `VIBRATE`, `INTERNET` | Keep alerts after a restart, vibrate, network | Never (normal permissions) |
 
 Blocked on purpose (`blockedPermissions`): `RECORD_AUDIO`, `USE_EXACT_ALARM`,
-`READ/WRITE_EXTERNAL_STORAGE`, `ACCESS_BACKGROUND_LOCATION`.
+`READ/WRITE_EXTERNAL_STORAGE`, `ACCESS_BACKGROUND_LOCATION`,
+`SYSTEM_ALERT_WINDOW`.
 
 `USE_EXACT_ALARM` is not used because Google Play only allows it for alarm-clock
 and calendar apps and reviews every app that declares it. If you later want
 alerts exact with no switch, you can add it back and fill in the Play Console
 declaration, but expect Google to question it.
 
-`SYSTEM_ALERT_WINDOW` is still in the manifest (Expo's template adds it). It is
-left alone because Android app blocking (Salah Focus) may need to draw over
-other apps. If that feature doesn't use it, add it to `blockedPermissions`.
+`SYSTEM_ALERT_WINDOW` (drawing over other apps) is blocked too. Expo's template
+adds it, but app blocking (Salah Focus) uses an AccessibilityService and does not
+need it.
 
 ### How alerts sound on Android
 

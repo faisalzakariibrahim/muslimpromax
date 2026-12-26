@@ -82,6 +82,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
       "android.permission.ACCESS_BACKGROUND_LOCATION",
+      // Expo's template adds it. App blocking uses an AccessibilityService, not an overlay.
+      "android.permission.SYSTEM_ALERT_WINDOW",
     ],
   },
   web: { favicon: "./assets/icon/favicon.png" },
