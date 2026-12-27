@@ -9,7 +9,11 @@ P=(psql -q -h "$D" -U postgres -d postgres -v ON_ERROR_STOP=1)
 "${P[@]}" <<'S'
 create role anon; create role authenticated; create role service_role;
 create schema auth;
-create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
+create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}',
+  created_at timestamptz default now(), last_sign_in_at timestamptz, banned_until timestamptz);
+create table auth.sessions (id uuid primary key, user_id uuid not null references auth.users (id) on delete cascade);
+create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('test.jwt', true), ''), '{}')::jsonb $$;
+grant usage on schema auth to anon, authenticated;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
 grant usage on schema public to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
