@@ -3,7 +3,7 @@ import ManagedSettingsUI
 import UIKit
 
 private enum MPM {
-    static let appGroup = "group.com.flicktek.muslimpromax"
+    static let appGroup = "group.app.muslimpromax"
     static let honorModeKey = "mpm.honorMode"
     static let activeWindowKey = "mpm.activeWindow"
     static var defaults: UserDefaults { UserDefaults(suiteName: appGroup) ?? .standard }

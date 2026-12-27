@@ -32,6 +32,7 @@ it("asks for exact alarms the way Google Play allows, and nothing it doesn't use
       "android.permission.ACCESS_BACKGROUND_LOCATION",
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
+      "android.permission.SYSTEM_ALERT_WINDOW",
     ])
   );
   for (const p of android.permissions ?? []) expect(android.blockedPermissions).not.toContain(p);

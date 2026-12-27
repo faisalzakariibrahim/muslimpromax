@@ -5,7 +5,7 @@ import Foundation
 
 // Shared constants (kept identical across app + all extensions).
 enum MPM {
-    static let appGroup = "group.com.flicktek.muslimpromax"
+    static let appGroup = "group.app.muslimpromax"
     static let selectionKey = "mpm.familySelection"   // encoded FamilyActivitySelection
     static let bypassKey = "mpm.count.bypass"
     static let resistKey = "mpm.count.resist"

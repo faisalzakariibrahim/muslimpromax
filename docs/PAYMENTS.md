@@ -51,7 +51,7 @@ Turn enforcement on only after the products are live and a test purchase has wor
 ### 2. RevenueCat
 
 1. Create a project "MuslimProMax" at app.revenuecat.com.
-2. Add a **Google Play** app, package name `com.flicktek.muslimpromax`.
+2. Add a **Google Play** app, package name `app.muslimpromax`.
 3. Link Play with a **service account**: follow RevenueCat's "Google Play service credentials" guide (Google Cloud service account with the Pub/Sub and Android Publisher access it lists, invited in Play Console → Users and permissions with financial data + manage orders). Upload the JSON key to RevenueCat. It can take up to 36 hours before Google accepts it.
 4. Products: import `plus:monthly` and `plus:yearly` (Play names base plans `subscriptionId:basePlanId`).
 5. Entitlements: create **`plus`** and attach both products. (The app and the webhook check exactly this id.)
@@ -101,8 +101,8 @@ Project settings → Integrations → **Webhooks** → Add:
 ### 7. Later: App Store Connect (iPhone)
 
 1. Agreements, Tax, and Banking: accept the **Paid Apps** agreement and add bank and tax info.
-2. App → Subscriptions: a group "MuslimProMax Plus" with two auto-renewable subscriptions, e.g. `com.flicktek.muslimpromax.plus.monthly` ($4.99, 1 month) and `com.flicktek.muslimpromax.plus.yearly` ($29.99, 1 year), each with an **introductory offer: Free, 1 week**.
-3. RevenueCat: add an App Store app (bundle `com.flicktek.muslimpromax`), upload an **In-App Purchase key** (App Store Connect → Users and Access → Integrations), import the two products, attach them to entitlement `plus`, and add them to the `default` offering's Monthly and Annual packages.
+2. App → Subscriptions: a group "MuslimProMax Plus" with two auto-renewable subscriptions, e.g. `app.muslimpromax.plus.monthly` ($4.99, 1 month) and `app.muslimpromax.plus.yearly` ($29.99, 1 year), each with an **introductory offer: Free, 1 week**.
+3. RevenueCat: add an App Store app (bundle `app.muslimpromax`), upload an **In-App Purchase key** (App Store Connect → Users and Access → Integrations), import the two products, attach them to entitlement `plus`, and add them to the `default` offering's Monthly and Annual packages.
 4. EAS env `EXPO_PUBLIC_REVENUECAT_IOS_KEY=appl_…`, rebuild, test with a Sandbox tester.
 5. App Review needs the Terms (https://muslimpromax.app/terms) and Privacy (https://muslimpromax.app/privacy) links in the app's metadata too; the paywall already shows them with the renewal terms.
 

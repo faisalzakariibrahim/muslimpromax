@@ -38,7 +38,7 @@ describe("Android schedule", () => {
 describe("Android app selection", () => {
   it("stores a clean, sorted list without exempt apps or this app", () => {
     expect(
-      normalizeSelection([" com.zeta ", "com.alpha", "com.alpha", "", "com.android.settings", "com.flicktek.muslimpromax"], "com.flicktek.muslimpromax")
+      normalizeSelection([" com.zeta ", "com.alpha", "com.alpha", "", "com.android.settings", "app.muslimpromax"], "app.muslimpromax")
     ).toEqual(["com.alpha", "com.zeta"]);
   });
 

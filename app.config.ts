@@ -17,8 +17,8 @@ import switches from "./src/lib/features.json";
  * Until `appLocking` is true in src/lib/features.json, all of it stays out of
  * the build, so the app can be sent to the store without that approval.
  */
-const BUNDLE_ID = "com.flicktek.muslimpromax";
-const APP_GROUP = "group.com.flicktek.muslimpromax";
+const BUNDLE_ID = "app.muslimpromax";
+const APP_GROUP = "group.app.muslimpromax";
 /** EAS project (expo.dev/accounts/faisalzakariibrahim/projects/muslimpromax). Not a secret. */
 const EAS_PROJECT_ID = "bffb7177-6fae-4930-8a0a-1e7ad37debf8";
 
@@ -82,6 +82,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
       "android.permission.ACCESS_BACKGROUND_LOCATION",
+      // Expo's template adds it. App blocking uses an AccessibilityService, not an overlay.
+      "android.permission.SYSTEM_ALERT_WINDOW",
     ],
   },
   web: { favicon: "./assets/icon/favicon.png" },

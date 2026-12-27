@@ -25,7 +25,7 @@ const path = require("path");
  * creation in that plugin means `expo prebuild --clean` is fully reproducible.
  */
 module.exports = function withScreenTime(config, props = {}) {
-  const appGroup = props.appGroup || "group.com.flicktek.muslimpromax";
+  const appGroup = props.appGroup || "group.app.muslimpromax";
 
   // 1 + 2: main app entitlements
   config = withEntitlementsPlist(config, (c) => {
@@ -136,7 +136,7 @@ function addSalahFocusToManifest(manifest, androidPackage) {
       "android:excludeFromRecents": "true",
       "android:noHistory": "true",
       "android:launchMode": "singleTask",
-      "android:taskAffinity": `${androidPackage || "com.flicktek.muslimpromax"}.salahfocus`,
+      "android:taskAffinity": `${androidPackage || "app.muslimpromax"}.salahfocus`,
     },
   });
 

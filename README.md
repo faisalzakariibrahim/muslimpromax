@@ -29,7 +29,7 @@ MuslimProMax is a **bare/prebuild Expo app** with:
     pray" screen.
   - **SalahShieldAction** — `ShieldAction`: Honor-mode unlock + records
     resist/bypass counters.
-- A shared **App Group** (`group.com.flicktek.muslimpromax`) so the app and all
+- A shared **App Group** (`group.app.muslimpromax`) so the app and all
   three extensions read/write the same block state and counters.
 
 The user's chosen apps are **opaque tokens** we never decode — that's an API
@@ -132,7 +132,7 @@ explained *before* the system prompt) → in. State is gated by `profiles.onboar
 Enable Apple sign-in once, on your side:
 1. Apple Developer → your App ID → enable **Sign in with Apple** capability.
 2. Supabase → Authentication → Providers → **Apple** → add your Services ID /
-   bundle `com.flicktek.muslimpromax`.
+   bundle `app.muslimpromax`.
 3. `expo prebuild` adds the entitlement automatically (`usesAppleSignIn`).
 
 ### Secrets — the one rule

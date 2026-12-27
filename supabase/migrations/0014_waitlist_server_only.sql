@@ -1,23 +1,9 @@
--- Waitlist: entries can only be looked up by the website's server.
---
--- Before: anyone with the public key could call join_waitlist with someone
--- else's email and get back that person's personal code, then call
--- waitlist_status(code) to see their first name and place in line.
---
--- Now:
---   * join_waitlist and waitlist_status run only for the service role (the
---     waitlist website's server). The site never shows the code of an email
---     that is already on the list; it emails that person their link instead,
---     at most once a day (mark_waitlist_link_resent).
---   * New personal codes are 12 characters (48 bits) instead of 8; existing
---     codes keep working.
---
--- Safe to run more than once.
+-- Copied from the live database (migration 20261224181945), which had this
+-- change while the repository did not. The waitlist is reachable only through
+-- the server, and a resent link is limited to once a day.
 
 alter table public.waitlist add column if not exists link_resent_at timestamptz;
 
--- Claims the right to email someone their link again: true at most once per
--- 24 hours per person. p_undo = true releases a claim when the send failed.
 create or replace function public.mark_waitlist_link_resent(p_code text, p_undo boolean default false)
 returns boolean
 language plpgsql security definer set search_path = ''
@@ -41,7 +27,6 @@ $$;
 revoke all on function public.mark_waitlist_link_resent(text, boolean) from public, anon, authenticated;
 grant execute on function public.mark_waitlist_link_resent(text, boolean) to service_role;
 
--- Same as 0008, except new codes are 12 characters.
 create or replace function public.join_waitlist(
   p_email text,
   p_first_name text default null,

@@ -13,7 +13,7 @@ const armed: FocusState = {
   honor: true,
   unlockedUntil: 0,
 };
-const own = new Set(["com.flicktek.muslimpromax"]);
+const own = new Set(["app.muslimpromax"]);
 const launchable = new Set(["com.insta", "com.game"]);
 const d = (pkg: string, s: FocusState, now: number) => decide(pkg, s, own, launchable, now);
 
@@ -31,8 +31,8 @@ describe("Android block rules", () => {
   });
 
   it("never blocks the app itself, settings, phone or messages, even in Brick Mode", () => {
-    const s = { ...armed, brick: true, blocked: new Set(["com.android.settings", "com.flicktek.muslimpromax", "com.google.android.dialer"]) };
-    for (const pkg of ["com.android.settings", "com.flicktek.muslimpromax", "com.google.android.dialer", "com.google.android.apps.messaging", "com.android.systemui"]) {
+    const s = { ...armed, brick: true, blocked: new Set(["com.android.settings", "app.muslimpromax", "com.google.android.dialer"]) };
+    for (const pkg of ["com.android.settings", "app.muslimpromax", "com.google.android.dialer", "com.google.android.apps.messaging", "com.android.systemui"]) {
       expect(d(pkg, s, t0 + 5 * min).blocked).toBe(false);
     }
     expect(ALWAYS_EXEMPT.has("com.android.emergency")).toBe(true);
