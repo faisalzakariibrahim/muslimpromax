@@ -5,8 +5,7 @@
  * service-role key, SUPABASE_SERVICE_ROLE_KEY in Vercel, which must never reach
  * the browser (no NEXT_PUBLIC_ prefix). Visitors' browsers can't look anyone up.
  */
-const DEFAULT_URL = "https://fuyvrcfejiwwqttcqdfa.supabase.co";
-const DEFAULT_ANON = "sb_publishable_u8NCKn25BzwU73yPQfMlaA_aPJ2arAP";
+import { PUBLIC_KEY as DEFAULT_ANON, PUBLIC_URL as DEFAULT_URL } from "./public";
 
 const supabaseUrl = () => (process.env.SUPABASE_URL || DEFAULT_URL).replace(/\/+$/, "");
 const anonKey = () => process.env.SUPABASE_ANON_KEY || DEFAULT_ANON;
@@ -74,3 +73,26 @@ export async function waitlistStatus(code: string) {
 
 /** Early-access group size: the top of the list gets the TestFlight beta first. */
 export const EARLY_ACCESS = 200;
+
+/**
+ * Calls a function as the signed-in person, so the database decides what they
+ * may do. Used by the admin routes: no service-role key is involved.
+ */
+export async function userRpc<T>(fn: string, body: Record<string, unknown>, token: string): Promise<{ data?: T; error?: string }> {
+  try {
+    const r = await fetch(`${supabaseUrl()}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: { apikey: anonKey(), Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      return { error: String(j?.message ?? `http_${r.status}`) };
+    }
+    return { data: (await r.json()) as T };
+  } catch (e) {
+    return { error: e instanceof Error ? e.name : "network_error" };
+  }
+}

@@ -146,3 +146,57 @@ Didn&rsquo;t sign up, or want to be removed? Reply to this email or write to
 
   return { subject, html, text };
 }
+
+export type InviteInput = { firstName?: string | null; ios?: string | null; android?: string | null; contactEmail: string };
+
+/** The "your turn" email with the beta link(s). */
+export function renderInvite(input: InviteInput): RenderedEmail {
+  const name = greetingName(input.firstName);
+  const links = [
+    input.ios ? { label: "Get the iPhone beta", url: input.ios } : null,
+    input.android ? { label: "Get the Android beta", url: input.android } : null,
+  ].filter((x): x is { label: string; url: string } => x !== null);
+  const subject = "Your turn: the MuslimProMax beta is ready";
+  const footer = `You're getting this because you joined the MuslimProMax waitlist. To be removed, reply or write to ${input.contactEmail}.`;
+
+  const text = [
+    `As-salamu alaykum, ${name},`,
+    "",
+    "It's your turn: you're invited to try MuslimProMax before everyone else.",
+    "",
+    ...links.flatMap((l) => [`${l.label}:`, l.url, ""]),
+    "Reply to this email with anything that's broken or missing. It goes straight to us.",
+    "",
+    "MuslimProMax",
+    "",
+    "--",
+    footer,
+  ].join("\n");
+
+  const e = escapeHtml;
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const p = (s: string) =>
+    `<p style="margin:0 0 16px;font-family:${font};font-size:16px;line-height:24px;color:${C.text};">${s}</p>`;
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(subject)}</title></head>
+<body bgcolor="${C.bg}" text="${C.text}" style="margin:0;padding:24px 16px;background:${C.bg};color:${C.text};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;margin:0 auto;">
+<tr><td bgcolor="${C.card}" style="background:${C.card};border:1px solid ${C.line};border-radius:18px;padding:32px 28px;">
+${p(`As-salamu alaykum, ${e(name)},`)}
+${p("It&rsquo;s your turn: you&rsquo;re invited to try MuslimProMax before everyone else.")}
+${links
+  .map((l) =>
+    p(
+      `<a href="${e(l.url)}" style="display:inline-block;padding:13px 22px;background:${C.gold};color:${C.bg};font-weight:700;text-decoration:none;border-radius:12px;">${e(l.label)}</a>`,
+    ),
+  )
+  .join("\n")}
+${p("Reply to this email with anything that&rsquo;s broken or missing. It goes straight to us.")}
+<p style="margin:0;font-family:${font};font-size:12px;line-height:18px;color:${C.muted};">${e(footer)}</p>
+</td></tr>
+</table>
+</body>
+</html>`;
+  return { subject, html, text };
+}

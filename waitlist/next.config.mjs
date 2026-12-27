@@ -1,3 +1,25 @@
+const SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://fuyvrcfejiwwqttcqdfa.supabase.co";
+
+// The admin page may talk only to this site and Supabase, and is never cached.
+const ADMIN_HEADERS = [
+  {
+    key: "Content-Security-Policy",
+    value: [
+      "default-src 'self'",
+      `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data:",
+      `connect-src 'self' ${SUPABASE}`,
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join("; "),
+  },
+  { key: "Cache-Control", value: "no-store" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+];
+
 /** @type {import('next').NextConfig} */
 export default {
   reactStrictMode: true,
@@ -17,6 +39,7 @@ export default {
   },
   async headers() {
     return [
+      { source: "/admin/:path*", headers: ADMIN_HEADERS },
       {
         source: "/:path*",
         headers: [

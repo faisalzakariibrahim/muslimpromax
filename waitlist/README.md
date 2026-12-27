@@ -117,6 +117,30 @@ If you use another address, set `CONTACT_EMAIL`.
 6. Check https://muslimpromax.app/privacy, /robots.txt and /sitemap.xml load, then put
    `https://muslimpromax.app/privacy` in Google Play Console (App content → Privacy policy) and App Store Connect.
 
+## Admin panel (`/admin`)
+For the owner only: waitlist, users, prayers, Proof checks, circles and feed, reports, blocks, push health and an
+activity log. It can send beta invites, ban and unban users, and close reports.
+
+**The lock is in the database** (migration `0015_admin.sql`), not in the page. Every admin function needs all of:
+1. the single account listed in `public.admins` (a unique index allows only one row);
+2. an authenticator code (second factor) on top of the emailed code;
+3. a live session: signing out, or closing the tab, ends access.
+
+The page uses no service-role key. It never shows Period Pause (health) records, push endpoints or keys, or circle
+invite codes. Banning signs the person out and blocks their reads and writes at once.
+
+**Set up (once):**
+1. Apply `supabase/migrations/0015_admin.sql`, then name the owner (SQL editor):
+   `insert into public.admins (user_id) select id from auth.users where email = 'YOUR EMAIL';`
+2. Supabase → Authentication → Multi-Factor: **TOTP** enabled (it is by default).
+3. Open `/admin` **straight away**, sign in, and scan the QR code. Until you do, whoever can read your email could
+   set up the authenticator first.
+4. To send invites, add to Vercel: `IOS_INVITE_URL` (TestFlight public link) and/or `ANDROID_INVITE_URL` (Play
+   testing opt-in link). `RESEND_API_KEY` is shared with the confirmation email. Play internal testing also needs each
+   address in the tester list: tick people, then **Copy emails**.
+
+Lost the authenticator? Supabase dashboard → Authentication → Users → your account → remove the factor, then repeat step 3.
+
 ## Tests
 ```
 npm test        # vitest: email rendering and escaping, the join route (mocked network), privacy text in sync
