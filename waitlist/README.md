@@ -48,6 +48,13 @@ It's a Next.js app (`waitlist/` folder) meant for Vercel, on **muslimpromax.app*
 
 `/privacy`, `robots.txt` and `sitemap.xml` are built ahead of time, so **redeploy after changing env vars**.
 
+## Hosting now: Hostinger
+The site is deployed from branch `claude/sdk-57-upgrade`, folder `waitlist`, to a Hostinger Node.js website
+(temporary address `close-rosybrown-gnu-28.hostingersite.com`). Pushes to that branch redeploy it. Set environment
+variables in hPanel (the website → Node.js → Environment variables), then redeploy: `NEXT_PUBLIC_*` values are baked
+in at build time. The `mail.muslimpromax.app` sending domain is verified in Resend, with its records in Hostinger DNS.
+Where the steps below say Vercel or Cloudflare, use Hostinger.
+
 ## Go live checklist
 Do these in order. Your DNS for muslimpromax.app is on Cloudflare.
 

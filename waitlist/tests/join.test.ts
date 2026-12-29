@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { handleJoin, hashIp, resetWarnings, sendConfirmation } from "@/lib/join";
+import { clientIp, handleJoin, hashIp, resetWarnings, sendConfirmation } from "@/lib/join";
 
 type Call = { url: string; body: any; headers: Record<string, string> };
 
@@ -220,5 +220,16 @@ describe("sendConfirmation", () => {
     expect(mail.text).toContain("https://staging.example.org/w/AB12CD34");
     expect(mail.reply_to).toBe("team@example.org");
     expect(mail.text).toContain("team@example.org");
+  });
+});
+
+describe("clientIp", () => {
+  const ip = (headers: Record<string, string>) => clientIp(new Request("https://muslimpromax.app/", { headers }));
+  it("trusts x-real-ip over anything the client put in x-forwarded-for", () => {
+    expect(ip({ "x-real-ip": "198.51.100.1", "x-forwarded-for": "203.0.113.77" })).toBe("198.51.100.1");
+  });
+  it("falls back to the last x-forwarded-for entry, not the forgeable first one", () => {
+    expect(ip({ "x-forwarded-for": "203.0.113.77, 198.51.100.1" })).toBe("198.51.100.1");
+    expect(ip({})).toBeNull();
   });
 });

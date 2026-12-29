@@ -39,11 +39,15 @@ export function resetWarnings() {
   warned.clear();
 }
 
-/** The visitor's IP as Vercel reports it. Vercel overwrites these headers, so clients can't fake them. */
+/**
+ * The visitor's IP. Vercel and Hostinger both overwrite x-real-ip, so clients
+ * can't fake it. x-forwarded-for is only a fallback, and only its last entry:
+ * earlier ones are whatever the client chose to send.
+ */
 export function clientIp(req: Request): string | null {
   const real = req.headers.get("x-real-ip")?.trim();
   if (real) return real;
-  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const fwd = req.headers.get("x-forwarded-for")?.split(",").pop()?.trim();
   return fwd || null;
 }
 
